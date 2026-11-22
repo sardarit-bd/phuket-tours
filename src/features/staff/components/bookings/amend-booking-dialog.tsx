@@ -3,19 +3,20 @@
 import * as React from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { CustomSelect, type SelectOption } from "@/components/ui/custom-select";
 import { useAmendStaffBookingMutation } from "@/features/admin/api/admin-api";
 import type { StaffBookingRecord } from "@/features/admin/types/admin-bookings";
 import {
   User,
   Calendar,
   DollarSign,
-  MapPin,
-  FileText,
   AlertCircle,
   Loader2,
   Save,
-  Users,
+  Minus,
+  Plus,
 } from "lucide-react";
+import { parseStaffNotes } from "./staff-booking-details-dialog";
 
 export interface AmendBookingDialogProps {
   isOpen: boolean;
@@ -23,6 +24,83 @@ export interface AmendBookingDialogProps {
   booking: StaffBookingRecord | null;
   onSuccess?: () => void;
 }
+
+interface PassengerCounterProps {
+  label: string;
+  sublabel?: string;
+  value: number;
+  min: number;
+  max?: number;
+  onChange: (value: number) => void;
+  testIdPrefix: string;
+}
+
+function PassengerCounter({
+  label,
+  sublabel,
+  value,
+  min,
+  max = 50,
+  onChange,
+  testIdPrefix,
+}: PassengerCounterProps) {
+  const handleDecrement = () => {
+    if (value > min) {
+      onChange(value - 1);
+    }
+  };
+
+  const handleIncrement = () => {
+    if (max === undefined || value < max) {
+      onChange(value + 1);
+    }
+  };
+
+  return (
+    <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-3 flex flex-col justify-between">
+      <div className="mb-2 text-center">
+        <span className="text-[11px] font-semibold text-[#18282A] block">{label}</span>
+        {sublabel && <span className="text-[10px] text-[#74818A] block">{sublabel}</span>}
+      </div>
+
+      <div className="flex items-center justify-center gap-3">
+        <button
+          type="button"
+          onClick={handleDecrement}
+          disabled={value <= min}
+          aria-label={`Decrease ${label}`}
+          className="h-8 w-8 rounded-lg border border-[#CCD7DC] bg-white text-[#18282A] flex items-center justify-center hover:bg-[#F0F4F6] disabled:opacity-40 disabled:hover:bg-white disabled:cursor-not-allowed transition-colors cursor-pointer"
+          data-testid={`${testIdPrefix}-decrement`}
+        >
+          <Minus className="h-3.5 w-3.5" />
+        </button>
+
+        <span
+          className="text-sm font-bold text-[#18282A] min-w-[24px] text-center"
+          data-testid={`${testIdPrefix}-count`}
+        >
+          {value}
+        </span>
+
+        <button
+          type="button"
+          onClick={handleIncrement}
+          disabled={max !== undefined && value >= max}
+          aria-label={`Increase ${label}`}
+          className="h-8 w-8 rounded-lg border border-[#CCD7DC] bg-white text-[#18282A] flex items-center justify-center hover:bg-[#F0F4F6] disabled:opacity-40 disabled:hover:bg-white disabled:cursor-not-allowed transition-colors cursor-pointer"
+          data-testid={`${testIdPrefix}-increment`}
+        >
+          <Plus className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const DISCOUNT_TYPE_OPTIONS: SelectOption<"PERCENTAGE" | "FIXED_AMOUNT">[] = [
+  { value: "PERCENTAGE", label: "Percentage (%)" },
+  { value: "FIXED_AMOUNT", label: "Fixed Amount" },
+];
 
 export function AmendBookingDialog({
   isOpen,
@@ -53,48 +131,25 @@ export function AmendBookingDialog({
 
   React.useEffect(() => {
     if (booking && isOpen) {
-      setCustomerName(booking.customer?.name || "");
-      setCustomerEmail(booking.customer?.email || "");
-      setCustomerPhone(booking.customer?.phone || "");
+      const parsed = parseStaffNotes(booking.notes);
 
-      // Parse travelDate, guests, pickup, and special notes from notes string
-      const rawNotes = booking.notes || "";
-      let parsedDate = "";
-      let parsedAdults = 1;
-      let parsedChildren = 0;
-      let parsedInfants = 0;
-      let parsedPickup = "";
-      let parsedNotes = "";
+      setCustomerName(booking.customer?.name || parsed.contact.name || "");
+      setCustomerEmail(booking.customer?.email || parsed.contact.email || "");
+      setCustomerPhone(booking.customer?.phone || parsed.contact.phone || "");
 
+      let resolvedDate = "";
       if (booking.availability?.date) {
-        parsedDate = new Date(booking.availability.date).toISOString().split("T")[0];
+        resolvedDate = new Date(booking.availability.date).toISOString().split("T")[0];
+      } else if (parsed.travelDate) {
+        resolvedDate = parsed.travelDate;
       }
 
-      const segments = rawNotes.split(" | ");
-      for (const seg of segments) {
-        if (!parsedDate && seg.startsWith("Travel Date: ")) {
-          parsedDate = seg.replace("Travel Date: ", "").trim();
-        } else if (seg.startsWith("Guests: ")) {
-          const gStr = seg.replace("Guests: ", "");
-          const a = gStr.match(/(\d+)\s*Adult/i);
-          const c = gStr.match(/(\d+)\s*Child/i);
-          const i = gStr.match(/(\d+)\s*Infant/i);
-          if (a) parsedAdults = parseInt(a[1], 10);
-          if (c) parsedChildren = parseInt(c[1], 10);
-          if (i) parsedInfants = parseInt(i[1], 10);
-        } else if (seg.startsWith("Pickup: ") || seg.startsWith("Hotel: ")) {
-          parsedPickup = seg.replace(/^(Pickup|Hotel):\s*/i, "").trim();
-        } else if (!seg.startsWith("Contact: ") && !seg.startsWith("Departure: ")) {
-          parsedNotes = parsedNotes ? `${parsedNotes} | ${seg}` : seg;
-        }
-      }
-
-      setTravelDate(parsedDate);
-      setAdults(parsedAdults);
-      setChildren(parsedChildren);
-      setInfants(parsedInfants);
-      setPickupLocation(parsedPickup);
-      setSpecialNotes(parsedNotes);
+      setTravelDate(resolvedDate);
+      setAdults(Math.max(1, parsed.guests.adults));
+      setChildren(Math.max(0, parsed.guests.children));
+      setInfants(Math.max(0, parsed.guests.infants));
+      setPickupLocation(parsed.pickupLocation || "");
+      setSpecialNotes(parsed.specialRequests || "");
 
       // Reset discount
       setApplyDiscount(false);
@@ -189,110 +244,112 @@ export function AmendBookingDialog({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="text-[11px] font-semibold text-[#18282A] block mb-1">Full Name</label>
+              <label className="text-[11px] font-semibold text-[#18282A] block mb-1.5">Full Name</label>
               <input
                 type="text"
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
                 placeholder="Customer name"
-                className="w-full text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 py-2 text-[#18282A] focus:border-[#176779] focus:outline-none"
+                className="w-full h-9 text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 text-[#18282A] placeholder:text-[#96A4AB] focus:border-[#176779] focus:outline-none"
               />
             </div>
             <div>
-              <label className="text-[11px] font-semibold text-[#18282A] block mb-1">Email</label>
+              <label className="text-[11px] font-semibold text-[#18282A] block mb-1.5">Email</label>
               <input
                 type="email"
                 value={customerEmail}
                 onChange={(e) => setCustomerEmail(e.target.value)}
                 placeholder="customer@email.com"
-                className="w-full text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 py-2 text-[#18282A] focus:border-[#176779] focus:outline-none"
+                className="w-full h-9 text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 text-[#18282A] placeholder:text-[#96A4AB] focus:border-[#176779] focus:outline-none truncate"
               />
             </div>
             <div>
-              <label className="text-[11px] font-semibold text-[#18282A] block mb-1">Phone Number</label>
+              <label className="text-[11px] font-semibold text-[#18282A] block mb-1.5">Phone Number</label>
               <input
                 type="text"
                 value={customerPhone}
                 onChange={(e) => setCustomerPhone(e.target.value)}
                 placeholder="+66..."
-                className="w-full text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 py-2 text-[#18282A] focus:border-[#176779] focus:outline-none"
+                className="w-full h-9 text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 text-[#18282A] placeholder:text-[#96A4AB] focus:border-[#176779] focus:outline-none truncate"
               />
             </div>
           </div>
         </div>
 
         {/* 2. Travel & Passengers */}
-        <div className="space-y-3 border-t border-[#E5EAED] pt-4">
+        <div className="space-y-4 border-t border-[#E5EAED] pt-4">
           <div className="flex items-center gap-1.5 text-xs font-bold text-[#18282A] uppercase tracking-wider">
             <Calendar className="h-3.5 w-3.5 text-[#176779]" />
             <span>Travel &amp; Passenger Count</span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <div>
-              <label className="text-[11px] font-semibold text-[#18282A] block mb-1">Travel Date</label>
-              <input
-                type="date"
-                value={travelDate}
-                onChange={(e) => setTravelDate(e.target.value)}
-                className="w-full text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 py-2 text-[#18282A] focus:border-[#176779] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="text-[11px] font-semibold text-[#18282A] block mb-1">Adults (min 1)</label>
-              <input
-                type="number"
-                min={1}
-                max={50}
-                value={adults}
-                onChange={(e) => setAdults(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                className="w-full text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 py-2 text-[#18282A] focus:border-[#176779] focus:outline-none"
-              />
-              {errors.adults && <p className="text-[10px] text-rose-600 mt-0.5">{errors.adults}</p>}
-            </div>
-            <div>
-              <label className="text-[11px] font-semibold text-[#18282A] block mb-1">Children</label>
-              <input
-                type="number"
-                min={0}
-                max={50}
-                value={children}
-                onChange={(e) => setChildren(Math.max(0, parseInt(e.target.value, 10) || 0))}
-                className="w-full text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 py-2 text-[#18282A] focus:border-[#176779] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="text-[11px] font-semibold text-[#18282A] block mb-1">Infants</label>
-              <input
-                type="number"
-                min={0}
-                max={50}
-                value={infants}
-                onChange={(e) => setInfants(Math.max(0, parseInt(e.target.value, 10) || 0))}
-                className="w-full text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 py-2 text-[#18282A] focus:border-[#176779] focus:outline-none"
-              />
-            </div>
+          {/* Travel Date */}
+          <div>
+            <label className="text-[11px] font-semibold text-[#18282A] block mb-1.5">Travel Date</label>
+            <input
+              type="date"
+              value={travelDate}
+              onChange={(e) => setTravelDate(e.target.value)}
+              className="w-full sm:max-w-xs h-9 text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 text-[#18282A] focus:border-[#176779] focus:outline-none"
+            />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* Passenger Stepper Counters */}
+          <div>
+            <label className="text-[11px] font-semibold text-[#74818A] uppercase tracking-wider block mb-2">
+              Passengers
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <PassengerCounter
+                label="Adults"
+                sublabel="Min 1"
+                value={adults}
+                min={1}
+                max={50}
+                onChange={setAdults}
+                testIdPrefix="amend-adults"
+              />
+              <PassengerCounter
+                label="Children"
+                sublabel="Ages 4-11"
+                value={children}
+                min={0}
+                max={50}
+                onChange={setChildren}
+                testIdPrefix="amend-children"
+              />
+              <PassengerCounter
+                label="Infants"
+                sublabel="Under 4"
+                value={infants}
+                min={0}
+                max={50}
+                onChange={setInfants}
+                testIdPrefix="amend-infants"
+              />
+            </div>
+            {errors.adults && <p className="text-[10px] text-rose-600 mt-1.5">{errors.adults}</p>}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div>
-              <label className="text-[11px] font-semibold text-[#18282A] block mb-1">Pickup Hotel / Location</label>
+              <label className="text-[11px] font-semibold text-[#18282A] block mb-1.5">Pickup Hotel / Location</label>
               <input
                 type="text"
                 value={pickupLocation}
                 onChange={(e) => setPickupLocation(e.target.value)}
                 placeholder="Hotel name or meeting point"
-                className="w-full text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 py-2 text-[#18282A] focus:border-[#176779] focus:outline-none"
+                className="w-full h-9 text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 text-[#18282A] placeholder:text-[#96A4AB] focus:border-[#176779] focus:outline-none"
               />
             </div>
             <div>
-              <label className="text-[11px] font-semibold text-[#18282A] block mb-1">Special Notes / Dietary</label>
+              <label className="text-[11px] font-semibold text-[#18282A] block mb-1.5">Special Notes / Dietary</label>
               <input
                 type="text"
                 value={specialNotes}
                 onChange={(e) => setSpecialNotes(e.target.value)}
                 placeholder="Vegetarian, extra life jackets, etc."
-                className="w-full text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 py-2 text-[#18282A] focus:border-[#176779] focus:outline-none"
+                className="w-full h-9 text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 text-[#18282A] placeholder:text-[#96A4AB] focus:border-[#176779] focus:outline-none"
               />
             </div>
           </div>
@@ -315,21 +372,22 @@ export function AmendBookingDialog({
           </div>
 
           {applyDiscount && (
-            <div className="rounded-lg bg-[#F8FAFB] border border-[#CCD7DC] p-3 space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="rounded-xl bg-[#F8FAFB] border border-[#CCD7DC] p-3.5 space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
                 <div>
-                  <label className="text-[11px] font-semibold text-[#18282A] block mb-1">Discount Type</label>
-                  <select
+                  <label className="text-[11px] font-semibold text-[#18282A] block mb-1.5">Discount Type</label>
+                  <CustomSelect
+                    options={DISCOUNT_TYPE_OPTIONS}
                     value={discountType}
-                    onChange={(e) => setDiscountType(e.target.value as any)}
-                    className="w-full text-xs rounded-lg border border-[#CCD7DC] bg-white px-2 py-1.5 text-[#18282A]"
-                  >
-                    <option value="PERCENTAGE">Percentage (%)</option>
-                    <option value="FIXED_AMOUNT">Fixed Amount ({booking.currency})</option>
-                  </select>
+                    onChange={(val) => setDiscountType(val as "PERCENTAGE" | "FIXED_AMOUNT")}
+                    size="sm"
+                    className="w-full"
+                    triggerClassName="w-full h-9 border-[#CCD7DC] bg-white text-xs"
+                    data-testid="amend-discount-type-select"
+                  />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-[#18282A] block mb-1">Discount Value</label>
+                  <label className="text-[11px] font-semibold text-[#18282A] block mb-1.5">Discount Value</label>
                   <input
                     type="number"
                     step="0.01"
@@ -337,23 +395,25 @@ export function AmendBookingDialog({
                     value={discountValue}
                     onChange={(e) => setDiscountValue(e.target.value)}
                     placeholder={discountType === "PERCENTAGE" ? "10" : "500"}
-                    className="w-full text-xs rounded-lg border border-[#CCD7DC] bg-white px-2 py-1.5 text-[#18282A]"
+                    className="w-full h-9 text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 text-[#18282A] placeholder:text-[#96A4AB] focus:border-[#176779] focus:outline-none"
+                    data-testid="amend-discount-value-input"
                   />
                   {errors.discountValue && (
-                    <p className="text-[10px] text-rose-600 mt-0.5">{errors.discountValue}</p>
+                    <p className="text-[10px] text-rose-600 mt-1">{errors.discountValue}</p>
                   )}
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-[#18282A] block mb-1">Reason for Discount</label>
+                  <label className="text-[11px] font-semibold text-[#18282A] block mb-1.5">Reason for Discount</label>
                   <input
                     type="text"
                     value={discountReason}
                     onChange={(e) => setDiscountReason(e.target.value)}
                     placeholder="Loyal customer, VIP promotion, etc."
-                    className="w-full text-xs rounded-lg border border-[#CCD7DC] bg-white px-2 py-1.5 text-[#18282A]"
+                    className="w-full h-9 text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 text-[#18282A] placeholder:text-[#96A4AB] focus:border-[#176779] focus:outline-none"
+                    data-testid="amend-discount-reason-input"
                   />
                   {errors.discountReason && (
-                    <p className="text-[10px] text-rose-600 mt-0.5">{errors.discountReason}</p>
+                    <p className="text-[10px] text-rose-600 mt-1">{errors.discountReason}</p>
                   )}
                 </div>
               </div>
