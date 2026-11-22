@@ -316,4 +316,68 @@ export interface BookingHistoryListResponse {
   total: number;
 }
 
+export interface AmendStaffBookingInput {
+  bookingId: string;
+  customerName?: string;
+  customerEmail?: string;
+  customerPhone?: string | null;
+  travelDate?: string;
+  adults?: number;
+  children?: number;
+  infants?: number;
+  pickupLocation?: string;
+  departureTime?: string;
+  notes?: string;
+  discount?: {
+    discountType: "PERCENTAGE" | "FIXED_AMOUNT";
+    discountValue: number;
+    reason: string;
+  };
+}
+
+export interface CancelStaffBookingInput {
+  bookingId: string;
+  reason?: string;
+}
+
+export interface GlobalActivityHistoryItem {
+  id: string;
+  bookingId: string;
+  actorId: string;
+  actorName: string | null;
+  actorEmail?: string | null;
+  actorRole: string;
+  action: string;
+  changes: Record<string, any>;
+  createdAt: string;
+  booking?: {
+    id: string;
+    status: string;
+    finalPrice: number;
+    currency: string;
+    customer?: { id: string; name: string; email: string };
+    service?: { id: string; name: string };
+  };
+}
+
+export interface GlobalActivityHistoryResponse {
+  items: GlobalActivityHistoryItem[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface GetGlobalActivityHistoryParams {
+  bookingId?: string;
+  actorId?: string;
+  action?: string;
+  startDate?: string;
+  endDate?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+}
+
+
 

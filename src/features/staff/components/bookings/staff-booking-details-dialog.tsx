@@ -12,7 +12,11 @@ import {
 } from "@/features/admin/components/bookings/booking-status-badges";
 import { DiscountApprovalStatusBadge } from "./discount-approval-status-badge";
 import { formatReportMoney, formatDate } from "@/features/admin/utils/format";
-import { useGetStaffBookingHistoryQuery } from "@/features/admin/api/admin-api";
+import {
+  useGetStaffBookingHistoryQuery,
+  useAmendStaffBookingMutation,
+  useCancelStaffBookingMutation,
+} from "@/features/admin/api/admin-api";
 import {
   Calendar,
   User,
@@ -30,6 +34,11 @@ import {
   DollarSign,
   Briefcase,
   History,
+  Edit3,
+  XCircle,
+  Save,
+  Loader2,
+  AlertCircle,
 } from "lucide-react";
 
 export interface StaffBookingDetailsDialogProps {
@@ -140,6 +149,111 @@ export function StaffBookingDetailsDialog({
     { skip: !booking?.id || !isOpen }
   );
 
+  const [amendBooking, { isLoading: isAmending }] = useAmendStaffBookingMutation();
+  const [cancelBooking, { isLoading: isCancelling }] = useCancelStaffBookingMutation();
+
+  const [isEditing, setIsEditing] = React.useState(false);
+  const [editCustomerName, setEditCustomerName] = React.useState("");
+  const [editCustomerEmail, setEditCustomerEmail] = React.useState("");
+  const [editCustomerPhone, setEditCustomerPhone] = React.useState("");
+  const [editTravelDate, setEditTravelDate] = React.useState("");
+  const [editAdults, setEditAdults] = React.useState(1);
+  const [editChildren, setEditChildren] = React.useState(0);
+  const [editInfants, setEditInfants] = React.useState(0);
+  const [editPickupLocation, setEditPickupLocation] = React.useState("");
+  const [editNotes, setEditNotes] = React.useState("");
+  const [editDiscountType, setEditDiscountType] = React.useState<"PERCENTAGE" | "FIXED_AMOUNT">("PERCENTAGE");
+  const [editDiscountValue, setEditDiscountValue] = React.useState<string>("");
+  const [editDiscountReason, setEditDiscountReason] = React.useState<string>("");
+  const [actionError, setActionError] = React.useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (booking) {
+      const parsed = parseStaffNotes(booking.notes);
+      setEditCustomerName(parsed.contact.name || booking.customer?.name || "");
+      setEditCustomerEmail(parsed.contact.email || booking.customer?.email || "");
+      setEditCustomerPhone(parsed.contact.phone || booking.customer?.phone || "");
+      setEditTravelDate(
+        booking.availability?.date
+          ? new Date(booking.availability.date).toISOString().split("T")[0]
+          : parsed.travelDate || ""
+      );
+      setEditAdults(parsed.guests.adults || 1);
+      setEditChildren(parsed.guests.children || 0);
+      setEditInfants(parsed.guests.infants || 0);
+      setEditPickupLocation(parsed.pickupLocation || "");
+      setEditNotes(parsed.specialRequests || "");
+      setIsEditing(false);
+      setActionError(null);
+      setActionSuccess(null);
+      setEditDiscountValue("");
+      setEditDiscountReason("");
+    }
+  }, [booking, isOpen]);
+
+  const handleSaveAmendment = async () => {
+    if (!booking) return;
+    setActionError(null);
+    setActionSuccess(null);
+
+    try {
+      const discountValNum = parseFloat(editDiscountValue);
+      const hasDiscount = !isNaN(discountValNum) && discountValNum > 0;
+
+      if (hasDiscount && !editDiscountReason.trim()) {
+        setActionError("A reason is required when applying a discount.");
+        return;
+      }
+
+      await amendBooking({
+        bookingId: booking.id,
+        customerName: editCustomerName.trim() || undefined,
+        customerEmail: editCustomerEmail.trim() || undefined,
+        customerPhone: editCustomerPhone.trim() || undefined,
+        travelDate: editTravelDate.trim() || undefined,
+        adults: editAdults,
+        children: editChildren,
+        infants: editInfants,
+        pickupLocation: editPickupLocation.trim() || undefined,
+        notes: editNotes.trim() || undefined,
+        discount: hasDiscount
+          ? {
+              discountType: editDiscountType,
+              discountValue: discountValNum,
+              reason: editDiscountReason.trim(),
+            }
+          : undefined,
+      }).unwrap();
+
+      setActionSuccess("Booking amended successfully.");
+      setIsEditing(false);
+    } catch (err: any) {
+      setActionError(err?.data?.message || err?.message || "Failed to amend booking.");
+    }
+  };
+
+  const handleCancelBooking = async () => {
+    if (!booking) return;
+    const confirmCancel = window.confirm("Are you sure you want to cancel this booking? This will release reserved seats.");
+    if (!confirmCancel) return;
+
+    setActionError(null);
+    setActionSuccess(null);
+
+    try {
+      await cancelBooking({
+        bookingId: booking.id,
+        reason: "Cancelled by staff from operations view",
+      }).unwrap();
+
+      setActionSuccess("Booking cancelled successfully.");
+      setIsEditing(false);
+    } catch (err: any) {
+      setActionError(err?.data?.message || err?.message || "Failed to cancel booking.");
+    }
+  };
+
   if (!booking) return null;
 
   const parsedNotes = parseStaffNotes(booking.notes);
@@ -189,7 +303,7 @@ export function StaffBookingDetailsDialog({
       size="lg"
     >
       <div className="space-y-6 pt-2" data-testid="staff-booking-details-modal">
-        {/* Header Badges */}
+        {/* Header Badges & Actions */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5EAED] bg-[#F5F8F9] p-4">
           <div>
             <span className="text-xs text-[#74818A]">Booking Reference</span>
@@ -202,8 +316,229 @@ export function StaffBookingDetailsDialog({
             {booking.requiresApproval && (
               <DiscountApprovalStatusBadge status="PENDING" />
             )}
+            {booking.status !== "CANCELLED" && (
+              <div className="flex items-center gap-1.5 ml-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={isEditing ? "default" : "outline"}
+                  onClick={() => setIsEditing(!isEditing)}
+                  className={`text-xs font-semibold cursor-pointer ${
+                    isEditing ? "bg-[#176779] text-white" : "border-[#176779] text-[#176779] hover:bg-[#E8F8F5]"
+                  }`}
+                  data-testid="staff-details-edit-toggle-btn"
+                >
+                  <Edit3 className="h-3.5 w-3.5 mr-1" />
+                  {isEditing ? "Cancel Edit" : "Amend Booking"}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleCancelBooking}
+                  disabled={isCancelling}
+                  className="text-xs font-semibold text-rose-600 border-rose-300 hover:bg-rose-50 cursor-pointer"
+                  data-testid="staff-details-cancel-btn"
+                >
+                  {isCancelling ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <XCircle className="h-3.5 w-3.5 mr-1" />}
+                  Cancel Booking
+                </Button>
+              </div>
+            )}
           </div>
         </div>
+
+        {actionError && (
+          <div className="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800 flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+            <span>{actionError}</span>
+          </div>
+        )}
+
+        {actionSuccess && (
+          <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-800 flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            <span>{actionSuccess}</span>
+          </div>
+        )}
+
+        {/* EDIT FORM (Visible when isEditing is true) */}
+        {isEditing && (
+          <div className="rounded-xl border border-[#176779]/40 bg-[#F5FBFB] p-4 space-y-4" data-testid="staff-amend-booking-form">
+            <div className="flex items-center justify-between border-b border-[#176779]/20 pb-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#176779] flex items-center gap-1.5">
+                <Edit3 className="h-4 w-4" />
+                Amend Booking Information
+              </span>
+              <span className="text-[11px] text-[#74818A]">Adjust dates, guests, pickup, customer or price</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="text-[11px] font-semibold text-[#18282A] block mb-1">Customer Name</label>
+                <input
+                  type="text"
+                  value={editCustomerName}
+                  onChange={(e) => setEditCustomerName(e.target.value)}
+                  className="w-full text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 py-1.5 focus:border-[#176779] focus:outline-none"
+                  placeholder="Full name"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-[#18282A] block mb-1">Customer Email</label>
+                <input
+                  type="email"
+                  value={editCustomerEmail}
+                  onChange={(e) => setEditCustomerEmail(e.target.value)}
+                  className="w-full text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 py-1.5 focus:border-[#176779] focus:outline-none"
+                  placeholder="name@example.com"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-[#18282A] block mb-1">Customer Phone</label>
+                <input
+                  type="text"
+                  value={editCustomerPhone}
+                  onChange={(e) => setEditCustomerPhone(e.target.value)}
+                  className="w-full text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 py-1.5 focus:border-[#176779] focus:outline-none"
+                  placeholder="+66..."
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div>
+                <label className="text-[11px] font-semibold text-[#18282A] block mb-1">Travel Date</label>
+                <input
+                  type="date"
+                  value={editTravelDate}
+                  onChange={(e) => setEditTravelDate(e.target.value)}
+                  className="w-full text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 py-1.5 focus:border-[#176779] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-[#18282A] block mb-1">Adults (min 1)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  value={editAdults}
+                  onChange={(e) => setEditAdults(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                  className="w-full text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 py-1.5 focus:border-[#176779] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-[#18282A] block mb-1">Children</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={50}
+                  value={editChildren}
+                  onChange={(e) => setEditChildren(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                  className="w-full text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 py-1.5 focus:border-[#176779] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-[#18282A] block mb-1">Infants</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={50}
+                  value={editInfants}
+                  onChange={(e) => setEditInfants(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                  className="w-full text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 py-1.5 focus:border-[#176779] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-[11px] font-semibold text-[#18282A] block mb-1">Pickup Hotel / Location</label>
+                <input
+                  type="text"
+                  value={editPickupLocation}
+                  onChange={(e) => setEditPickupLocation(e.target.value)}
+                  className="w-full text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 py-1.5 focus:border-[#176779] focus:outline-none"
+                  placeholder="e.g. Patong Merlin Hotel Lobby"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-[#18282A] block mb-1">Special Notes / Dietary</label>
+                <input
+                  type="text"
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  className="w-full text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 py-1.5 focus:border-[#176779] focus:outline-none"
+                  placeholder="e.g. Vegetarian lunch, extra towels"
+                />
+              </div>
+            </div>
+
+            {/* Optional Staff Direct Discount */}
+            <div className="rounded-lg border border-teal-200 bg-teal-50/50 p-3 space-y-2">
+              <span className="text-[11px] font-bold text-teal-900 block">Apply Direct Staff Discount (Optional)</span>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="text-[10px] text-teal-800 block mb-1">Type</label>
+                  <select
+                    value={editDiscountType}
+                    onChange={(e) => setEditDiscountType(e.target.value as any)}
+                    className="w-full text-xs rounded border border-teal-300 bg-white px-2 py-1"
+                  >
+                    <option value="PERCENTAGE">Percentage (%)</option>
+                    <option value="FIXED_AMOUNT">Fixed Amount ({booking.currency})</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[10px] text-teal-800 block mb-1">Discount Value</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={editDiscountValue}
+                    onChange={(e) => setEditDiscountValue(e.target.value)}
+                    className="w-full text-xs rounded border border-teal-300 bg-white px-2 py-1"
+                    placeholder={editDiscountType === "PERCENTAGE" ? "e.g. 10" : "e.g. 200"}
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] text-teal-800 block mb-1">Discount Reason</label>
+                  <input
+                    type="text"
+                    value={editDiscountReason}
+                    onChange={(e) => setEditDiscountReason(e.target.value)}
+                    className="w-full text-xs rounded border border-teal-300 bg-white px-2 py-1"
+                    placeholder="e.g. Repeat loyal customer"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsEditing(false)}
+                className="text-xs cursor-pointer"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleSaveAmendment}
+                disabled={isAmending}
+                className="bg-[#176779] text-xs font-semibold text-white hover:bg-[#135664] cursor-pointer"
+                data-testid="staff-save-amendment-btn"
+              >
+                {isAmending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <Save className="h-3.5 w-3.5 mr-1" />}
+                Save Changes
+              </Button>
+            </div>
+          </div>
+        )}
+
 
         {/* Section 1: Tour Information & Schedule */}
         <div className="rounded-xl border border-[#E5EAED] p-4 space-y-3">

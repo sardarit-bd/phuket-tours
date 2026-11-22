@@ -22,6 +22,7 @@ import {
   Wallet,
   FileBarChart,
   Share2,
+  History as HistoryIcon,
 } from "lucide-react";
 
 import type { PermissionId } from "@/features/admin/types/admin-permissions";
@@ -163,6 +164,11 @@ export const adminNavConfig: DashboardNavConfig = {
           title: "Direct Bookings",
           href: "/dashboard/admin/bookings/direct",
           icon: Globe,
+        },
+        {
+          title: "Activity History",
+          href: "/dashboard/admin/activity-history",
+          icon: HistoryIcon,
         },
       ],
     },

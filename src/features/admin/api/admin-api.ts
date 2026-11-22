@@ -41,6 +41,10 @@ import type {
   ReviewPendingReservationInput,
   BookingHistoryRecord,
   BookingHistoryListResponse,
+  AmendStaffBookingInput,
+  CancelStaffBookingInput,
+  GlobalActivityHistoryResponse,
+  GetGlobalActivityHistoryParams,
   AdminUserRecord,
   AdminUserListResponse,
   GetAdminUsersParams,
@@ -682,6 +686,66 @@ export const adminApi = baseApi.injectEndpoints({
         { type: "Booking", id: bookingId },
         { type: "Booking", id: "STAFF_LIST" },
       ],
+    }),
+
+    amendStaffBooking: builder.mutation<
+      AdminApiResponse<StaffBookingRecord>,
+      AmendStaffBookingInput
+    >({
+      query: ({ bookingId, ...body }) => ({
+        url: `/staff/bookings/${bookingId}`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: (_result, _error, { bookingId }) => [
+        { type: "Booking", id: bookingId },
+        { type: "Booking", id: "LIST" },
+        { type: "Booking", id: "STAFF_LIST" },
+        { type: "Booking", id: "STAFF_CREATED_LIST" },
+        "AdminReport",
+      ],
+    }),
+
+    cancelStaffBooking: builder.mutation<
+      AdminApiResponse<StaffBookingRecord>,
+      CancelStaffBookingInput
+    >({
+      query: ({ bookingId, reason }) => ({
+        url: `/staff/bookings/${bookingId}/cancel`,
+        method: "POST",
+        body: reason ? { reason } : {},
+      }),
+      invalidatesTags: (_result, _error, { bookingId }) => [
+        { type: "Booking", id: bookingId },
+        { type: "Booking", id: "LIST" },
+        { type: "Booking", id: "STAFF_LIST" },
+        { type: "Booking", id: "STAFF_CREATED_LIST" },
+        "AdminReport",
+      ],
+    }),
+
+    getGlobalActivityHistory: builder.query<
+      AdminApiResponse<GlobalActivityHistoryResponse>,
+      GetGlobalActivityHistoryParams | void
+    >({
+      query: (params) => {
+        const queryParams: Record<string, string | number> = {};
+        if (params?.page !== undefined) queryParams.page = params.page;
+        if (params?.limit !== undefined) queryParams.limit = params.limit;
+        if (params?.bookingId) queryParams.bookingId = params.bookingId;
+        if (params?.actorId) queryParams.actorId = params.actorId;
+        if (params?.action) queryParams.action = params.action;
+        if (params?.startDate) queryParams.startDate = params.startDate;
+        if (params?.endDate) queryParams.endDate = params.endDate;
+        if (params?.search) queryParams.search = params.search;
+
+        return {
+          url: "/admin/activity-history",
+          method: "GET",
+          params: Object.keys(queryParams).length > 0 ? queryParams : undefined,
+        };
+      },
+      providesTags: [{ type: "Booking", id: "GLOBAL_ACTIVITY_HISTORY" }],
     }),
 
     // Users Management Endpoints
@@ -1461,6 +1525,10 @@ export const {
   useGenerateStaffPaymentLinkMutation,
   useGetStaffBookingHistoryQuery,
   useLazyGetStaffBookingHistoryQuery,
+  useAmendStaffBookingMutation,
+  useCancelStaffBookingMutation,
+  useGetGlobalActivityHistoryQuery,
+  useLazyGetGlobalActivityHistoryQuery,
   // User Management Hooks
   useGetAdminUsersQuery,
   useLazyGetAdminUsersQuery,

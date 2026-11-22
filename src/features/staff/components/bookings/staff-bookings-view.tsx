@@ -586,7 +586,7 @@ export function StaffBookingsView() {
                             <span>Details</span>
                           </button>
 
-                          {/* Payment Link for Created Bookings: enabled only when Approved/Confirmed & Unpaid */}
+                          {/* Payment Link for Created Bookings: enabled only when Confirmed and Unpaid */}
                           {isCurrentTabCreated && (() => {
                             const isAwaiting =
                               b.status === "AWAITING_APPROVAL" ||
@@ -606,7 +606,7 @@ export function StaffBookingsView() {
                               disabledTooltip = "Waiting for Admin approval.";
                             } else if (isCancelledOrRejected) {
                               isDisabled = true;
-                              disabledTooltip = "Booking has been rejected.";
+                              disabledTooltip = "Booking has been cancelled or rejected.";
                             } else if (isPaid) {
                               isDisabled = true;
                               disabledTooltip = "Payment has already been completed.";
