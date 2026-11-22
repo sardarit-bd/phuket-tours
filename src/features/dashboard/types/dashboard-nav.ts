@@ -166,6 +166,11 @@ export const adminNavConfig: DashboardNavConfig = {
           icon: Globe,
         },
         {
+          title: "Operations Schedule",
+          href: "/dashboard/admin/schedule",
+          icon: CalendarCheck,
+        },
+        {
           title: "Activity History",
           href: "/dashboard/admin/activity-history",
           icon: HistoryIcon,
@@ -276,6 +281,12 @@ export const staffNavConfig: DashboardNavConfig = {
       title: "Bookings Management",
       href: "/dashboard/staff/bookings",
       icon: ClipboardList,
+      permission: "bookings.view",
+    },
+    {
+      title: "Operations Schedule",
+      href: "/dashboard/staff/schedule",
+      icon: CalendarCheck,
       permission: "bookings.view",
     },
     {
@@ -431,6 +442,7 @@ export const staffAdminRouteRules: StaffAdminRouteRule[] = [
   { href: "/dashboard/staff/tours", permissions: ["tours.view"] },
   { href: "/dashboard/staff/media", permissions: ["media.view"] },
   { href: "/dashboard/staff/bookings", permissions: ["bookings.view"] },
+  { href: "/dashboard/staff/schedule", permissions: ["bookings.view"] },
   { href: "/dashboard/staff/payments", permissions: ["payments.view"] },
   {
     // Commissions is Admin-only and is not present in the Staff portal, so the

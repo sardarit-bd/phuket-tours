@@ -134,4 +134,48 @@ describe("CustomDatePicker", () => {
     const futureDay = screen.getByTestId("test-picker-day-2026-11-20");
     expect(futureDay).not.toBeDisabled();
   });
+
+  it("allows selecting past dates when disablePastDates is false and no minDate is set", () => {
+    const handleChange = vi.fn();
+    render(
+      <CustomDatePicker
+        id="test-picker"
+        value="2026-11-15"
+        onChange={handleChange}
+        disablePastDates={false}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId("test-picker-trigger"));
+
+    const pastDay = screen.getByTestId("test-picker-day-2026-11-05");
+    expect(pastDay).not.toBeDisabled();
+
+    fireEvent.click(pastDay);
+    expect(handleChange).toHaveBeenCalledWith("2026-11-05");
+  });
+
+  it("enforces maxDate by disabling days after maxDate and preventing selection", () => {
+    const handleChange = vi.fn();
+    render(
+      <CustomDatePicker
+        id="test-picker"
+        value="2026-11-15"
+        onChange={handleChange}
+        disablePastDates={false}
+        maxDate="2026-11-18"
+      />
+    );
+
+    fireEvent.click(screen.getByTestId("test-picker-trigger"));
+
+    const allowedDay = screen.getByTestId("test-picker-day-2026-11-18");
+    expect(allowedDay).not.toBeDisabled();
+
+    const disabledDay = screen.getByTestId("test-picker-day-2026-11-19");
+    expect(disabledDay).toBeDisabled();
+
+    fireEvent.click(disabledDay);
+    expect(handleChange).not.toHaveBeenCalled();
+  });
 });

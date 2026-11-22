@@ -80,6 +80,10 @@ import type {
   StaffDiscountSummaryResponse,
 } from "../types/admin";
 import type {
+  OperationsScheduleResponse,
+  GetOperationsScheduleParams,
+} from "@/features/operations/types/operations";
+import type {
   SystemSettingsOverview,
   UpdateGeneralSettingsInput,
   UpdatePaymentSettingsInput,
@@ -510,6 +514,39 @@ export const adminApi = baseApi.injectEndpoints({
               { type: "Booking", id: "STAFF_LIST" },
             ]
           : [{ type: "Booking", id: "STAFF_LIST" }],
+    }),
+
+    getOperationsSchedule: builder.query<
+      AdminApiResponse<OperationsScheduleResponse>,
+      GetOperationsScheduleParams | void
+    >({
+      query: (params) => {
+        const queryParams: Record<string, string> = {};
+        if (params?.startDate) queryParams.startDate = params.startDate;
+        if (params?.endDate) queryParams.endDate = params.endDate;
+        if (params?.serviceId) queryParams.serviceId = params.serviceId;
+        if (params?.bookingStatus) queryParams.bookingStatus = params.bookingStatus;
+        if (params?.fulfillmentStatus) queryParams.fulfillmentStatus = params.fulfillmentStatus;
+        if (params?.search) queryParams.search = params.search;
+
+        return {
+          url: "/operations/schedule",
+          method: "GET",
+          params: Object.keys(queryParams).length > 0 ? queryParams : undefined,
+        };
+      },
+      providesTags: (result) =>
+        result?.data?.groups
+          ? [
+              ...result.data.groups.flatMap((g) =>
+                g.bookings.map((b) => ({
+                  type: "Booking" as const,
+                  id: b.id,
+                }))
+              ),
+              { type: "Booking", id: "OPERATIONS_SCHEDULE" },
+            ]
+          : [{ type: "Booking", id: "OPERATIONS_SCHEDULE" }],
     }),
 
     getStaffOperationsBookingById: builder.query<
@@ -1513,6 +1550,9 @@ export const {
   useReviewAdminPendingReservationMutation,
   useGetAdminBookingHistoryQuery,
   useLazyGetAdminBookingHistoryQuery,
+  // Operations Schedule Hooks
+  useGetOperationsScheduleQuery,
+  useLazyGetOperationsScheduleQuery,
   // Staff Portal Hooks
   useGetStaffCreatedBookingsQuery,
   useLazyGetStaffCreatedBookingsQuery,
@@ -1606,5 +1646,6 @@ export const {
 
 export * from "../types/admin";
 export * from "../types/admin-settings";
+export * from "@/features/operations/types/operations";
 
 
