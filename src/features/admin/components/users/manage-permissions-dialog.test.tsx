@@ -28,10 +28,10 @@ const MOCK_CATALOG: AdminPermissionsCatalogResponse = {
         module: "tours",
         permissions: [
           {
-            id: "tours.view",
+            id: "tours.edit",
             module: "tours",
-            name: "View Tours",
-            description: "View tour packages",
+            name: "Edit Tours",
+            description: "Edit tour packages",
           },
           {
             id: "tours.create",
@@ -45,16 +45,16 @@ const MOCK_CATALOG: AdminPermissionsCatalogResponse = {
         module: "bookings",
         permissions: [
           {
-            id: "bookings.view",
-            module: "bookings",
-            name: "View Bookings",
-            description: "View customer bookings",
-          },
-          {
             id: "bookings.assign",
             module: "bookings",
             name: "Assign Bookings",
             description: "Assign bookings to staff",
+          },
+          {
+            id: "bookings.approve_price",
+            module: "bookings",
+            name: "Approve Prices",
+            description: "Approve negotiated rates",
           },
         ],
       },
@@ -68,7 +68,7 @@ const MOCK_STAFF_PERMS: StaffPermissionsResponse = {
     staffId: "staff-uuid-1",
     staffName: "Sarah Staff",
     staffEmail: "sarah@phukettours.com",
-    permissions: ["tours.view", "bookings.view"],
+    permissions: ["tours.edit"],
   },
 };
 
@@ -147,10 +147,10 @@ describe("ManagePermissionsDialog", () => {
     expect(screen.getByText("Bookings & Operations")).toBeInTheDocument();
 
     // Permissions
-    expect(screen.getByText("View Tours")).toBeInTheDocument();
+    expect(screen.getByText("Edit Tours")).toBeInTheDocument();
     expect(screen.getByText("Create Tours")).toBeInTheDocument();
-    expect(screen.getByText("View Bookings")).toBeInTheDocument();
     expect(screen.getByText("Assign Bookings")).toBeInTheDocument();
+    expect(screen.getByText("Approve Prices")).toBeInTheDocument();
   });
 
   it("marks currently assigned permissions as checked", () => {
@@ -163,15 +163,15 @@ describe("ManagePermissionsDialog", () => {
       />
     );
 
-    const toursViewCheckbox = screen.getByTestId("perm-checkbox-tours.view");
+    const toursEditCheckbox = screen.getByTestId("perm-checkbox-tours.edit");
     const toursCreateCheckbox = screen.getByTestId("perm-checkbox-tours.create");
-    const bookingsViewCheckbox = screen.getByTestId("perm-checkbox-bookings.view");
     const bookingsAssignCheckbox = screen.getByTestId("perm-checkbox-bookings.assign");
+    const bookingsApproveCheckbox = screen.getByTestId("perm-checkbox-bookings.approve_price");
 
-    expect(toursViewCheckbox).toBeChecked();
+    expect(toursEditCheckbox).toBeChecked();
     expect(toursCreateCheckbox).not.toBeChecked();
-    expect(bookingsViewCheckbox).toBeChecked();
     expect(bookingsAssignCheckbox).not.toBeChecked();
+    expect(bookingsApproveCheckbox).not.toBeChecked();
   });
 
   it("allows toggling permissions and displays unsaved changes indicator", () => {
@@ -208,13 +208,13 @@ describe("ManagePermissionsDialog", () => {
     const toggleTours = screen.getByTestId("module-toggle-tours");
     fireEvent.click(toggleTours);
 
-    expect(screen.getByTestId("perm-checkbox-tours.view")).toBeChecked();
+    expect(screen.getByTestId("perm-checkbox-tours.edit")).toBeChecked();
     expect(screen.getByTestId("perm-checkbox-tours.create")).toBeChecked();
 
     // Click module toggle button again (now "Clear" since all are checked)
     fireEvent.click(toggleTours);
 
-    expect(screen.getByTestId("perm-checkbox-tours.view")).not.toBeChecked();
+    expect(screen.getByTestId("perm-checkbox-tours.edit")).not.toBeChecked();
     expect(screen.getByTestId("perm-checkbox-tours.create")).not.toBeChecked();
   });
 
@@ -255,7 +255,7 @@ describe("ManagePermissionsDialog", () => {
     await waitFor(() => {
       expect(mockUpdateStaffPermissions).toHaveBeenCalledWith({
         staffId: "staff-uuid-1",
-        permissions: expect.arrayContaining(["tours.view", "bookings.view", "tours.create"]),
+        permissions: expect.arrayContaining(["tours.edit", "tours.create"]),
       });
       expect(mockSuccess).toHaveBeenCalledWith("Permissions for Sarah Staff updated successfully.");
       expect(mockClose).toHaveBeenCalled();
@@ -290,65 +290,7 @@ describe("ManagePermissionsDialog", () => {
     });
   });
 
-  it("does not show the module-view reminder when module-view permissions are selected", () => {
-    // Default mock grants tours.view + bookings.view (both module-view).
-    render(
-      <ManagePermissionsDialog
-        staff={MOCK_STAFF}
-        isOpen={true}
-        onClose={mockClose}
-        onSuccess={mockSuccess}
-      />
-    );
-
-    expect(screen.queryByTestId("module-view-reminder")).not.toBeInTheDocument();
-  });
-
-  it("shows the module-view reminder when only action-only permissions are selected", () => {
-    mockStaffQuery = vi.fn(() => ({
-      data: {
-        success: true,
-        data: {
-          staffId: "staff-uuid-1",
-          staffName: "Sarah Staff",
-          staffEmail: "sarah@phukettours.com",
-          permissions: ["tours.create", "media.upload"],
-        },
-      },
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    }));
-
-    render(
-      <ManagePermissionsDialog
-        staff={MOCK_STAFF}
-        isOpen={true}
-        onClose={mockClose}
-        onSuccess={mockSuccess}
-      />
-    );
-
-    expect(screen.getByTestId("module-view-reminder")).toBeInTheDocument();
-    expect(screen.getByText("No Module Access Yet")).toBeInTheDocument();
-  });
-
-  it("does not show the reminder when a module-view permission is present", () => {
-    mockStaffQuery = vi.fn(() => ({
-      data: {
-        success: true,
-        data: {
-          staffId: "staff-uuid-1",
-          staffName: "Sarah Staff",
-          staffEmail: "sarah@phukettours.com",
-          permissions: ["dashboard.view", "tours.view"],
-        },
-      },
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    }));
-
+  it("does not show the module-view reminder because staff always holds mandatory module views", () => {
     render(
       <ManagePermissionsDialog
         staff={MOCK_STAFF}

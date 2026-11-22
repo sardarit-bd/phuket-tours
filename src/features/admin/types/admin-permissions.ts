@@ -48,6 +48,22 @@ export const SUPPORTED_PERMISSION_IDS = [
 
 export type PermissionId = (typeof SUPPORTED_PERMISSION_IDS)[number];
 
+/**
+ * Mandatory system-level Staff permissions that are always active
+ * and hidden from editable Admin permission management.
+ */
+export const MANDATORY_STAFF_PERMISSIONS = [
+  "bookings.view",
+  "bookings.create",
+  "bookings.update_status",
+  "tours.view",
+  "payments.view",
+  "payments.record",
+] as const;
+
+export const MANDATORY_STAFF_PERMISSIONS_SET = new Set<string>(MANDATORY_STAFF_PERMISSIONS);
+
+
 export interface PermissionDefinition {
   id: PermissionId;
   name: string;
