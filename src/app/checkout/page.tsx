@@ -17,19 +17,10 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
-  Info,
   Banknote,
   Lock,
   Coins,
 } from "lucide-react";
-import {
-  StripeLogo,
-  VisaLogo,
-  MastercardLogo,
-  AmexLogo,
-  UnionPayLogo,
-  PayPalLogo,
-} from "@/components/ui/payment-provider-logos";
 import { useAppSelector } from "@/store/hooks";
 import {
   selectCurrentUser,
@@ -42,20 +33,23 @@ import {
   useCreateGuestBookingMutation,
   useCreateCustomerPaymentMutation,
   useCreateStripeSessionMutation,
+  useCreateCustomerOmiseChargeMutation,
 } from "@/features/customer/api/customer-api";
 import {
   useCreateAgentBookingMutation,
   useCreateAgentCustomerMutation,
   useCreateAgentPaymentMutation,
   useCreateAgentStripeSessionMutation,
+  useCreatePublicOmiseChargeMutation,
   useGetAgentCustomersQuery,
   useGetAgentPricingLimitsQuery,
 } from "@/features/agent/api/agent-api";
+import { OmiseCardForm, type OmiseCardFormRef } from "@/components/payment/omise-card-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatPrice } from "@/lib/utils";
 
-type PaymentMethodType = "STRIPE" | "BANK_TRANSFER" | "CASH" | "PAYPAL";
+type PaymentMethodType = "OMISE" | "STRIPE" | "BANK_TRANSFER" | "CASH";
 
 function CheckoutContent() {
   const router = useRouter();
@@ -83,6 +77,10 @@ function CheckoutContent() {
     useCreateGuestBookingMutation();
   const [createCustomerStripeSession, { isLoading: isCustomerStripeLoading }] =
     useCreateStripeSessionMutation();
+  const [createCustomerOmiseCharge, { isLoading: isCustomerOmiseLoading }] =
+    useCreateCustomerOmiseChargeMutation();
+  const [createPublicOmiseCharge, { isLoading: isPublicOmiseLoading }] =
+    useCreatePublicOmiseChargeMutation();
   const [createCustomerManualPayment, { isLoading: isCustomerManualPaymentLoading }] =
     useCreateCustomerPaymentMutation();
 
@@ -127,7 +125,8 @@ function CheckoutContent() {
   const [agentProposedPrice, setAgentProposedPrice] = useState("");
 
   // Payment state
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>("STRIPE");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>("OMISE");
+  const omiseCardFormRef = React.useRef<OmiseCardFormRef>(null);
   const [transferReference, setTransferReference] = useState("");
   const [receiptNote, setReceiptNote] = useState("");
 
@@ -139,10 +138,16 @@ function CheckoutContent() {
 
   // Sync user info if loaded after mount (only for customer)
   React.useEffect(() => {
+    let timer: NodeJS.Timeout;
     if (currentUser && !isAgent) {
-      if (!fullName && currentUser.name) setFullName(currentUser.name);
-      if (!email && currentUser.email) setEmail(currentUser.email);
+      timer = setTimeout(() => {
+        if (!fullName && currentUser.name) setFullName(currentUser.name);
+        if (!email && currentUser.email) setEmail(currentUser.email);
+      }, 0);
     }
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
   }, [currentUser, fullName, email, isAgent]);
 
   // Unit pricing calculations
@@ -233,11 +238,6 @@ function CheckoutContent() {
       return;
     }
 
-    if (paymentMethod === "PAYPAL") {
-      setErrorMsg("PayPal payments are currently unavailable. Please choose Card or Bank Transfer.");
-      return;
-    }
-
     if (paymentMethod === "BANK_TRANSFER" && !transferReference.trim()) {
       setErrorMsg("Please provide your bank transfer transaction reference.");
       return;
@@ -294,7 +294,31 @@ function CheckoutContent() {
         }
 
         // Step C: Initiate agent payment
-        if (paymentMethod === "STRIPE") {
+        if (paymentMethod === "OMISE") {
+          if (!omiseCardFormRef.current) {
+            throw new Error("Credit card form is not initialized.");
+          }
+          const omiseCardToken = await omiseCardFormRef.current.tokenize();
+          const returnUrl = `${origin}/checkout/omise-return?bookingId=${createdBookingId}`;
+
+          const omiseRes = await createCustomerOmiseCharge({
+            bookingId: createdBookingId,
+            token: omiseCardToken,
+            returnUrl,
+          }).unwrap();
+
+          if (omiseRes.data?.requiresAction && omiseRes.data?.authorizeUri) {
+            window.location.href = omiseRes.data.authorizeUri;
+            return;
+          }
+
+          if (omiseRes.data?.status === "VERIFIED") {
+            window.location.href = `${origin}/checkout/omise-return?bookingId=${createdBookingId}&paymentId=${omiseRes.data.paymentId}&status=verified`;
+            return;
+          }
+
+          throw new Error(omiseRes.message || "Payment authorization could not be completed.");
+        } else if (paymentMethod === "STRIPE") {
           const successUrl = `${origin}/checkout/success?bookingId=${createdBookingId}&session_id={CHECKOUT_SESSION_ID}`;
           const cancelUrl = `${origin}/checkout/cancel?bookingId=${createdBookingId}`;
 
@@ -322,6 +346,15 @@ function CheckoutContent() {
         }
       } else if (!isAuthenticated) {
         // Anonymous Guest Booking Flow
+        // Tokenize card first if OMISE is selected before creating guest booking
+        let omiseCardToken = "";
+        if (paymentMethod === "OMISE") {
+          if (!omiseCardFormRef.current) {
+            throw new Error("Credit card form is not initialized.");
+          }
+          omiseCardToken = await omiseCardFormRef.current.tokenize();
+        }
+
         const guestRes = await createGuestBooking({
           customer: {
             name: fullName.trim(),
@@ -344,7 +377,27 @@ function CheckoutContent() {
           throw new Error("Failed to receive guest reservation from server.");
         }
 
-        if (paymentMethod === "STRIPE") {
+        if (paymentMethod === "OMISE") {
+          const returnUrl = `${origin}/pay/${paymentToken}?status=omise-return`;
+
+          const omiseRes = await createPublicOmiseCharge({
+            token: paymentToken,
+            cardToken: omiseCardToken,
+            returnUrl,
+          }).unwrap();
+
+          if (omiseRes.data?.requiresAction && omiseRes.data?.authorizeUri) {
+            window.location.href = omiseRes.data.authorizeUri;
+            return;
+          }
+
+          if (omiseRes.data?.status === "VERIFIED") {
+            window.location.href = `${origin}/pay/${paymentToken}?status=omise-return&paymentId=${omiseRes.data.paymentId}`;
+            return;
+          }
+
+          throw new Error(omiseRes.message || "Payment authorization could not be completed.");
+        } else if (paymentMethod === "STRIPE") {
           const apiBaseUrl = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1").replace(/\/$/, "");
           const successUrl = `${origin}/checkout/success?bookingId=${createdBookingId}&session_id={CHECKOUT_SESSION_ID}`;
           const cancelUrl = `${origin}/checkout/cancel?bookingId=${createdBookingId}`;
@@ -369,6 +422,14 @@ function CheckoutContent() {
         }
       } else {
         // Authenticated Customer Booking Flow
+        let omiseCardToken = "";
+        if (paymentMethod === "OMISE") {
+          if (!omiseCardFormRef.current) {
+            throw new Error("Credit card form is not initialized.");
+          }
+          omiseCardToken = await omiseCardFormRef.current.tokenize();
+        }
+
         const bookingRes = await createCustomerBooking({
           customerId: currentUser!.id,
           serviceId: tour!.id,
@@ -384,7 +445,27 @@ function CheckoutContent() {
           throw new Error("Failed to receive booking confirmation from server.");
         }
 
-        if (paymentMethod === "STRIPE") {
+        if (paymentMethod === "OMISE") {
+          const returnUrl = `${origin}/checkout/omise-return?bookingId=${createdBookingId}`;
+
+          const omiseRes = await createCustomerOmiseCharge({
+            bookingId: createdBookingId,
+            token: omiseCardToken,
+            returnUrl,
+          }).unwrap();
+
+          if (omiseRes.data?.requiresAction && omiseRes.data?.authorizeUri) {
+            window.location.href = omiseRes.data.authorizeUri;
+            return;
+          }
+
+          if (omiseRes.data?.status === "VERIFIED") {
+            window.location.href = `${origin}/checkout/omise-return?bookingId=${createdBookingId}&paymentId=${omiseRes.data.paymentId}&status=verified`;
+            return;
+          }
+
+          throw new Error(omiseRes.message || "Payment authorization could not be completed.");
+        } else if (paymentMethod === "STRIPE") {
           const successUrl = `${origin}/checkout/success?bookingId=${createdBookingId}&session_id={CHECKOUT_SESSION_ID}`;
           const cancelUrl = `${origin}/checkout/cancel?bookingId=${createdBookingId}`;
 
@@ -860,65 +941,46 @@ function CheckoutContent() {
               </div>
 
               <div className="mt-4 space-y-3.5">
-                {/* Stripe Card Option */}
-                <label
-                  className={`block rounded-xl border p-4.5 cursor-pointer transition-all ${
-                    paymentMethod === "STRIPE"
+                {/* Omise Credit/Debit Card Option */}
+                <div
+                  className={`rounded-xl border p-4.5 transition-all ${
+                    paymentMethod === "OMISE"
                       ? "border-[#176779] bg-[#F3F9FA] shadow-xs ring-1 ring-[#176779]/20"
                       : "border-[#E5EAED] bg-white hover:bg-[#FAFCFD] hover:border-[#D0DBDE]"
                   }`}
-                  data-testid="payment-method-stripe"
+                  data-testid="payment-method-omise"
                 >
-                  <div className="flex items-start gap-3">
+                  <label className="flex items-start gap-3 cursor-pointer">
                     <input
                       type="radio"
                       name="paymentMethod"
-                      value="STRIPE"
-                      checked={paymentMethod === "STRIPE"}
-                      onChange={() => setPaymentMethod("STRIPE")}
+                      value="OMISE"
+                      checked={paymentMethod === "OMISE"}
+                      onChange={() => setPaymentMethod("OMISE")}
                       className="mt-1 text-[#176779] focus:ring-[#176779]"
                     />
                     <div className="flex-1 min-w-0">
-                      {/* Top Header Row with Title, Badge, and Card Network Logos */}
-                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-xs font-bold text-[#18282A]">Credit / Debit Card</span>
-                          <span className="rounded bg-teal-100 px-2 py-0.5 text-[10px] font-semibold text-teal-800">
-                            Instant Confirmation
-                          </span>
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <CreditCard className="h-4 w-4 text-[#176779]" />
+                          <span className="text-xs font-bold text-[#18282A]">Credit / Debit Card (Omise)</span>
                         </div>
-
-                        {/* Supported Card Network Logos */}
-                        <div className="flex items-center gap-1.5 flex-wrap" aria-label="Accepted card networks">
-                          <div className="h-5.5 px-1.5 rounded border border-[#E5EAED] bg-white flex items-center shadow-3xs" title="Visa">
-                            <VisaLogo className="h-2.5 w-auto" />
-                          </div>
-                          <div className="h-5.5 px-1.5 rounded border border-[#E5EAED] bg-white flex items-center shadow-3xs" title="Mastercard">
-                            <MastercardLogo className="h-3 w-auto" />
-                          </div>
-                          <div className="h-5.5 px-1 rounded border border-[#E5EAED] bg-white flex items-center shadow-3xs" title="American Express">
-                            <AmexLogo className="h-3 w-auto" />
-                          </div>
-                          <div className="h-5.5 px-1 rounded border border-[#E5EAED] bg-white flex items-center shadow-3xs" title="UnionPay">
-                            <UnionPayLogo className="h-3 w-auto" />
-                          </div>
-                        </div>
+                        <span className="rounded bg-teal-100 px-2 py-0.5 text-[10px] font-semibold text-teal-800">
+                          Instant Confirmation
+                        </span>
                       </div>
-
-                      {/* Description */}
-                      <p className="mt-1.5 text-[11px] text-[#74818A] leading-relaxed">
-                        Pay securely with Visa, Mastercard, American Express, or UnionPay. Direct transaction processed via Stripe Hosted Checkout.
+                      <p className="mt-1 text-[11px] text-[#74818A]">
+                        Pay securely with your credit or debit card. Transactions are encrypted and processed by Omise.
                       </p>
-
-                      {/* Official Stripe Subtitle & Trust Note */}
-                      <div className="mt-2.5 flex items-center gap-2 text-[11px] text-[#556972] border-t border-[#E5EAED]/60 pt-2">
-                        <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                        <span>Secure payment powered by</span>
-                        <StripeLogo className="h-5 w-auto shrink-0 object-contain ml-0.5" />
-                      </div>
                     </div>
-                  </div>
-                </label>
+                  </label>
+
+                  {paymentMethod === "OMISE" && (
+                    <div className="mt-4 pt-3 border-t border-[#E5EAED]">
+                      <OmiseCardForm ref={omiseCardFormRef} disabled={isSubmitting} />
+                    </div>
+                  )}
+                </div>
 
                 {/* Bank Transfer Manual Option */}
                 <label
@@ -1027,35 +1089,6 @@ function CheckoutContent() {
                     </div>
                   </div>
                 </label>
-
-                {/* PayPal (Architecture ready, currently unavailable) */}
-                <div
-                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-4.5 opacity-65 cursor-not-allowed"
-                  data-testid="payment-method-paypal-disabled"
-                >
-                  <div className="flex items-start gap-3">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      disabled
-                      className="mt-1 text-slate-400 cursor-not-allowed"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <div className="flex items-center gap-2">
-                          <PayPalLogo className="h-3.5 w-auto opacity-60" />
-                          <span className="text-xs font-semibold text-slate-500">PayPal</span>
-                        </div>
-                        <span className="rounded bg-slate-200 px-2 py-0.5 text-[10px] font-medium text-slate-600">
-                          Coming Soon
-                        </span>
-                      </div>
-                      <p className="mt-1 text-[11px] text-slate-500">
-                        PayPal wallet checkout will be supported in an upcoming release.
-                      </p>
-                    </div>
-                  </div>
-                </div>
               </div>
             </div>
           </div>
@@ -1173,6 +1206,8 @@ function CheckoutContent() {
                   </>
                 ) : willRequirePriceApproval ? (
                   <span>Submit for Price Approval</span>
+                ) : paymentMethod === "OMISE" ? (
+                  <span>Pay with Card (Omise)</span>
                 ) : paymentMethod === "STRIPE" ? (
                   <span>Proceed to Stripe Payment</span>
                 ) : (

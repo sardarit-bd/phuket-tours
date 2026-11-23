@@ -20,12 +20,11 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import {
-  StripeLogo,
   VisaLogo,
   MastercardLogo,
   AmexLogo,
   UnionPayLogo,
-  PayPalLogo,
+  OmiseLogo,
 } from "@/components/ui/payment-provider-logos";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/utils";
@@ -34,7 +33,10 @@ import {
   useCreatePublicStripeSessionMutation,
   useCreatePublicPayPalOrderMutation,
   useCapturePublicPayPalOrderMutation,
+  useCreatePublicOmiseChargeMutation,
+  useVerifyPublicOmisePaymentMutation,
 } from "@/features/agent/api/agent-api";
+import { OmiseCardForm, type OmiseCardFormRef } from "@/components/payment/omise-card-form";
 
 interface PageProps {
   params: Promise<{ token: string }>;
@@ -45,11 +47,14 @@ export default function PublicPaymentPage({ params }: PageProps) {
   const token = unwrappedParams.token;
   const searchParams = useSearchParams();
   const statusParam = searchParams.get("status");
+  const paymentIdParam = searchParams.get("paymentId");
   const paypalToken = searchParams.get("token"); // PayPal return query
 
-  const [selectedMethod, setSelectedMethod] = useState<"STRIPE" | "PAYPAL">("STRIPE");
+  const [selectedMethod, setSelectedMethod] = useState<"OMISE">("OMISE");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [paymentSuccess, setPaymentSuccess] = useState<boolean>(false);
+  const [isVerifyingOmise, setIsVerifyingOmise] = useState<boolean>(false);
+  const omiseCardFormRef = React.useRef<OmiseCardFormRef>(null);
 
   const {
     data: linkResponse,
@@ -67,16 +72,49 @@ export default function PublicPaymentPage({ params }: PageProps) {
     useCreatePublicPayPalOrderMutation();
   const [capturePayPalOrder, { isLoading: isCapturingPayPal }] =
     useCapturePublicPayPalOrderMutation();
+  const [createPublicOmiseCharge, { isLoading: isOmiseSubmitting }] =
+    useCreatePublicOmiseChargeMutation();
+  const [verifyPublicOmisePayment] =
+    useVerifyPublicOmisePaymentMutation();
 
   const details = linkResponse?.data;
 
-  // Handle return status from Stripe or PayPal
+  // Handle return status from Omise 3DS, Stripe, or PayPal
   React.useEffect(() => {
-    if (statusParam === "success") {
-      setPaymentSuccess(true);
-      refetch();
+    let timer: NodeJS.Timeout;
+
+    if (statusParam === "omise-return" && paymentIdParam) {
+      const runVerification = async () => {
+        setIsVerifyingOmise(true);
+        try {
+          const res = await verifyPublicOmisePayment({ token, paymentId: paymentIdParam }).unwrap();
+          if (res?.data?.verified || res?.data?.status === "VERIFIED") {
+            setPaymentSuccess(true);
+            refetch();
+          } else {
+            setErrorMessage(
+              res?.data?.message || "Payment verification failed or card was declined. Please try again."
+            );
+          }
+        } catch (err: unknown) {
+          const errObj = err as { data?: { message?: string }; message?: string };
+          setErrorMessage(
+            errObj?.data?.message || errObj?.message || "Unable to verify secure card payment with bank. Please try again."
+          );
+        } finally {
+          setIsVerifyingOmise(false);
+        }
+      };
+      runVerification();
+    } else if (statusParam === "success") {
+      timer = setTimeout(() => {
+        setPaymentSuccess(true);
+        refetch();
+      }, 0);
     } else if (statusParam === "cancelled") {
-      setErrorMessage("The payment attempt was cancelled. You may try again whenever you are ready.");
+      timer = setTimeout(() => {
+        setErrorMessage("The payment attempt was cancelled. You may try again whenever you are ready.");
+      }, 0);
     } else if (statusParam === "paypal-success" && paypalToken) {
       // Capture the PayPal order
       capturePayPalOrder({ token, orderId: paypalToken })
@@ -91,33 +129,46 @@ export default function PublicPaymentPage({ params }: PageProps) {
           );
         });
     }
-  }, [statusParam, paypalToken, token, capturePayPalOrder, refetch]);
+
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [statusParam, paymentIdParam, paypalToken, token, capturePayPalOrder, verifyPublicOmisePayment, refetch]);
 
   const handleProceedPayment = async () => {
     setErrorMessage(null);
 
-    if (selectedMethod === "STRIPE") {
-      try {
-        const response = await createStripeSession({ token }).unwrap();
-        if (response?.data?.sessionUrl) {
-          window.location.href = response.data.sessionUrl;
-        } else {
-          setErrorMessage("Failed to initialize Stripe checkout session. Please try again.");
-        }
-      } catch (err: any) {
-        setErrorMessage(err?.data?.message || "Failed to start Stripe checkout.");
+    if (!omiseCardFormRef.current) {
+      setErrorMessage("Card form is not initialized.");
+      return;
+    }
+
+    try {
+      const cardToken = await omiseCardFormRef.current.tokenize();
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      const returnUrl = `${origin}/pay/${token}?status=omise-return`;
+
+      const response = await createPublicOmiseCharge({
+        token,
+        cardToken,
+        returnUrl,
+      }).unwrap();
+
+      if (response?.data?.requiresAction && response?.data?.authorizeUri) {
+        window.location.href = response.data.authorizeUri;
+        return;
       }
-    } else if (selectedMethod === "PAYPAL") {
-      try {
-        const response = await createPayPalOrder({ token }).unwrap();
-        if (response?.data?.approveUrl) {
-          window.location.href = response.data.approveUrl;
-        } else {
-          setErrorMessage("PayPal approved URL not available. Please try again or use card.");
-        }
-      } catch (err: any) {
-        setErrorMessage(err?.data?.message || "PayPal is currently unavailable.");
+
+      if (response?.data?.status === "VERIFIED") {
+        setPaymentSuccess(true);
+        refetch();
+        return;
       }
+
+      throw new Error(response.message || "Failed to complete card payment.");
+    } catch (err: unknown) {
+      const errObj = err as { data?: { message?: string }; message?: string };
+      setErrorMessage(errObj?.data?.message || errObj?.message || "Failed to process card payment.");
     }
   };
 
@@ -133,7 +184,7 @@ export default function PublicPaymentPage({ params }: PageProps) {
   }
 
   if (isError || !details) {
-    const errObj = error as any;
+    const errObj = error as { data?: { message?: string } } | undefined;
     const msg =
       errObj?.data?.message || "This payment link is invalid, has expired, or is no longer available.";
     return (
@@ -319,88 +370,24 @@ export default function PublicPaymentPage({ params }: PageProps) {
             <div className="md:col-span-2 space-y-4">
               <div className="rounded-2xl border border-[#E5EAED] bg-white p-5 shadow-xs space-y-4">
                 <h2 className="text-sm font-bold text-[#18282A] uppercase tracking-wide">
-                  Select Payment Method
+                  Credit / Debit Card Payment
                 </h2>
 
-                <div className="space-y-3">
-                  {/* Stripe Credit/Debit Card Option */}
-                  <label
-                    className={`block rounded-xl border p-3 cursor-pointer transition-all ${
-                      selectedMethod === "STRIPE"
-                        ? "border-[#176779] bg-[#F0F7F8] ring-1 ring-[#176779]"
-                        : "border-[#E5EAED] hover:bg-[#F8FAFB]"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2.5">
-                        <input
-                          type="radio"
-                          name="payment_method"
-                          value="STRIPE"
-                          checked={selectedMethod === "STRIPE"}
-                          onChange={() => setSelectedMethod("STRIPE")}
-                          className="h-4 w-4 text-[#176779] border-gray-300 focus:ring-[#176779]"
-                        />
-                        <div className="text-xs">
-                          <span className="font-bold text-[#18282A]">Credit / Debit Card</span>
-                          <span className="block text-[10px] text-[#465D61]">
-                            Visa, Mastercard, Amex
-                          </span>
-                        </div>
-                      </div>
-                      <StripeLogo />
-                    </div>
-                    <div className="mt-2.5 flex items-center gap-1.5 pl-6">
-                      <VisaLogo />
-                      <MastercardLogo />
-                      <AmexLogo />
-                      <UnionPayLogo />
-                    </div>
-                  </label>
-
-                  {/* PayPal Option */}
-                  <label
-                    className={`block rounded-xl border p-3 transition-all ${
-                      details.paypalAvailable
-                        ? selectedMethod === "PAYPAL"
-                          ? "border-[#0070BA] bg-[#F0F7FA] ring-1 ring-[#0070BA] cursor-pointer"
-                          : "border-[#E5EAED] hover:bg-[#F8FAFB] cursor-pointer"
-                        : "border-[#E5EAED] bg-gray-50 opacity-60 cursor-not-allowed"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2.5">
-                        <input
-                          type="radio"
-                          name="payment_method"
-                          value="PAYPAL"
-                          disabled={!details.paypalAvailable}
-                          checked={selectedMethod === "PAYPAL"}
-                          onChange={() => setSelectedMethod("PAYPAL")}
-                          className="h-4 w-4 text-[#0070BA] border-gray-300 focus:ring-[#0070BA]"
-                        />
-                        <div className="text-xs">
-                          <span className="font-bold text-[#18282A]">PayPal</span>
-                          <span className="block text-[10px] text-[#465D61]">
-                            {details.paypalAvailable ? "PayPal balance or linked cards" : "Unavailable in this region"}
-                          </span>
-                        </div>
-                      </div>
-                      <PayPalLogo />
-                    </div>
-                  </label>
+                <div className="rounded-xl border border-[#176779] bg-[#F0F7F8] p-4 ring-1 ring-[#176779]/20">
+                  <OmiseCardForm ref={omiseCardFormRef} disabled={isOmiseSubmitting || isVerifyingOmise} />
                 </div>
 
                 <Button
                   type="button"
                   onClick={handleProceedPayment}
-                  disabled={isStripeLoading || isPayPalLoading || isCapturingPayPal}
+                  disabled={isOmiseSubmitting || isVerifyingOmise}
                   className="w-full bg-[#176779] hover:bg-[#135664] text-white text-sm font-bold py-3 rounded-xl shadow-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  data-testid="pay-submit-btn"
                 >
-                  {isStripeLoading || isPayPalLoading || isCapturingPayPal ? (
+                  {isOmiseSubmitting || isVerifyingOmise ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Redirecting to Checkout...</span>
+                      <span>{isVerifyingOmise ? "Verifying Payment..." : "Processing Card..."}</span>
                     </>
                   ) : (
                     <>
@@ -412,7 +399,7 @@ export default function PublicPaymentPage({ params }: PageProps) {
                 </Button>
 
                 <p className="text-[11px] text-center text-[#465D61]">
-                  You will be safely redirected to {selectedMethod === "STRIPE" ? "Stripe" : "PayPal"} to finalize your payment.
+                  Your payment is securely processed and encrypted by Omise.
                 </p>
               </div>
             </div>

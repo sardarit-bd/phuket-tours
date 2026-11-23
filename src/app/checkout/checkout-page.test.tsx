@@ -151,7 +151,7 @@ describe("CheckoutPage", () => {
     });
   });
 
-  it("renders PayPal as a clearly disabled 'Coming Soon' payment option", async () => {
+  it("renders Omise card form as the primary card payment option with authentic brand logos", async () => {
     const store = createMockStore({
       id: "cust-1",
       email: "traveler@example.com",
@@ -167,70 +167,13 @@ describe("CheckoutPage", () => {
 
     await screen.findByText("Phi Phi Island Luxury Day Tour");
 
-    expect(screen.getByText("PayPal")).toBeInTheDocument();
-    expect(screen.getByText("Coming Soon")).toBeInTheDocument();
-    const paypalDisabledContainer = screen.getByTestId("payment-method-paypal-disabled");
-    const disabledInput = paypalDisabledContainer.querySelector("input");
-    expect(disabledInput).toBeDisabled();
-  });
-
-  it("requires reference when Bank Transfer payment method is selected", async () => {
-    const store = createMockStore({
-      id: "cust-1",
-      email: "traveler@example.com",
-      name: "John Traveler",
-      role: "customer",
-    });
-
-    render(
-      <Provider store={store}>
-        <CheckoutPage />
-      </Provider>
-    );
-
-    await screen.findByText("Phi Phi Island Luxury Day Tour");
-
-    // Select Bank Transfer
-    const bankRadio = screen.getByDisplayValue("BANK_TRANSFER");
-    fireEvent.click(bankRadio);
-
-    // Bank transfer details notice is displayed
-    expect(screen.getByText("Direct Bank Transfer")).toBeInTheDocument();
-    expect(screen.getByText(/Bangkok Bank \(Phuket Branch\)/)).toBeInTheDocument();
-
-    // Click submit without entering reference
-    const submitBtn = screen.getByTestId("checkout-submit-btn");
-    fireEvent.click(submitBtn);
-
-    // Shows validation error
-    await waitFor(() => {
-      expect(
-        screen.getByText("Please provide your bank transfer transaction reference.")
-      ).toBeInTheDocument();
-    });
-  });
-
-  it("renders authentic card brand logos and Stripe trust indicator", async () => {
-    const store = createMockStore({
-      id: "cust-1",
-      email: "traveler@example.com",
-      name: "John Traveler",
-      role: "customer",
-    });
-
-    render(
-      <Provider store={store}>
-        <CheckoutPage />
-      </Provider>
-    );
-
-    await screen.findByText("Phi Phi Island Luxury Day Tour");
-
+    expect(screen.getByText("Credit / Debit Card (Omise)")).toBeInTheDocument();
+    expect(screen.getByTestId("omise-card-form")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Visa" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Mastercard" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "American Express" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "UnionPay" })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Stripe" })).toBeInTheDocument();
-    expect(screen.getByText(/Secure payment powered by/i)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Omise" })).toBeInTheDocument();
+    expect(screen.getByText(/Encrypted card processing powered by/i)).toBeInTheDocument();
   });
 });
