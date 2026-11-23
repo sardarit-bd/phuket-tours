@@ -16,6 +16,12 @@ vi.mock("@/features/admin/api/admin-api", async () => {
   };
 });
 
+vi.mock("../utils/downloadPdf", () => ({
+  downloadAuthenticatedPdf: vi.fn().mockResolvedValue(undefined),
+}));
+
+import { downloadAuthenticatedPdf } from "../utils/downloadPdf";
+
 const mockScheduleData = {
   data: {
     dateRange: {
@@ -272,7 +278,7 @@ describe("OperationsScheduleView — View Switching & Hover Contrast Audit", () 
     expect(manageGuestsBtn.className).toContain("hover:text-[#176779]");
   });
 
-  it("allows updating booking fulfillment and printing manifest", async () => {
+  it("allows updating booking fulfillment from tour details", async () => {
     renderView("staff");
 
     fireEvent.click(screen.getByTestId("calendar-day-2026-11-25"));
@@ -289,8 +295,41 @@ describe("OperationsScheduleView — View Switching & Hover Contrast Audit", () 
       });
     });
 
-    const manifestBtn = screen.getByTestId("tour-details-manifest-btn");
-    fireEvent.click(manifestBtn);
-    expect(screen.getByText("PhuketTours Daily Manifest")).toBeInTheDocument();
+    // Verify separate Print Manifest button is cleanly removed, keeping Download Daily Tour Manifest
+    expect(screen.queryByTestId("tour-details-manifest-btn")).not.toBeInTheDocument();
+    expect(screen.getByTestId("export-daily-manifest-pdf-btn")).toBeInTheDocument();
+  });
+
+  it("exports Daily Tour Manifest PDF when action buttons are clicked in schedule and tour details", async () => {
+    renderView("staff");
+
+    // 1. Export Daily Tour Manifest from Schedule landing (date-range)
+    const exportScheduleBtn = screen.getByTestId("export-schedule-pdf-btn");
+    expect(exportScheduleBtn).toBeInTheDocument();
+    expect(exportScheduleBtn).toHaveTextContent("Download Daily Tour Manifest");
+    fireEvent.click(exportScheduleBtn);
+
+    await waitFor(() => {
+      expect(downloadAuthenticatedPdf).toHaveBeenCalledWith(
+        expect.stringContaining("/operations/manifest/export-pdf?startDate="),
+        expect.stringMatching(/PhuketTours-Daily-Manifest-.*\.pdf/)
+      );
+    });
+
+    // 2. Open tour details and Export Daily Tour Manifest for specific tour
+    fireEvent.click(screen.getByTestId("calendar-day-2026-11-25"));
+    fireEvent.click(screen.getByTestId("view-tour-details-btn-srv-phi-phi"));
+
+    const exportManifestBtn = screen.getByTestId("export-daily-manifest-pdf-btn");
+    expect(exportManifestBtn).toBeInTheDocument();
+    expect(exportManifestBtn).toHaveTextContent("Download Daily Tour Manifest");
+    fireEvent.click(exportManifestBtn);
+
+    await waitFor(() => {
+      expect(downloadAuthenticatedPdf).toHaveBeenCalledWith(
+        expect.stringContaining("/operations/manifest/export-pdf?serviceId=srv-phi-phi&date=2026-11-25"),
+        expect.stringMatching(/PhuketTours-Manifest-srv-phi-phi-2026-11-25\.pdf/)
+      );
+    });
   });
 });

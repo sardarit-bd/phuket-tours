@@ -17,6 +17,8 @@ import {
   ChevronRight,
   ShieldCheck,
   Tag,
+  Download,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +27,7 @@ import {
 } from "../types/operations";
 import { StaffBookingDetailsDialog } from "@/features/staff/components/bookings/staff-booking-details-dialog";
 import type { StaffBookingRecord } from "@/features/admin/types/admin-bookings";
+import { downloadAuthenticatedPdf } from "../utils/downloadPdf";
 
 export interface TourDetailsOperationsViewProps {
   portal: "staff" | "admin";
@@ -48,7 +51,25 @@ export function TourDetailsOperationsView({
 }: TourDetailsOperationsViewProps) {
   const [activeTab, setActiveTab] = useState<TabKey>("guests");
   const [activeBookingRecord, setActiveBookingRecord] = useState<StaffBookingRecord | null>(null);
+  const [isExportingManifestPdf, setIsExportingManifestPdf] = useState(false);
+  const [manifestError, setManifestError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<Record<string, boolean>>({});
+
+  const handleExportManifestPdf = async () => {
+    try {
+      setIsExportingManifestPdf(true);
+      setManifestError(null);
+      await downloadAuthenticatedPdf(
+        `/operations/manifest/export-pdf?serviceId=${group.serviceId}&date=${group.travelDate}`,
+        `PhuketTours-Manifest-${group.serviceId}-${group.travelDate}.pdf`
+      );
+    } catch (err: any) {
+      setManifestError(err?.message || "Failed to export Daily Manifest PDF");
+      setTimeout(() => setManifestError(null), 5000);
+    } finally {
+      setIsExportingManifestPdf(false);
+    }
+  };
 
   const tourTitle =
     group.serviceTitle || group.serviceName || "Tour details unavailable";
@@ -170,17 +191,28 @@ export function TourDetailsOperationsView({
         </div>
 
         <div className="flex items-center gap-2">
-          {onOpenManifest && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onOpenManifest}
-              className="rounded-xl text-xs h-8.5 border-[#E5EAED] text-[#18282A] hover:bg-[#F5F8F9]"
-              data-testid="tour-details-manifest-btn"
-            >
-              Print Manifest
-            </Button>
+          {manifestError && (
+            <span className="text-xs text-rose-600 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-lg">
+              {manifestError}
+            </span>
           )}
+
+          {/* Download Daily Tour Manifest */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportManifestPdf}
+            disabled={isExportingManifestPdf}
+            className="rounded-xl text-xs h-8.5 border-[#176779]/30 text-[#176779] hover:bg-[#F0F6F7] hover:border-[#176779] font-medium shadow-xs focus-visible:ring-2 focus-visible:ring-[#176779] cursor-pointer"
+            data-testid="export-daily-manifest-pdf-btn"
+          >
+            {isExportingManifestPdf ? (
+              <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin text-[#176779]" />
+            ) : (
+              <Download className="w-3.5 h-3.5 mr-1.5 text-[#176779]" />
+            )}
+            <span>Download Daily Tour Manifest</span>
+          </Button>
 
           <Button
             variant="outline"

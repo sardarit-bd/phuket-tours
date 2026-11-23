@@ -12,6 +12,8 @@ import {
   List,
   CalendarDays,
   FileSpreadsheet,
+  Download,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,6 +32,7 @@ import { DailyScheduleSummary } from "./daily-schedule-summary";
 import { TourDetailsOperationsView } from "./tour-details-operations-view";
 import { DailyManifestModal } from "./daily-manifest-modal";
 import { formatISODate, parseISODate } from "@/components/ui/custom-date-picker";
+import { downloadAuthenticatedPdf } from "../utils/downloadPdf";
 
 export interface OperationsScheduleViewProps {
   portal: "staff" | "admin";
@@ -63,6 +66,7 @@ export function OperationsScheduleView({ portal }: OperationsScheduleViewProps) 
     type: "success" | "error";
     message: string;
   } | null>(null);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
 
   // Calculate query range depending on view mode
   const { queryStartDate, queryEndDate } = useMemo(() => {
@@ -181,6 +185,29 @@ export function OperationsScheduleView({ portal }: OperationsScheduleViewProps) 
   const handleTodayClick = () => {
     setSelectedDate(todayISO);
     setCurrentMonth(new Date(today.getFullYear(), today.getMonth(), 1));
+  };
+
+  const handleExportSchedulePdf = async () => {
+    try {
+      setIsExportingPdf(true);
+      await downloadAuthenticatedPdf(
+        `/operations/manifest/export-pdf?startDate=${queryStartDate}&endDate=${queryEndDate}`,
+        `PhuketTours-Daily-Manifest-${queryStartDate}-to-${queryEndDate}.pdf`
+      );
+      setNotification({
+        type: "success",
+        message: "Daily tour manifest exported successfully",
+      });
+      setTimeout(() => setNotification(null), 4000);
+    } catch (err: any) {
+      setNotification({
+        type: "error",
+        message: err?.message || "Failed to export Daily Tour Manifest PDF",
+      });
+      setTimeout(() => setNotification(null), 5000);
+    } finally {
+      setIsExportingPdf(false);
+    }
   };
 
   const handleSelectTour = (group: OperationsScheduleGroup) => {
@@ -334,6 +361,23 @@ export function OperationsScheduleView({ portal }: OperationsScheduleViewProps) 
               }`}
             />
             <span>Refresh</span>
+          </Button>
+
+          {/* Download Daily Tour Manifest */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportSchedulePdf}
+            disabled={isExportingPdf}
+            className="rounded-xl text-xs h-9 border-[#176779]/30 text-[#176779] hover:bg-[#F0F6F7] hover:border-[#176779] font-medium shadow-xs focus-visible:ring-2 focus-visible:ring-[#176779] cursor-pointer"
+            data-testid="export-schedule-pdf-btn"
+          >
+            {isExportingPdf ? (
+              <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin text-[#176779]" />
+            ) : (
+              <Download className="w-3.5 h-3.5 mr-1.5 text-[#176779]" />
+            )}
+            <span>Download Daily Tour Manifest</span>
           </Button>
         </div>
       </div>
