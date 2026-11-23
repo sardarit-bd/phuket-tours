@@ -24,6 +24,8 @@ import {
   OperationsScheduleItem,
 } from "../types/operations";
 import { MonthCalendarView } from "./month-calendar-view";
+import { WeekCalendarView } from "./week-calendar-view";
+import { ListScheduleView } from "./list-schedule-view";
 import { DailyScheduleSummary } from "./daily-schedule-summary";
 import { TourDetailsOperationsView } from "./tour-details-operations-view";
 import { DailyManifestModal } from "./daily-manifest-modal";
@@ -36,7 +38,7 @@ export interface OperationsScheduleViewProps {
 export type ScheduleViewMode = "month" | "week" | "list";
 
 export function OperationsScheduleView({ portal }: OperationsScheduleViewProps) {
-  // Current viewing month for large calendar
+  // Current viewing reference
   const today = useMemo(() => new Date(), []);
   const todayISO = useMemo(() => formatISODate(today), [today]);
 
@@ -62,23 +64,37 @@ export function OperationsScheduleView({ portal }: OperationsScheduleViewProps) 
     message: string;
   } | null>(null);
 
-  // Calculate month boundaries for the query range
+  // Calculate query range depending on view mode
   const { queryStartDate, queryEndDate } = useMemo(() => {
+    if (viewMode === "week") {
+      const parsed = parseISODate(selectedDate) || new Date();
+      const dayOfWeek = parsed.getDay(); // 0 is Sunday
+      const sunday = new Date(parsed);
+      sunday.setDate(parsed.getDate() - dayOfWeek);
+
+      const saturday = new Date(sunday);
+      saturday.setDate(sunday.getDate() + 6);
+
+      return {
+        queryStartDate: formatISODate(sunday),
+        queryEndDate: formatISODate(saturday),
+      };
+    }
+
+    // For Month and List views, query the full active month
     const y = currentMonth.getFullYear();
     const m = currentMonth.getMonth();
 
-    // Start from the first day of the month
     const startObj = new Date(y, m, 1);
-    // End at the last day of the month
     const endObj = new Date(y, m + 1, 0);
 
     return {
       queryStartDate: formatISODate(startObj),
       queryEndDate: formatISODate(endObj),
     };
-  }, [currentMonth]);
+  }, [viewMode, selectedDate, currentMonth]);
 
-  // Fetch schedule for the visible month
+  // Fetch schedule for the visible date range
   const {
     data: scheduleResponse,
     isLoading,
@@ -208,8 +224,8 @@ export function OperationsScheduleView({ portal }: OperationsScheduleViewProps) 
 
         {/* Daily Manifest Modal */}
         <DailyManifestModal
-          open={isManifestOpen}
-          onOpenChange={setIsManifestOpen}
+          isOpen={isManifestOpen}
+          onClose={() => setIsManifestOpen(false)}
           date={selectedDate}
           groups={[activeTourGroup]}
         />
@@ -297,7 +313,7 @@ export function OperationsScheduleView({ portal }: OperationsScheduleViewProps) 
             variant="outline"
             size="sm"
             onClick={handleTodayClick}
-            className="rounded-xl text-xs h-9 border-[#E5EAED] text-[#18282A] hover:bg-[#F5F8F9]"
+            className="rounded-xl text-xs h-9 border-[#E5EAED] text-[#18282A] hover:bg-[#F5F8F9] focus-visible:ring-2 focus-visible:ring-[#176779]"
             data-testid="calendar-today-btn"
           >
             Today
@@ -309,7 +325,7 @@ export function OperationsScheduleView({ portal }: OperationsScheduleViewProps) 
             size="sm"
             onClick={() => refetch()}
             disabled={isFetching}
-            className="rounded-xl text-xs h-9 border-[#E5EAED] text-[#18282A] hover:bg-[#F5F8F9]"
+            className="rounded-xl text-xs h-9 border-[#E5EAED] text-[#18282A] hover:bg-[#F5F8F9] focus-visible:ring-2 focus-visible:ring-[#176779]"
             data-testid="calendar-refresh-btn"
           >
             <RotateCw
@@ -336,10 +352,10 @@ export function OperationsScheduleView({ portal }: OperationsScheduleViewProps) 
             Please verify your network connection and click Refresh.
           </p>
         </div>
-      ) : (
-        /* Calendar & Daily Details Layout */
+      ) : viewMode === "month" ? (
+        /* Calendar & Daily Details Layout for Month View */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* B. Large Monthly Calendar (8 cols on lg) */}
+          {/* B. Large Monthly Calendar */}
           <div className="lg:col-span-7 xl:col-span-8">
             <MonthCalendarView
               currentMonth={currentMonth}
@@ -351,7 +367,7 @@ export function OperationsScheduleView({ portal }: OperationsScheduleViewProps) 
             />
           </div>
 
-          {/* C. Daily Schedule Summary (4 cols on lg) */}
+          {/* C. Daily Schedule Summary */}
           <div className="lg:col-span-5 xl:col-span-4 space-y-4">
             <DailyScheduleSummary
               selectedDate={selectedDate}
@@ -361,12 +377,41 @@ export function OperationsScheduleView({ portal }: OperationsScheduleViewProps) 
             />
           </div>
         </div>
+      ) : viewMode === "week" ? (
+        /* Week View Layout */
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-7 xl:col-span-8">
+            <WeekCalendarView
+              selectedDate={selectedDate}
+              onSelectDate={handleSelectDate}
+              onSelectTour={handleSelectTour}
+              groups={groups}
+            />
+          </div>
+
+          <div className="lg:col-span-5 xl:col-span-4 space-y-4">
+            <DailyScheduleSummary
+              selectedDate={selectedDate}
+              groups={groups}
+              onSelectTour={handleSelectTour}
+              onOpenManifest={() => setIsManifestOpen(true)}
+            />
+          </div>
+        </div>
+      ) : (
+        /* List View Layout */
+        <ListScheduleView
+          groups={groups}
+          onSelectTour={handleSelectTour}
+          startDate={queryStartDate}
+          endDate={queryEndDate}
+        />
       )}
 
       {/* Daily Manifest Modal */}
       <DailyManifestModal
-        open={isManifestOpen}
-        onOpenChange={setIsManifestOpen}
+        isOpen={isManifestOpen}
+        onClose={() => setIsManifestOpen(false)}
         date={selectedDate}
         groups={groups.filter((g) => g.travelDate === selectedDate)}
       />

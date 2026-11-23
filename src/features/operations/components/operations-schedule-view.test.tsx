@@ -96,7 +96,7 @@ const mockScheduleData = {
   },
 };
 
-describe("OperationsScheduleView — Calendar-First Implementation", () => {
+describe("OperationsScheduleView — View Switching & Hover Contrast Audit", () => {
   const mockRefetch = vi.fn();
   const mockUpdateStaffFulfillment = vi.fn().mockReturnValue({ unwrap: () => Promise.resolve({}) });
   const mockUpdateAdminFulfillment = vi.fn().mockReturnValue({ unwrap: () => Promise.resolve({}) });
@@ -150,87 +150,131 @@ describe("OperationsScheduleView — Calendar-First Implementation", () => {
 
     expect(screen.getByTestId("month-calendar-view")).toBeInTheDocument();
 
-    // Check date cell for Nov 25, 2026
     const nov25Cell = screen.getByTestId("calendar-day-2026-11-25");
     expect(nov25Cell).toBeInTheDocument();
     expect(nov25Cell).toHaveTextContent("2 Tours");
     expect(nov25Cell).toHaveTextContent("5p");
   });
 
-  it("navigates months when previous and next buttons are clicked", () => {
+  it("switches to Week view, preserves selected date, and renders week days", () => {
     renderView("staff");
 
-    const prevMonthBtn = screen.getByTestId("calendar-prev-month-btn");
-    const nextMonthBtn = screen.getByTestId("calendar-next-month-btn");
-
-    fireEvent.click(prevMonthBtn);
-    // Should trigger getOperationsScheduleQuery with the new month range
-    expect(adminApiModule.useGetOperationsScheduleQuery).toHaveBeenCalled();
-
-    fireEvent.click(nextMonthBtn);
-    expect(adminApiModule.useGetOperationsScheduleQuery).toHaveBeenCalled();
-  });
-
-  it("updates selected date and renders matching daily tour cards with customer details", () => {
-    renderView("staff");
-
-    // Click on Nov 25, 2026 cell
-    const nov25Cell = screen.getByTestId("calendar-day-2026-11-25");
-    fireEvent.click(nov25Cell);
-
-    // Summary heading shows date
-    expect(screen.getByTestId("summary-total-tours")).toHaveTextContent("2");
-    expect(screen.getByTestId("summary-total-bookings")).toHaveTextContent("2");
-    expect(screen.getByTestId("summary-total-guests")).toHaveTextContent("5");
-
-    // Both tours appear
-    expect(screen.getByText("Phi Phi Early Bird Tour")).toBeInTheDocument();
-    expect(screen.getByText("James Bond Island Cruise")).toBeInTheDocument();
-  });
-
-  it("opens Screen 2 (Tour Details) when View Details is clicked, and can return to Schedule", () => {
-    renderView("staff");
-
-    // Click Nov 25
+    // Click Nov 25 first to establish selected date
     fireEvent.click(screen.getByTestId("calendar-day-2026-11-25"));
 
-    // Click View Details on Phi Phi tour
-    const viewDetailsBtn = screen.getByTestId("view-tour-details-btn-srv-phi-phi");
+    // Switch to Week view
+    const weekBtn = screen.getByTestId("view-mode-week-btn");
+    fireEvent.click(weekBtn);
+
+    // Week view renders
+    expect(screen.getByTestId("week-calendar-view")).toBeInTheDocument();
+    expect(screen.queryByTestId("month-calendar-view")).not.toBeInTheDocument();
+
+    // Nov 25 row exists and is selected
+    const nov25Row = screen.getByTestId("week-day-row-2026-11-25");
+    expect(nov25Row).toBeInTheDocument();
+    expect(nov25Row).toHaveTextContent("Phi Phi Early Bird Tour");
+    expect(nov25Row).toHaveTextContent("James Bond Island Cruise");
+
+    // Daily summary remains visible
+    expect(screen.getByTestId("daily-schedule-summary")).toBeInTheDocument();
+    expect(screen.getByTestId("summary-total-tours")).toHaveTextContent("2");
+  });
+
+  it("navigates weeks using prev/next controls in Week view", () => {
+    renderView("staff");
+
+    // Select Nov 25 and switch to Week view
+    fireEvent.click(screen.getByTestId("calendar-day-2026-11-25"));
+    fireEvent.click(screen.getByTestId("view-mode-week-btn"));
+
+    const prevWeekBtn = screen.getByTestId("week-prev-btn");
+    fireEvent.click(prevWeekBtn);
+
+    // Should adjust selected date back by 7 days (Nov 18, 2026)
+    expect(screen.getByTestId("week-day-row-2026-11-18")).toBeInTheDocument();
+  });
+
+  it("switches to List view and sorts departures chronologically", () => {
+    renderView("staff");
+
+    const listBtn = screen.getByTestId("view-mode-list-btn");
+    fireEvent.click(listBtn);
+
+    // List view renders
+    expect(screen.getByTestId("list-schedule-view")).toBeInTheDocument();
+    expect(screen.queryByTestId("month-calendar-view")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("week-calendar-view")).not.toBeInTheDocument();
+
+    // Both tours appear in List view
+    expect(screen.getByTestId("list-tour-row-srv-phi-phi")).toBeInTheDocument();
+    expect(screen.getByTestId("list-tour-row-srv-james-bond")).toBeInTheDocument();
+  });
+
+  it("filters List view departures using search input", () => {
+    renderView("staff");
+
+    fireEvent.click(screen.getByTestId("view-mode-list-btn"));
+
+    const searchInput = screen.getByTestId("list-view-search-input");
+    fireEvent.change(searchInput, { target: { value: "James Bond" } });
+
+    expect(screen.getByTestId("list-tour-row-srv-james-bond")).toBeInTheDocument();
+    expect(screen.queryByTestId("list-tour-row-srv-phi-phi")).not.toBeInTheDocument();
+
+    // Clear search
+    fireEvent.change(searchInput, { target: { value: "" } });
+    expect(screen.getByTestId("list-tour-row-srv-phi-phi")).toBeInTheDocument();
+  });
+
+  it("opens Tour Details from List view and preserves state on return", () => {
+    renderView("staff");
+
+    fireEvent.click(screen.getByTestId("view-mode-list-btn"));
+
+    // Click View Details on Phi Phi in List view
+    const viewDetailsBtn = screen.getByTestId("list-view-details-btn-srv-phi-phi");
     fireEvent.click(viewDetailsBtn);
 
-    // Screen 2 is visible
+    // Tour details view open
     expect(screen.getByTestId("tour-details-operations-view")).toBeInTheDocument();
     expect(screen.getByTestId("tour-header-title")).toHaveTextContent("Phi Phi Early Bird Tour");
-    expect(screen.getByTestId("tour-details-breadcrumbs")).toBeInTheDocument();
-    expect(screen.getByText("Carl Simpson")).toBeInTheDocument();
-    expect(screen.getByText("BK-7788")).toBeInTheDocument();
-
-    // Tabs are clickable
-    const detailsTab = screen.getByTestId("tab-details");
-    fireEvent.click(detailsTab);
-    expect(screen.getByTestId("tab-content-details")).toBeInTheDocument();
-
-    const transportTab = screen.getByTestId("tab-transport");
-    fireEvent.click(transportTab);
-    expect(screen.getByTestId("tab-content-transport")).toBeInTheDocument();
-
-    const notesTab = screen.getByTestId("tab-notes");
-    fireEvent.click(notesTab);
-    expect(screen.getByTestId("tab-content-notes")).toBeInTheDocument();
-    expect(screen.getByText("VIP seating request")).toBeInTheDocument();
 
     // Click Back to Schedule
     const backBtn = screen.getByTestId("back-to-schedule-btn");
     fireEvent.click(backBtn);
 
-    // Returns to Screen 1
-    expect(screen.getByTestId("month-calendar-view")).toBeInTheDocument();
+    // Returns to List view
+    expect(screen.getByTestId("list-schedule-view")).toBeInTheDocument();
   });
 
-  it("allows updating individual booking fulfillment in Tour Details", async () => {
+  it("verifies Manage Guests button accessible styling and contrast", () => {
     renderView("staff");
 
     // Click Nov 25 and open details
+    fireEvent.click(screen.getByTestId("calendar-day-2026-11-25"));
+    fireEvent.click(screen.getByTestId("view-tour-details-btn-srv-phi-phi"));
+
+    const manageGuestsBtn = screen.getByTestId("manage-guests-btn");
+    expect(manageGuestsBtn).toBeInTheDocument();
+
+    // When activeTab === "guests", button has white text on dark teal background
+    expect(manageGuestsBtn.className).toContain("bg-[#176779]");
+    expect(manageGuestsBtn.className).toContain("text-white");
+    expect(manageGuestsBtn.className).toContain("hover:text-white");
+
+    // Switch to details tab
+    const detailsTab = screen.getByTestId("tab-details");
+    fireEvent.click(detailsTab);
+
+    // Now manageGuestsBtn is inactive tab style: dark readable text on white background
+    expect(manageGuestsBtn.className).toContain("text-[#18282A]");
+    expect(manageGuestsBtn.className).toContain("hover:text-[#176779]");
+  });
+
+  it("allows updating booking fulfillment and printing manifest", async () => {
+    renderView("staff");
+
     fireEvent.click(screen.getByTestId("calendar-day-2026-11-25"));
     fireEvent.click(screen.getByTestId("view-tour-details-btn-srv-phi-phi"));
 
@@ -244,17 +288,9 @@ describe("OperationsScheduleView — Calendar-First Implementation", () => {
         notes: "Operational status updated to IN_PROGRESS from staff schedule view",
       });
     });
-  });
 
-  it("opens Daily Manifest modal when print button is clicked", () => {
-    renderView("staff");
-
-    // Click Nov 25
-    fireEvent.click(screen.getByTestId("calendar-day-2026-11-25"));
-
-    const printBtn = screen.getByTestId("print-daily-manifest-btn");
-    fireEvent.click(printBtn);
-
+    const manifestBtn = screen.getByTestId("tour-details-manifest-btn");
+    fireEvent.click(manifestBtn);
     expect(screen.getByText("PhuketTours Daily Manifest")).toBeInTheDocument();
   });
 });

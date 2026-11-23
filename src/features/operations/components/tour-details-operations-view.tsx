@@ -269,10 +269,10 @@ export function TourDetailsOperationsView({
               variant="outline"
               onClick={() => handleBatchUpdate("IN_PROGRESS")}
               disabled={notStartedCount === 0}
-              className="text-xs h-9 px-3.5 rounded-xl border-sky-200 text-sky-800 hover:bg-sky-50 font-semibold"
+              className="text-xs h-9 px-3.5 rounded-xl border-sky-200 text-sky-800 hover:bg-sky-50 hover:text-sky-900 font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
               data-testid="start-tour-btn"
             >
-              <PlayCircle className="w-3.5 h-3.5 mr-1.5" />
+              <PlayCircle className="w-3.5 h-3.5 mr-1.5 text-sky-700" />
               Start Tour
             </Button>
 
@@ -280,13 +280,19 @@ export function TourDetailsOperationsView({
               size="sm"
               variant="outline"
               onClick={() => setActiveTab("guests")}
-              className={`text-xs h-9 px-3.5 rounded-xl border-[#E5EAED] font-semibold ${
-                activeTab === "guests" ? "bg-[#176779] text-white hover:bg-[#135664]" : "text-[#18282A] hover:bg-[#F5F8F9]"
+              className={`text-xs h-9 px-3.5 rounded-xl border-[#E5EAED] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-[#176779] focus-visible:ring-offset-2 ${
+                activeTab === "guests"
+                  ? "bg-[#176779] text-white hover:bg-[#135664] hover:text-white border-[#176779]"
+                  : "bg-white text-[#18282A] hover:bg-[#F5F8F9] hover:text-[#176779]"
               }`}
               data-testid="manage-guests-btn"
             >
-              <Users className="w-3.5 h-3.5 mr-1.5" />
-              Manage Guests
+              <Users
+                className={`w-3.5 h-3.5 mr-1.5 transition-colors ${
+                  activeTab === "guests" ? "text-white" : "text-[#176779]"
+                }`}
+              />
+              <span>Manage Guests</span>
             </Button>
 
             <Button
@@ -294,10 +300,10 @@ export function TourDetailsOperationsView({
               variant="outline"
               onClick={() => handleBatchUpdate("FULFILLED")}
               disabled={fulfilledCount === totalBookings}
-              className="text-xs h-9 px-3.5 rounded-xl border-emerald-200 text-emerald-800 hover:bg-emerald-50 font-semibold"
+              className="text-xs h-9 px-3.5 rounded-xl border-emerald-200 text-emerald-800 hover:bg-emerald-50 hover:text-emerald-900 font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
               data-testid="complete-tour-btn"
             >
-              <CheckCircle className="w-3.5 h-3.5 mr-1.5" />
+              <CheckCircle className="w-3.5 h-3.5 mr-1.5 text-emerald-700" />
               Complete Tour
             </Button>
           </div>
