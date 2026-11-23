@@ -170,11 +170,6 @@ export const adminNavConfig: DashboardNavConfig = {
           href: "/dashboard/admin/schedule",
           icon: CalendarCheck,
         },
-        {
-          title: "Activity History",
-          href: "/dashboard/admin/activity-history",
-          icon: HistoryIcon,
-        },
       ],
     },
     {

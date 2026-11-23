@@ -18,7 +18,6 @@ import { BookingsTable } from "./bookings-table";
 import { BookingsPagination } from "./bookings-pagination";
 import { BookingDetailsDialog } from "./booking-details-dialog";
 import { BookingHistoryDialog } from "./booking-history-dialog";
-import { AssignStaffDialog } from "./assign-staff-dialog";
 import { UpdateFulfillmentDialog } from "./update-fulfillment-dialog";
 import { PriceApprovalDialog } from "./price-approval-dialog";
 import { BookingReviewDialog } from "./admin-booking-review-dialog";
@@ -69,8 +68,6 @@ export function AdminBookingsView({ sourceFilter = "all" }: AdminBookingsViewPro
   const [activeBookingForDetails, setActiveBookingForDetails] =
     React.useState<OperationalBookingRecord | null>(null);
   const [activeBookingForHistory, setActiveBookingForHistory] =
-    React.useState<OperationalBookingRecord | null>(null);
-  const [bookingForStaffAssign, setBookingForStaffAssign] =
     React.useState<OperationalBookingRecord | null>(null);
   const [bookingForFulfillment, setBookingForFulfillment] =
     React.useState<OperationalBookingRecord | null>(null);
@@ -451,16 +448,6 @@ export function AdminBookingsView({ sourceFilter = "all" }: AdminBookingsViewPro
   }, [refetchOperations, refetchPending, refetchReport]);
 
   // Modal action handlers
-  const handleStaffAssignSuccess = React.useCallback(() => {
-    setBookingForStaffAssign(null);
-    setFeedback({
-      type: "success",
-      message: "Staff member assignment updated successfully.",
-    });
-    refetchOperations();
-    refetchPending();
-  }, [refetchOperations, refetchPending]);
-
   const handleFulfillmentSuccess = React.useCallback(() => {
     setBookingForFulfillment(null);
     setFeedback({
@@ -584,7 +571,7 @@ export function AdminBookingsView({ sourceFilter = "all" }: AdminBookingsViewPro
             ? "Track agent-created partner bookings, review commission performance, and monitor operational fulfillment."
             : sourceFilter === "direct"
             ? "Manage direct reservations booked online by travelers and walk-in customers."
-            : "Review customer reservations, confirm new bookings, assign staff, and track tour fulfillment in one place."
+            : "Review customer reservations, confirm new bookings, and track tour fulfillment in one place."
         }
       />
 
@@ -594,48 +581,6 @@ export function AdminBookingsView({ sourceFilter = "all" }: AdminBookingsViewPro
         pendingCount={pendingRecords.length}
         isLoading={isReportLoading && isLoading}
       />
-
-      {/* Sub-Navigation View Tabs - Only shown in consolidated All Bookings view or when not fixed by source route */}
-      {sourceFilter === "all" && (
-        <div className="flex items-center gap-2 border-b border-[#E5EAED] pb-2 text-xs font-semibold" data-testid="admin-bookings-nav-tabs">
-          {[
-            { key: "all", label: "All Bookings" },
-            { key: "pending", label: "Pending Approval", count: pendingRecords.length },
-            { key: "staff", label: "Staff Bookings" },
-            { key: "agent", label: "Agent Bookings" },
-            { key: "customer", label: "Direct / Customer" },
-          ].map((tab) => {
-            const isActive = activeTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => {
-                  setActiveTab(tab.key as any);
-                  setPage(1);
-                }}
-                data-testid={`admin-nav-tab-${tab.key}`}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors cursor-pointer ${
-                  isActive
-                    ? "bg-[#176779] text-white shadow-xs"
-                    : "bg-slate-100/70 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900"
-                }`}
-              >
-                <span>{tab.label}</span>
-                {typeof tab.count === "number" && tab.count > 0 && (
-                  <span
-                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
-                      isActive ? "bg-white/20 text-white" : "bg-amber-100 text-amber-800"
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
 
       {/* Unified Toolbar with Status Filters, Search, and Dropdowns */}
       <BookingsToolbar
@@ -699,9 +644,9 @@ export function AdminBookingsView({ sourceFilter = "all" }: AdminBookingsViewPro
             bookings={paginatedBookings}
             staffMembers={staffMembers}
             isLoading={isLoading}
+            hideStaffAssignment={true}
             onViewDetails={(booking) => setActiveBookingForDetails(booking)}
             onViewHistory={(booking) => setActiveBookingForHistory(booking)}
-            onAssignStaff={(booking) => setBookingForStaffAssign(booking)}
             onUpdateFulfillment={(booking) => setBookingForFulfillment(booking)}
             onReviewBooking={(booking) => {
               if (booking.priceApproval && booking.priceApproval.status === "PENDING") {
@@ -767,15 +712,6 @@ export function AdminBookingsView({ sourceFilter = "all" }: AdminBookingsViewPro
         onClose={() => setActiveBookingForHistory(null)}
         booking={activeBookingForHistory}
         portalMode="admin"
-      />
-
-      {/* Staff Assignment Modal */}
-      <AssignStaffDialog
-        isOpen={bookingForStaffAssign !== null}
-        onClose={() => setBookingForStaffAssign(null)}
-        booking={bookingForStaffAssign}
-        staffMembers={staffMembers}
-        onSuccess={handleStaffAssignSuccess}
       />
 
       {/* Fulfillment Status Modal */}

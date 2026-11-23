@@ -24,9 +24,10 @@ export interface BookingsTableProps {
   bookings: OperationalBookingRecord[];
   staffMembers?: AdminStaffMember[];
   isLoading?: boolean;
+  hideStaffAssignment?: boolean;
   onViewDetails: (booking: OperationalBookingRecord) => void;
   onViewHistory?: (booking: OperationalBookingRecord) => void;
-  onAssignStaff: (booking: OperationalBookingRecord) => void;
+  onAssignStaff?: (booking: OperationalBookingRecord) => void;
   onUpdateFulfillment: (booking: OperationalBookingRecord) => void;
   onReviewBooking?: (booking: OperationalBookingRecord) => void;
   onConfirmBooking?: (booking: OperationalBookingRecord) => void;
@@ -58,6 +59,7 @@ export function BookingsTable({
   bookings,
   staffMembers = [],
   isLoading = false,
+  hideStaffAssignment = false,
   onViewDetails,
   onViewHistory,
   onAssignStaff,
@@ -97,16 +99,18 @@ export function BookingsTable({
         >
           <thead>
             <tr className="border-b border-[#E5EAED] bg-[#F8FAFB] text-[#74818A]">
-              <th scope="col" className="w-[110px] px-3 py-3 font-semibold">Booking Reference</th>
-              <th scope="col" className="w-[155px] px-3 py-3 font-semibold">Customer</th>
-              <th scope="col" className="w-[170px] px-3 py-3 font-semibold">Tour</th>
-              <th scope="col" className="w-[130px] px-3 py-3 font-semibold">Agent / Source</th>
-              <th scope="col" className="w-[105px] px-3 py-3 font-semibold">Travel Date</th>
-              <th scope="col" className="w-[95px] px-3 py-3 font-semibold">Amount</th>
-              <th scope="col" className="w-[105px] px-3 py-3 font-semibold">Payment Status</th>
-              <th scope="col" className="w-[105px] px-3 py-3 font-semibold">Booking Status</th>
-              <th scope="col" className="w-[130px] px-3 py-3 font-semibold">Staff Assignment</th>
-              <th scope="col" className="w-[45px] px-2 py-3 text-right font-semibold">
+              <th scope="col" className={hideStaffAssignment ? "w-[125px] px-3 py-3 font-semibold" : "w-[110px] px-3 py-3 font-semibold"}>Booking Reference</th>
+              <th scope="col" className={hideStaffAssignment ? "w-[175px] px-3 py-3 font-semibold" : "w-[155px] px-3 py-3 font-semibold"}>Customer</th>
+              <th scope="col" className={hideStaffAssignment ? "w-[200px] px-3 py-3 font-semibold" : "w-[170px] px-3 py-3 font-semibold"}>Tour</th>
+              <th scope="col" className={hideStaffAssignment ? "w-[145px] px-3 py-3 font-semibold" : "w-[130px] px-3 py-3 font-semibold"}>Agent / Source</th>
+              <th scope="col" className={hideStaffAssignment ? "w-[115px] px-3 py-3 font-semibold" : "w-[105px] px-3 py-3 font-semibold"}>Travel Date</th>
+              <th scope="col" className={hideStaffAssignment ? "w-[110px] px-3 py-3 font-semibold" : "w-[95px] px-3 py-3 font-semibold"}>Amount</th>
+              <th scope="col" className={hideStaffAssignment ? "w-[115px] px-3 py-3 font-semibold" : "w-[105px] px-3 py-3 font-semibold"}>Payment Status</th>
+              <th scope="col" className={hideStaffAssignment ? "w-[115px] px-3 py-3 font-semibold" : "w-[105px] px-3 py-3 font-semibold"}>Booking Status</th>
+              {!hideStaffAssignment && (
+                <th scope="col" className="w-[130px] px-3 py-3 font-semibold">Staff Assignment</th>
+              )}
+              <th scope="col" className={hideStaffAssignment ? "w-[50px] px-2 py-3 text-right font-semibold" : "w-[45px] px-2 py-3 text-right font-semibold"}>
                 <span className="sr-only">Actions</span>
               </th>
             </tr>
@@ -122,7 +126,9 @@ export function BookingsTable({
                 <td className="px-3 py-3"><div className="h-4 w-16 rounded bg-slate-200" /></td>
                 <td className="px-3 py-3"><div className="h-5 w-16 rounded-full bg-slate-200" /></td>
                 <td className="px-3 py-3"><div className="h-5 w-18 rounded-full bg-slate-200" /></td>
-                <td className="px-3 py-3"><div className="h-4 w-20 rounded bg-slate-200" /></td>
+                {!hideStaffAssignment && (
+                  <td className="px-3 py-3"><div className="h-4 w-20 rounded bg-slate-200" /></td>
+                )}
                 <td className="px-2 py-3 text-right"><div className="h-7 w-7 rounded bg-slate-200 ml-auto" /></td>
               </tr>
             ))}
@@ -157,34 +163,36 @@ export function BookingsTable({
       >
         <thead>
           <tr className="border-b border-[#E5EAED] bg-[#F8FAFB] text-[#74818A]">
-            <th scope="col" className="w-[110px] px-3 py-3 font-semibold">
+            <th scope="col" className={hideStaffAssignment ? "w-[125px] px-3 py-3 font-semibold" : "w-[110px] px-3 py-3 font-semibold"}>
               Booking Reference
             </th>
-            <th scope="col" className="w-[155px] px-3 py-3 font-semibold">
+            <th scope="col" className={hideStaffAssignment ? "w-[175px] px-3 py-3 font-semibold" : "w-[155px] px-3 py-3 font-semibold"}>
               Customer
             </th>
-            <th scope="col" className="w-[170px] px-3 py-3 font-semibold">
+            <th scope="col" className={hideStaffAssignment ? "w-[200px] px-3 py-3 font-semibold" : "w-[170px] px-3 py-3 font-semibold"}>
               Tour
             </th>
-            <th scope="col" className="w-[130px] px-3 py-3 font-semibold">
+            <th scope="col" className={hideStaffAssignment ? "w-[145px] px-3 py-3 font-semibold" : "w-[130px] px-3 py-3 font-semibold"}>
               Agent / Source
             </th>
-            <th scope="col" className="w-[105px] px-3 py-3 font-semibold">
+            <th scope="col" className={hideStaffAssignment ? "w-[115px] px-3 py-3 font-semibold" : "w-[105px] px-3 py-3 font-semibold"}>
               Travel Date
             </th>
-            <th scope="col" className="w-[95px] px-3 py-3 font-semibold">
+            <th scope="col" className={hideStaffAssignment ? "w-[110px] px-3 py-3 font-semibold" : "w-[95px] px-3 py-3 font-semibold"}>
               Amount
             </th>
-            <th scope="col" className="w-[105px] px-3 py-3 font-semibold">
+            <th scope="col" className={hideStaffAssignment ? "w-[115px] px-3 py-3 font-semibold" : "w-[105px] px-3 py-3 font-semibold"}>
               Payment Status
             </th>
-            <th scope="col" className="w-[105px] px-3 py-3 font-semibold">
+            <th scope="col" className={hideStaffAssignment ? "w-[115px] px-3 py-3 font-semibold" : "w-[105px] px-3 py-3 font-semibold"}>
               Booking Status
             </th>
-            <th scope="col" className="w-[130px] px-3 py-3 font-semibold">
-              Staff Assignment
-            </th>
-            <th scope="col" className="w-[45px] px-2 py-3 text-right font-semibold">
+            {!hideStaffAssignment && (
+              <th scope="col" className="w-[130px] px-3 py-3 font-semibold">
+                Staff Assignment
+              </th>
+            )}
+            <th scope="col" className={hideStaffAssignment ? "w-[50px] px-2 py-3 text-right font-semibold" : "w-[45px] px-2 py-3 text-right font-semibold"}>
               <span className="sr-only">Actions</span>
             </th>
           </tr>
@@ -339,57 +347,63 @@ export function BookingsTable({
                   <BookingStatusBadge status={booking.status} />
                 </td>
 
-                {/* 9. Staff Assignment */}
-                <td className="px-3 py-3 align-middle">
-                  {isAssigned ? (
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <div
-                        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#176779]/10 text-[10px] font-bold text-[#176779]"
-                        title={assignedStaffName || "Assigned Staff"}
-                      >
-                        {getStaffInitials(assignedStaffName)}
-                      </div>
-                      <div className="flex flex-col min-w-0">
-                        <span
-                          className="truncate text-xs font-medium text-[#18282A]"
+                {/* 9. Staff Assignment (omitted when hideStaffAssignment is true) */}
+                {!hideStaffAssignment && (
+                  <td className="px-3 py-3 align-middle">
+                    {isAssigned ? (
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <div
+                          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#176779]/10 text-[10px] font-bold text-[#176779]"
                           title={assignedStaffName || "Assigned Staff"}
-                          data-testid={`assigned-staff-name-${booking.id}`}
                         >
-                          {assignedStaffName || "Staff Member"}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onAssignStaff(booking);
-                          }}
-                          className="text-[10px] font-medium text-[#176779] hover:underline cursor-pointer text-left"
-                          title="Reassign staff member"
-                          data-testid={`reassign-staff-${booking.id}`}
-                        >
-                          Reassign
-                        </button>
+                          {getStaffInitials(assignedStaffName)}
+                        </div>
+                        <div className="flex flex-col min-w-0">
+                          <span
+                            className="truncate text-xs font-medium text-[#18282A]"
+                            title={assignedStaffName || "Assigned Staff"}
+                            data-testid={`assigned-staff-name-${booking.id}`}
+                          >
+                            {assignedStaffName || "Staff Member"}
+                          </span>
+                          {onAssignStaff && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onAssignStaff(booking);
+                              }}
+                              className="text-[10px] font-medium text-[#176779] hover:underline cursor-pointer text-left"
+                              title="Reassign staff member"
+                              data-testid={`reassign-staff-${booking.id}`}
+                            >
+                              Reassign
+                            </button>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[#B0BCC2] italic text-xs">Unassigned</span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onAssignStaff(booking);
-                        }}
-                        className="inline-flex items-center gap-1 rounded-md border border-dashed border-[#B0BCC2] bg-white px-1.5 py-0.5 text-[10px] font-medium text-[#74818A] hover:border-[#176779] hover:text-[#176779] hover:bg-[#F5F8F9] transition-colors cursor-pointer"
-                        title="Assign a staff member"
-                        data-testid={`quick-assign-staff-${booking.id}`}
-                      >
-                        <UserCheck className="h-3 w-3" />
-                        <span>Assign</span>
-                      </button>
-                    </div>
-                  )}
-                </td>
+                    ) : (
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[#B0BCC2] italic text-xs">Unassigned</span>
+                        {onAssignStaff && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onAssignStaff(booking);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-dashed border-[#B0BCC2] bg-white px-1.5 py-0.5 text-[10px] font-medium text-[#74818A] hover:border-[#176779] hover:text-[#176779] hover:bg-[#F5F8F9] transition-colors cursor-pointer"
+                            title="Assign a staff member"
+                            data-testid={`quick-assign-staff-${booking.id}`}
+                          >
+                            <UserCheck className="h-3 w-3" />
+                            <span>Assign</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </td>
+                )}
 
                 {/* 10. Actions */}
                 <td className="px-2 py-3 align-middle text-right">

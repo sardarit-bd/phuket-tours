@@ -340,30 +340,15 @@ describe("AdminBookingsView component", () => {
     expect(screen.getByText("Internal note")).toBeInTheDocument();
   });
 
-  it("opens assign staff dialog for confirmed booking and submits assignment", async () => {
+  it("does not render Manage Staff Assignment in action menu for confirmed booking", async () => {
     render(<AdminBookingsView />);
 
     const menuTrigger = screen.getByTestId("booking-actions-trigger-bkg-101-uuid");
     fireEvent.click(menuTrigger);
 
-    const assignBtn = screen.getByText("Manage Staff Assignment");
-    fireEvent.click(assignBtn);
-
-    expect(screen.getByText("Assign Responsible Staff")).toBeInTheDocument();
-
-    const notesInput = screen.getByTestId("assign-staff-notes");
-    fireEvent.change(notesInput, { target: { value: "Handover to Somchai at pier" } });
-
-    const submitBtn = screen.getByTestId("assign-staff-submit");
-    fireEvent.click(submitBtn);
-
-    await waitFor(() => {
-      expect(mockAssignStaff).toHaveBeenCalledWith({
-        bookingId: "bkg-101-uuid",
-        staffId: "staff-1",
-        notes: "Handover to Somchai at pier",
-      });
-    });
+    expect(screen.queryByText("Manage Staff Assignment")).not.toBeInTheDocument();
+    expect(screen.getByText("View Booking Details")).toBeInTheDocument();
+    expect(screen.getByText("Update Fulfillment")).toBeInTheDocument();
   });
 
   it("opens confirm modal for pending reservation and calls mutation", async () => {
@@ -502,5 +487,43 @@ describe("AdminBookingsView component", () => {
         notes: undefined,
       });
     });
+  });
+
+  it("hides Staff Assignment column and controls on All, Staff, and Agent Bookings views", () => {
+    // 1. All Bookings view
+    const { unmount } = render(<AdminBookingsView sourceFilter="all" />);
+
+    // Table header should NOT contain Staff Assignment
+    expect(screen.queryByText("Staff Assignment")).not.toBeInTheDocument();
+
+    // Table body should NOT contain Assign or Unassigned
+    expect(screen.queryByText("Unassigned")).not.toBeInTheDocument();
+    expect(screen.queryByText("Assign")).not.toBeInTheDocument();
+
+    // Redundant navigation tabs should NOT be in the document
+    expect(screen.queryByTestId("admin-bookings-nav-tabs")).not.toBeInTheDocument();
+
+    // Core columns present
+    expect(screen.getByText("Booking Reference")).toBeInTheDocument();
+    expect(screen.getByText("Customer")).toBeInTheDocument();
+    expect(screen.getByText("Tour")).toBeInTheDocument();
+    expect(screen.getByText("Amount")).toBeInTheDocument();
+    expect(screen.getByText("Payment Status")).toBeInTheDocument();
+    expect(screen.getByText("Booking Status")).toBeInTheDocument();
+
+    unmount();
+
+    // 2. Staff Bookings view
+    const staffRender = render(<AdminBookingsView sourceFilter="staff" />);
+    expect(screen.queryByText("Staff Assignment")).not.toBeInTheDocument();
+    expect(screen.queryByText("Unassigned")).not.toBeInTheDocument();
+    expect(screen.queryByText("Assign")).not.toBeInTheDocument();
+    staffRender.unmount();
+
+    // 3. Agent Bookings view
+    render(<AdminBookingsView sourceFilter="agent" />);
+    expect(screen.queryByText("Staff Assignment")).not.toBeInTheDocument();
+    expect(screen.queryByText("Unassigned")).not.toBeInTheDocument();
+    expect(screen.queryByText("Assign")).not.toBeInTheDocument();
   });
 });
