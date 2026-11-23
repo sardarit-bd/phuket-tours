@@ -5,7 +5,6 @@ import { createPortal } from "react-dom";
 import {
   MoreHorizontal,
   Eye,
-  UserCheck,
   Activity,
   CheckCircle2,
   XCircle,
@@ -281,7 +280,7 @@ export function BookingActionsMenu({
 
       {/* =========================================================================
           LIFECYCLE 3: CONFIRMED
-          Actions: View Booking Details, Manage Staff Assignment, Cancel Booking, View Activity & History
+          Actions: View Booking Details, Update Fulfillment, Cancel Booking, View Activity & History
          ========================================================================= */}
       {isConfirmed && (
         <>
@@ -295,19 +294,6 @@ export function BookingActionsMenu({
             <Eye className="h-4 w-4 text-[#74818A]" />
             <span>View Booking Details</span>
           </button>
-
-          {onAssignStaff && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => handleAction(() => onAssignStaff(booking))}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#18282A] hover:bg-[#F5F8F9] transition-colors cursor-pointer"
-              data-testid={`action-assign-staff-${booking.id}`}
-            >
-              <UserCheck className="h-4 w-4 text-[#176779]" />
-              <span>Manage Staff Assignment</span>
-            </button>
-          )}
 
           {onUpdateFulfillment && (
             <button

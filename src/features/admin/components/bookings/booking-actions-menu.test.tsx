@@ -40,7 +40,7 @@ describe("BookingActionsMenu component", () => {
   const mockCancelBooking = vi.fn();
   const mockViewRejectionReason = vi.fn();
 
-  it("renders lifecycle actions for CONFIRMED bookings: View Details, Manage Staff Assignment, Update Fulfillment, Cancel, History", () => {
+  it("renders lifecycle actions for CONFIRMED bookings: View Details, Update Fulfillment, Cancel, History (no Staff Assignment)", () => {
     render(
       <BookingActionsMenu
         booking={BASE_MOCK_BOOKING}
@@ -56,10 +56,10 @@ describe("BookingActionsMenu component", () => {
     fireEvent.click(trigger);
 
     expect(screen.getByText("View Booking Details")).toBeInTheDocument();
-    expect(screen.getByText("Manage Staff Assignment")).toBeInTheDocument();
     expect(screen.getByText("Update Fulfillment")).toBeInTheDocument();
     expect(screen.getByText("Cancel Booking")).toBeInTheDocument();
     expect(screen.getByText("View Activity & History")).toBeInTheDocument();
+    expect(screen.queryByText("Manage Staff Assignment")).not.toBeInTheDocument();
   });
 
   it("renders lifecycle actions for AWAITING_APPROVAL: Review Booking (primary), View Details, History (no Confirm or Cancel)", () => {

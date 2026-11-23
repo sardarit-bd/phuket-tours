@@ -518,5 +518,81 @@ describe("DashboardGuard Component", () => {
       });
       expect(screen.getByText("No Modules Assigned")).toBeInTheDocument();
     });
+
+    it("allows staff with bookings.view to access /dashboard/staff/schedule directly", async () => {
+      mockPathname.mockReturnValue("/dashboard/staff/schedule");
+      mockStaffPermissions = ["bookings.view"];
+      store.dispatch(
+        setCredentials({
+          id: "staff-1",
+          name: "Staff User",
+          email: "staff@phukettours.com",
+          role: "staff",
+        })
+      );
+
+      renderGuard();
+
+      expect(screen.getByTestId("protected-content")).toBeInTheDocument();
+    });
+
+    it("allows admin to access /dashboard/admin/schedule", async () => {
+      mockPathname.mockReturnValue("/dashboard/admin/schedule");
+      store.dispatch(
+        setCredentials({
+          id: "admin-1",
+          name: "Admin User",
+          email: "admin@phukettours.com",
+          role: "admin",
+        })
+      );
+
+      renderGuard();
+
+      expect(screen.getByTestId("protected-content")).toBeInTheDocument();
+    });
+
+    it("redirects customer or agent attempting to access /dashboard/staff/schedule", async () => {
+      mockPathname.mockReturnValue("/dashboard/staff/schedule");
+      store.dispatch(
+        setCredentials({
+          id: "cust-1",
+          name: "Customer User",
+          email: "customer@phukettours.com",
+          role: "customer",
+        })
+      );
+
+      renderGuard();
+
+      await waitFor(() => {
+        expect(mockReplace).toHaveBeenCalledWith("/dashboard");
+      });
+    });
+
+    it("restricts staff on unknown staff route with access restricted error", async () => {
+      mockPathname.mockReturnValue("/dashboard/staff/unknown-random-route");
+      mockStaffPermissions = ["bookings.view"];
+      store.dispatch(
+        setCredentials({
+          id: "staff-1",
+          name: "Staff User",
+          email: "staff@phukettours.com",
+          role: "staff",
+        })
+      );
+
+      renderGuard();
+
+      await waitFor(() => {
+        expect(screen.getByTestId("staff-access-denied")).toBeInTheDocument();
+      });
+      expect(screen.getByText("Access Restricted")).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "This Staff Portal route is not recognized or is not available to Staff accounts."
+        )
+      ).toBeInTheDocument();
+    });
   });
 });

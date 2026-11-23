@@ -22,6 +22,7 @@ export interface CustomDatePickerProps {
   onChange?: (date: string) => void;
   existingDates?: CustomDatePickerDateEntry[];
   minDate?: string; // YYYY-MM-DD
+  maxDate?: string; // YYYY-MM-DD
   disablePastDates?: boolean;
   disabled?: boolean;
   placeholder?: string;
@@ -69,6 +70,7 @@ export function CustomDatePicker({
   onChange,
   existingDates = [],
   minDate,
+  maxDate,
   disablePastDates = true,
   disabled = false,
   placeholder = "Select date (YYYY-MM-DD)",
@@ -217,6 +219,7 @@ export function CustomDatePicker({
   const handleSelectDate = (d: Date) => {
     const iso = formatISODate(d);
     if (effectiveMinDate && iso < effectiveMinDate) return;
+    if (maxDate && iso > maxDate) return;
     onChange?.(iso);
     setIsOpen(false);
     triggerRef.current?.focus();
@@ -339,7 +342,8 @@ export function CustomDatePicker({
               const isSelected = iso === value;
               const isToday = iso === todayISO;
               const isPast = Boolean(effectiveMinDate && iso < effectiveMinDate);
-              const isDisabled = isPast || !isCurrentMonth;
+              const isFutureBlocked = Boolean(maxDate && iso > maxDate);
+              const isDisabled = isPast || isFutureBlocked || !isCurrentMonth;
               const override = existingMap.get(iso);
 
               return (

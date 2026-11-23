@@ -31,6 +31,7 @@ import {
 } from "../../api/admin-api";
 import type { AdminUserRecord } from "../../types/admin-users";
 import type { PermissionDefinition, PermissionModuleGroup } from "../../types/admin-permissions";
+import { MANDATORY_STAFF_PERMISSIONS_SET } from "../../types/admin-permissions";
 
 export interface ManagePermissionsDialogProps {
   staff: AdminUserRecord | null;
@@ -106,30 +107,10 @@ export function ManagePermissionsDialog({
 
   const selectedPermissions = overridePermissions ?? savedPermissions;
 
-  // dashboard.view is no longer a mandatory portal-entry permission. Staff
-  // portal entry now requires at least one valid module-view permission. Show
-  // a helpful reminder only when the admin has selected permissions but none
-  // of the module-view permissions that grant a Staff module.
-  const MODULE_VIEW_PERMISSION_IDS = [
-    "tours.view",
-    "media.view",
-    "bookings.view",
-    "payments.view",
-    "users.view",
-    "reports.view",
-    "settings.view",
-    "settings.general.manage",
-    "settings.payment.manage",
-    "settings.webhook.manage",
-    "settings.cloudinary.manage",
-    "settings.smtp.manage",
-  ] as const;
-
-  const hasAnyModuleViewSelected = MODULE_VIEW_PERMISSION_IDS.some((id) =>
-    selectedPermissions.has(id)
-  );
-  const isMissingModuleView =
-    selectedPermissions.size > 0 && !hasAnyModuleViewSelected;
+  // All staff members implicitly and permanently hold the mandatory booking & operational
+  // module views (bookings.view, tours.view, payments.view). Therefore, a staff member never
+  // lacks module access.
+  const isMissingModuleView = false;
 
   const hasUnsavedChanges = React.useMemo(() => {
     if (overridePermissions === null) return false;
@@ -138,18 +119,31 @@ export function ManagePermissionsDialog({
 
   const allCatalogPermissions = React.useMemo<PermissionDefinition[]>(() => {
     if (!catalogData?.data?.modules) return [];
-    return catalogData.data.modules.flatMap((m) => m.permissions);
+    return catalogData.data.modules
+      .flatMap((m) => m.permissions)
+      .filter((p) => !MANDATORY_STAFF_PERMISSIONS_SET.has(p.id));
   }, [catalogData]);
 
-  // Filter modules and permissions based on search query
+  // Filter modules and permissions based on search query, hiding mandatory permissions
   const filteredModules = React.useMemo<PermissionModuleGroup[]>(() => {
     if (!catalogData?.data?.modules) return [];
-    if (!searchQuery.trim()) return catalogData.data.modules;
 
     const query = searchQuery.toLowerCase().trim();
     return catalogData.data.modules
       .map((mod) => {
-        const matching = mod.permissions.filter(
+        // Exclude mandatory system-level permissions from editable list
+        const optionalGroupPerms = mod.permissions.filter(
+          (p) => !MANDATORY_STAFF_PERMISSIONS_SET.has(p.id)
+        );
+
+        if (!query) {
+          return {
+            module: mod.module,
+            permissions: optionalGroupPerms,
+          };
+        }
+
+        const matching = optionalGroupPerms.filter(
           (p) =>
             p.name.toLowerCase().includes(query) ||
             p.id.toLowerCase().includes(query) ||
