@@ -40,8 +40,20 @@ export interface PayPalPaymentConfigSummary {
   source: "database" | "environment" | "none";
 }
 
+export interface OmisePaymentConfigSummary {
+  enabled: boolean;
+  environment: "sandbox" | "live";
+  publicKey: string;
+  hasSecretKey: boolean;
+  maskedSecretKey: string;
+  hasWebhookSecret: boolean;
+  maskedWebhookSecret: string;
+  configured: boolean;
+  source: "database" | "environment" | "none";
+}
+
 export interface PaymentGatewaySummary {
-  activeProvider: "stripe" | "paypal";
+  activeProvider: "omise" | "stripe" | "paypal";
   providerName: string;
   enabled: boolean;
   environment: "sandbox" | "live";
@@ -49,6 +61,7 @@ export interface PaymentGatewaySummary {
   hasSecretKey: boolean;
   maskedSecretKey: string;
   merchantId: string;
+  omise?: OmisePaymentConfigSummary;
   stripe?: StripePaymentConfigSummary;
   paypal?: PayPalPaymentConfigSummary;
   isCustomized: boolean;
@@ -114,7 +127,7 @@ export interface UpdateGeneralSettingsInput {
 }
 
 export interface UpdatePaymentSettingsInput {
-  activeProvider?: "stripe" | "paypal";
+  activeProvider?: "omise" | "stripe" | "paypal";
   providerName?: string;
   enabled?: boolean;
   environment?: "sandbox" | "live";
@@ -123,6 +136,13 @@ export interface UpdatePaymentSettingsInput {
   secretKey?: string;
   merchantId?: string;
 
+  omise?: {
+    enabled?: boolean;
+    environment?: "sandbox" | "live";
+    publicKey?: string;
+    secretKey?: string;
+    webhookSecret?: string;
+  };
   stripe?: {
     enabled?: boolean;
     environment?: "sandbox" | "live";
