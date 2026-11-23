@@ -20,6 +20,7 @@ export interface OperationsScheduleItem {
   departureTime: string | null;
   assignedStaffId?: string | null;
   assignedStaffName?: string | null;
+  serviceImage?: string | null;
 }
 
 export interface OperationsScheduleGroup {
@@ -28,6 +29,7 @@ export interface OperationsScheduleGroup {
   serviceTitle?: string;
   serviceName?: string;
   serviceSlug?: string;
+  serviceImage?: string | null;
   departureTime: string | null;
   totalBookings: number;
   totalAdults: number;

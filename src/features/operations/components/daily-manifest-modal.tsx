@@ -7,19 +7,29 @@ import { Printer, MapPin, Calendar, Clock, Phone, AlertCircle, Users } from "luc
 import type { OperationsScheduleGroup } from "../types/operations";
 
 interface DailyManifestModalProps {
-  isOpen: boolean;
-  onClose: () => void;
+  isOpen?: boolean;
+  open?: boolean;
+  onClose?: () => void;
+  onOpenChange?: (open: boolean) => void;
   date: string;
   groups: OperationsScheduleGroup[];
 }
 
 export function DailyManifestModal({
   isOpen,
+  open,
   onClose,
+  onOpenChange,
   date,
   groups,
 }: DailyManifestModalProps) {
   const contentRef = useRef<HTMLDivElement>(null);
+
+  const effectiveOpen = open ?? isOpen ?? false;
+  const handleClose = () => {
+    if (onClose) onClose();
+    if (onOpenChange) onOpenChange(false);
+  };
 
   const handlePrint = () => {
     window.print();
@@ -30,8 +40,8 @@ export function DailyManifestModal({
 
   return (
     <Dialog
-      isOpen={isOpen}
-      onClose={onClose}
+      isOpen={effectiveOpen}
+      onClose={handleClose}
       size="2xl"
       title="Daily Tour Manifest"
       description={`Operational guest roster and logistics for ${date}`}
