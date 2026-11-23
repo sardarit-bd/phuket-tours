@@ -141,7 +141,7 @@ export type CreateCustomerPaymentResponse = ApiResponse<CustomerPaymentRecord>;
 
 /* ── Customer payment shape ────────────────────────────────────────── */
 
-export type CustomerPaymentMethod = "BANK_TRANSFER" | "CASH" | "OTHER" | "STRIPE";
+export type CustomerPaymentMethod = "BANK_TRANSFER" | "CASH" | "OTHER" | "STRIPE" | "OMISE";
 
 export type CustomerPaymentStatus =
   | "INITIATED"
@@ -155,6 +155,29 @@ export type CustomerPaymentStatus =
   | "REFUNDED"
   | "PARTIALLY_REFUNDED"
   | "DISPUTED";
+
+export interface OmiseChargeData {
+  paymentId: string;
+  bookingId: string;
+  amount: number;
+  currency: string;
+  status: "VERIFIED" | "REQUIRES_ACTION" | "FAILED" | "PENDING";
+  requiresAction: boolean;
+  authorizeUri: string | null;
+  omiseChargeId: string;
+}
+
+export type OmiseChargeResponse = ApiResponse<OmiseChargeData>;
+
+export interface OmiseVerifyData {
+  paymentId: string;
+  bookingId: string;
+  status: "VERIFIED" | "REQUIRES_ACTION" | "FAILED";
+  verified: boolean;
+  message?: string;
+}
+
+export type OmiseVerifyResponse = ApiResponse<OmiseVerifyData>;
 
 export interface CustomerPaymentBookingInfo {
   id: string;

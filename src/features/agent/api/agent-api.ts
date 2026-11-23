@@ -385,6 +385,43 @@ export const agentApi = baseApi.injectEndpoints({
         body: { orderId },
       }),
     }),
+
+    createPublicOmiseCharge: builder.mutation<
+      ApiResponse<{
+        paymentId: string;
+        bookingId: string;
+        amount: number;
+        currency: string;
+        status: "VERIFIED" | "REQUIRES_ACTION" | "FAILED" | "PENDING";
+        requiresAction: boolean;
+        authorizeUri: string | null;
+        omiseChargeId: string;
+      }>,
+      { token: string; cardToken: string; returnUrl?: string }
+    >({
+      query: ({ token, cardToken, returnUrl }) => ({
+        url: `/public/payment-links/${token}/omise-charge`,
+        method: "POST",
+        body: { token: cardToken, returnUrl },
+      }),
+    }),
+
+    verifyPublicOmisePayment: builder.mutation<
+      ApiResponse<{
+        paymentId: string;
+        bookingId: string;
+        status: "VERIFIED" | "REQUIRES_ACTION" | "FAILED";
+        verified: boolean;
+        message?: string;
+      }>,
+      { token: string; paymentId: string }
+    >({
+      query: ({ token, paymentId }) => ({
+        url: `/public/payment-links/${token}/omise-verify`,
+        method: "POST",
+        body: { paymentId },
+      }),
+    }),
   }),
 });
 
@@ -411,4 +448,6 @@ export const {
   useCreatePublicStripeSessionMutation,
   useCreatePublicPayPalOrderMutation,
   useCapturePublicPayPalOrderMutation,
+  useCreatePublicOmiseChargeMutation,
+  useVerifyPublicOmisePaymentMutation,
 } = agentApi;

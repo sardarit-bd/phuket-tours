@@ -139,6 +139,36 @@ export function UnionPayLogo({ className = "h-4 w-auto", ...props }: LogoProps) 
 }
 
 /**
+ * Official Omise / Opn Payments Wordmark SVG
+ */
+export function OmiseLogo({ className = "h-4 w-auto", ...props }: LogoProps) {
+  return (
+    <svg
+      viewBox="0 0 100 28"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-label="Omise"
+      role="img"
+      {...props}
+    >
+      <text
+        x="0"
+        y="21"
+        fill="#1A56F0"
+        fontFamily="system-ui, -apple-system, sans-serif"
+        fontSize="22"
+        fontWeight="bold"
+        letterSpacing="-0.5px"
+      >
+        omise
+      </text>
+      <circle cx="75" cy="8" r="3" fill="#1A56F0" />
+    </svg>
+  );
+}
+
+/**
  * Official PayPal Logo SVG (for muted Coming Soon state)
  * Sourced from PayPal Brand Central
  */

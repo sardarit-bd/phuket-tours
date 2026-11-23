@@ -16,6 +16,8 @@ import type {
   GetCustomerPaymentsParams,
   StripeCheckoutSessionResponse,
   PaymentReconciliationResponse,
+  OmiseChargeResponse,
+  OmiseVerifyResponse,
 } from "../types/customer";
 import type { UserProfileResponse } from "@/features/auth/types/auth";
 
@@ -157,6 +159,29 @@ export const customerApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ["CustomerBookings", "CustomerPayments"],
     }),
+
+    createCustomerOmiseCharge: builder.mutation<
+      OmiseChargeResponse,
+      { bookingId: string; token: string; returnUrl?: string }
+    >({
+      query: ({ bookingId, token, returnUrl }) => ({
+        url: `/bookings/${bookingId}/omise-charge`,
+        method: "POST",
+        body: { token, returnUrl },
+      }),
+      invalidatesTags: ["CustomerBookings", "CustomerPayments"],
+    }),
+
+    verifyOmisePayment: builder.mutation<
+      OmiseVerifyResponse,
+      { paymentId: string }
+    >({
+      query: ({ paymentId }) => ({
+        url: `/payments/${paymentId}/omise-verify`,
+        method: "POST",
+      }),
+      invalidatesTags: ["CustomerBookings", "CustomerPayments"],
+    }),
   }),
 });
 
@@ -173,4 +198,6 @@ export const {
   useCreateCustomerPaymentMutation,
   useCreateStripeSessionMutation,
   useReconcileCustomerPaymentMutation,
+  useCreateCustomerOmiseChargeMutation,
+  useVerifyOmisePaymentMutation,
 } = customerApi;
