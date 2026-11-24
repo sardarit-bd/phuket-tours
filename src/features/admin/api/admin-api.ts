@@ -24,6 +24,15 @@ import type {
   UpdateServiceStatusInput,
   CreateAdminServiceInput,
   UpdateAdminServiceInput,
+  AdminServicePackage,
+  CreateAdminServicePackageInput,
+  UpdateAdminServicePackageInput,
+  AdminServiceTimeSlot,
+  CreateAdminServiceTimeSlotInput,
+  UpdateAdminServiceTimeSlotInput,
+  AdminPickupZone,
+  CreateAdminPickupZoneInput,
+  UpdateAdminPickupZoneInput,
   UpdateAdminPricingInput,
   UpdateAdminAvailabilityInput,
   AdminBookingsListResponse,
@@ -320,6 +329,186 @@ export const adminApi = baseApi.injectEndpoints({
         { type: "AdminServiceAvailability" as const, id: serviceId },
         { type: "AdminService", id: serviceId },
         { type: "AdminService", id: "LIST" },
+      ],
+    }),
+
+    // Operator & Tour Packages Endpoints
+    getAdminServicePackages: builder.query<
+      AdminApiResponse<AdminServicePackage[]>,
+      string
+    >({
+      query: (serviceId) => ({
+        url: `/admin/services/${serviceId}/packages`,
+        method: "GET",
+      }),
+      providesTags: (_result, _error, serviceId) => [
+        { type: "AdminServicePackage" as const, id: serviceId },
+      ],
+    }),
+
+    createAdminServicePackage: builder.mutation<
+      AdminApiResponse<AdminServicePackage>,
+      CreateAdminServicePackageInput
+    >({
+      query: ({ serviceId, ...body }) => ({
+        url: `/admin/services/${serviceId}/packages`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: (_result, _error, { serviceId }) => [
+        { type: "AdminServicePackage" as const, id: serviceId },
+        { type: "AdminService", id: serviceId },
+      ],
+    }),
+
+    updateAdminServicePackage: builder.mutation<
+      AdminApiResponse<AdminServicePackage>,
+      UpdateAdminServicePackageInput
+    >({
+      query: ({ serviceId, packageId, ...body }) => ({
+        url: `/admin/services/${serviceId}/packages/${packageId}`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: (_result, _error, { serviceId }) => [
+        { type: "AdminServicePackage" as const, id: serviceId },
+        { type: "AdminService", id: serviceId },
+      ],
+    }),
+
+    deleteAdminServicePackage: builder.mutation<
+      AdminApiResponse<{ id: string; name: string }>,
+      { serviceId: string; packageId: string }
+    >({
+      query: ({ serviceId, packageId }) => ({
+        url: `/admin/services/${serviceId}/packages/${packageId}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: (_result, _error, { serviceId }) => [
+        { type: "AdminServicePackage" as const, id: serviceId },
+        { type: "AdminService", id: serviceId },
+      ],
+    }),
+
+    // Tour Departure Time Slots Endpoints
+    getAdminServiceTimeSlots: builder.query<
+      AdminApiResponse<AdminServiceTimeSlot[]>,
+      string
+    >({
+      query: (serviceId) => ({
+        url: `/admin/services/${serviceId}/time-slots`,
+        method: "GET",
+      }),
+      providesTags: (_result, _error, serviceId) => [
+        { type: "AdminServiceTimeSlot" as const, id: serviceId },
+      ],
+    }),
+
+    createAdminServiceTimeSlot: builder.mutation<
+      AdminApiResponse<AdminServiceTimeSlot>,
+      CreateAdminServiceTimeSlotInput
+    >({
+      query: ({ serviceId, ...body }) => ({
+        url: `/admin/services/${serviceId}/time-slots`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: (_result, _error, { serviceId }) => [
+        { type: "AdminServiceTimeSlot" as const, id: serviceId },
+        { type: "AdminService", id: serviceId },
+      ],
+    }),
+
+    updateAdminServiceTimeSlot: builder.mutation<
+      AdminApiResponse<AdminServiceTimeSlot>,
+      UpdateAdminServiceTimeSlotInput
+    >({
+      query: ({ serviceId, slotId, ...body }) => ({
+        url: `/admin/services/${serviceId}/time-slots/${slotId}`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: (_result, _error, { serviceId }) => [
+        { type: "AdminServiceTimeSlot" as const, id: serviceId },
+        { type: "AdminService", id: serviceId },
+      ],
+    }),
+
+    deleteAdminServiceTimeSlot: builder.mutation<
+      AdminApiResponse<{ id: string; name: string }>,
+      { serviceId: string; slotId: string }
+    >({
+      query: ({ serviceId, slotId }) => ({
+        url: `/admin/services/${serviceId}/time-slots/${slotId}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: (_result, _error, { serviceId }) => [
+        { type: "AdminServiceTimeSlot" as const, id: serviceId },
+        { type: "AdminService", id: serviceId },
+      ],
+    }),
+
+    // Pickup Zones Endpoints
+    getAdminPickupZones: builder.query<
+      AdminApiResponse<AdminPickupZone[]>,
+      { serviceId?: string; operatorName?: string } | void
+    >({
+      query: (params) => {
+        const queryParams: Record<string, string> = {};
+        if (params?.serviceId) queryParams.serviceId = params.serviceId;
+        if (params?.operatorName) queryParams.operatorName = params.operatorName;
+        return {
+          url: "/admin/pickup-zones",
+          method: "GET",
+          params: queryParams,
+        };
+      },
+      providesTags: (_result, _error, params) => [
+        { type: "AdminPickupZone" as const, id: params?.serviceId || "LIST" },
+      ],
+    }),
+
+    createAdminPickupZone: builder.mutation<
+      AdminApiResponse<AdminPickupZone>,
+      CreateAdminPickupZoneInput
+    >({
+      query: (body) => ({
+        url: "/admin/pickup-zones",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: (_result, _error, body) => [
+        { type: "AdminPickupZone" as const, id: body.serviceId || "LIST" },
+        { type: "AdminPickupZone" as const, id: "LIST" },
+      ],
+    }),
+
+    updateAdminPickupZone: builder.mutation<
+      AdminApiResponse<AdminPickupZone>,
+      UpdateAdminPickupZoneInput
+    >({
+      query: ({ zoneId, ...body }) => ({
+        url: `/admin/pickup-zones/${zoneId}`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: (_result, _error, body) => [
+        { type: "AdminPickupZone" as const, id: body.serviceId || "LIST" },
+        { type: "AdminPickupZone" as const, id: "LIST" },
+      ],
+    }),
+
+    deleteAdminPickupZone: builder.mutation<
+      AdminApiResponse<{ id: string; zoneName: string }>,
+      { zoneId: string; serviceId?: string }
+    >({
+      query: ({ zoneId }) => ({
+        url: `/admin/pickup-zones/${zoneId}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: (_result, _error, { serviceId }) => [
+        { type: "AdminPickupZone" as const, id: serviceId || "LIST" },
+        { type: "AdminPickupZone" as const, id: "LIST" },
       ],
     }),
 
@@ -1538,6 +1727,24 @@ export const {
   useGetAdminServiceAvailabilityQuery,
   useLazyGetAdminServiceAvailabilityQuery,
   useUpdateAdminServiceAvailabilityMutation,
+  // Package Management Hooks
+  useGetAdminServicePackagesQuery,
+  useLazyGetAdminServicePackagesQuery,
+  useCreateAdminServicePackageMutation,
+  useUpdateAdminServicePackageMutation,
+  useDeleteAdminServicePackageMutation,
+  // Time Slot Management Hooks
+  useGetAdminServiceTimeSlotsQuery,
+  useLazyGetAdminServiceTimeSlotsQuery,
+  useCreateAdminServiceTimeSlotMutation,
+  useUpdateAdminServiceTimeSlotMutation,
+  useDeleteAdminServiceTimeSlotMutation,
+  // Pickup Zone Management Hooks
+  useGetAdminPickupZonesQuery,
+  useLazyGetAdminPickupZonesQuery,
+  useCreateAdminPickupZoneMutation,
+  useUpdateAdminPickupZoneMutation,
+  useDeleteAdminPickupZoneMutation,
   useGetAdminOperationsBookingsQuery,
   useLazyGetAdminOperationsBookingsQuery,
   useGetAdminStaffQuery,

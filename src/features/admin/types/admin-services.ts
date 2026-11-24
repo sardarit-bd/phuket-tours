@@ -9,6 +9,18 @@
 
 export type AdminServiceType = "HOTEL" | "PACKAGE" | "TOUR";
 export type AdminServiceStatus = "DRAFT" | "PUBLISHED" | "UNPUBLISHED";
+export type PricingModelType = "PER_PERSON" | "PER_PACKAGE";
+export type SurchargeUnit = "PER_BOOKING" | "PER_VEHICLE" | "PER_PERSON" | "FREE" | "PER_VAN" | "PER_CAR";
+
+export interface PickupZoneScheduleDetails {
+  morningPickupTime?: string | null;
+  afternoonPickupTime?: string | null;
+  standardChargeUnit?: SurchargeUnit;
+  hasPrivateTransfer?: boolean;
+  privateTransferCharge?: number | null;
+  morningPierArrival?: string;
+  afternoonPierArrival?: string;
+}
 export type AdminServiceSortField = "name" | "createdAt" | "updatedAt" | "status" | "relevance";
 export type AdminSortOrder = "asc" | "desc";
 
@@ -34,6 +46,7 @@ export interface AdminServiceRecord {
   description: string | null;
   type: AdminServiceType;
   status: AdminServiceStatus;
+  pricingType?: PricingModelType;
   providerName: string | null;
   providerId: string | null;
   metadata: Record<string, unknown> | null;
@@ -131,6 +144,7 @@ export interface CreateAdminServiceInput {
   name: string;
   description?: string;
   type: AdminServiceType;
+  pricingType?: PricingModelType;
   providerName?: string;
   providerId?: string;
   metadata?: Record<string, unknown>;
@@ -141,6 +155,7 @@ export interface UpdateAdminServiceInput {
   name?: string;
   description?: string;
   type?: AdminServiceType;
+  pricingType?: PricingModelType;
   providerName?: string;
   providerId?: string;
   metadata?: Record<string, unknown>;
@@ -213,4 +228,129 @@ export interface TourMetadata {
   scheduleDetails?: TourScheduleDetails;
   importantInfo?: string;
   [key: string]: unknown;
+}
+
+export interface AdminServicePackage {
+  id: string;
+  serviceId: string;
+  name: string;
+  description: string | null;
+  durationMinutes: number;
+  boatSize: string;
+  minPax: number;
+  maxCapacity: number;
+  sellingPrice: number;
+  netPrice: number;
+  currency: string;
+  isActive: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateAdminServicePackageInput {
+  serviceId: string;
+  name: string;
+  description?: string;
+  durationMinutes: number;
+  boatSize: string;
+  minPax?: number;
+  maxCapacity: number;
+  sellingPrice: number;
+  netPrice: number;
+  currency?: string;
+  isActive?: boolean;
+  sortOrder?: number;
+}
+
+export interface UpdateAdminServicePackageInput {
+  serviceId: string;
+  packageId: string;
+  name?: string;
+  description?: string;
+  durationMinutes?: number;
+  boatSize?: string;
+  minPax?: number;
+  maxCapacity?: number;
+  sellingPrice?: number;
+  netPrice?: number;
+  currency?: string;
+  isActive?: boolean;
+  sortOrder?: number;
+}
+
+export interface AdminServiceTimeSlot {
+  id: string;
+  serviceId: string;
+  packageId: string | null;
+  name: string;
+  departureTime: string; // "HH:mm"
+  capacity: number | null;
+  isActive: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateAdminServiceTimeSlotInput {
+  serviceId: string;
+  packageId?: string | null;
+  name: string;
+  departureTime: string;
+  capacity?: number;
+  isActive?: boolean;
+  sortOrder?: number;
+}
+
+export interface UpdateAdminServiceTimeSlotInput {
+  serviceId: string;
+  slotId: string;
+  packageId?: string | null;
+  name?: string;
+  departureTime?: string;
+  capacity?: number;
+  isActive?: boolean;
+  sortOrder?: number;
+}
+
+export interface AdminPickupZone {
+  id: string;
+  serviceId: string | null;
+  operatorName: string | null;
+  zoneName: string;
+  description: string | null;
+  surchargeAmount: number;
+  surchargeUnit: SurchargeUnit;
+  currency: string;
+  isActive: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+  // Parsed structured schedule extensions
+  scheduleDetails?: PickupZoneScheduleDetails;
+}
+
+export interface CreateAdminPickupZoneInput {
+  serviceId?: string;
+  operatorName?: string;
+  zoneName: string;
+  description?: string;
+  surchargeAmount?: number;
+  surchargeUnit?: SurchargeUnit;
+  currency?: string;
+  isActive?: boolean;
+  sortOrder?: number;
+}
+
+export interface UpdateAdminPickupZoneInput {
+  zoneId: string;
+  serviceId?: string;
+  operatorName?: string;
+  zoneName?: string;
+  description?: string;
+  surchargeAmount?: number;
+  surchargeUnit?: SurchargeUnit;
+  currency?: string;
+  isActive?: boolean;
+  sortOrder?: number;
 }

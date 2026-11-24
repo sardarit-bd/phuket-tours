@@ -7,6 +7,7 @@ import {
   Compass,
   Calendar,
   Image as ImageIcon,
+  Boxes,
   Check,
   Loader2,
 } from "lucide-react";
@@ -19,6 +20,7 @@ import { PricingTab, type PricingFormData } from "./pricing-tab";
 import { ItineraryTab } from "./itinerary-tab";
 import { AvailabilityTab, type AvailabilityFormData } from "./availability-tab";
 import { MediaTab, type MediaFormData } from "./media-tab";
+import { PackagesConfigTab } from "./packages-config-tab";
 import {
   useCreateAdminServiceMutation,
   useUpdateAdminServiceMutation,
@@ -43,7 +45,7 @@ export interface TourEditorModalProps {
   onSuccess?: (savedTour: AdminServiceRecord) => void;
 }
 
-type TabType = "basic" | "pricing" | "itinerary" | "availability" | "media";
+type TabType = "basic" | "pricing" | "packages" | "itinerary" | "availability" | "media";
 
 const INITIAL_BASIC_INFO: BasicInfoFormData = {
   name: "",
@@ -255,6 +257,9 @@ function TourEditorFormContent({
   const [pricing, setPricing] = React.useState<PricingFormData>(() =>
     computeInitialPricing(detail)
   );
+  const [pricingType, setPricingType] = React.useState<"PER_PERSON" | "PER_PACKAGE">(
+    () => detail?.pricingType || "PER_PACKAGE"
+  );
   const [itinerary, setItinerary] = React.useState<TourItineraryItem[]>(() =>
     computeInitialItinerary(detail)
   );
@@ -287,6 +292,7 @@ function TourEditorFormContent({
     basicInfo.name.trim().length >= 3 && basicInfo.destination && basicInfo.duration
   );
   const isPricingComplete = Boolean(pricing.basePrice > 0);
+  const isPackagesComplete = true;
   const isItineraryComplete = Boolean(itinerary.length > 0);
   const isAvailabilityComplete = Boolean(
     availability.scheduleDetails.daysOfWeek && availability.scheduleDetails.daysOfWeek.length > 0
@@ -296,9 +302,10 @@ function TourEditorFormContent({
   const TABS: { id: TabType; label: string; icon: React.ReactNode; isComplete: boolean }[] = [
     { id: "basic", label: "1. Tour Information", icon: <Info className="h-4 w-4" />, isComplete: isBasicComplete },
     { id: "pricing", label: "2. Pricing & Options", icon: <DollarSign className="h-4 w-4" />, isComplete: isPricingComplete },
-    { id: "itinerary", label: "3. Tour Itinerary", icon: <Compass className="h-4 w-4" />, isComplete: isItineraryComplete },
-    { id: "availability", label: "4. Availability & Dates", icon: <Calendar className="h-4 w-4" />, isComplete: isAvailabilityComplete },
-    { id: "media", label: "5. Tour Photos", icon: <ImageIcon className="h-4 w-4" />, isComplete: isMediaComplete },
+    { id: "packages", label: "3. Packages & Booking", icon: <Boxes className="h-4 w-4" />, isComplete: isPackagesComplete },
+    { id: "itinerary", label: "4. Tour Itinerary", icon: <Compass className="h-4 w-4" />, isComplete: isItineraryComplete },
+    { id: "availability", label: "5. Availability & Dates", icon: <Calendar className="h-4 w-4" />, isComplete: isAvailabilityComplete },
+    { id: "media", label: "6. Tour Photos", icon: <ImageIcon className="h-4 w-4" />, isComplete: isMediaComplete },
   ];
 
   // Validation
@@ -406,6 +413,7 @@ function TourEditorFormContent({
           serviceId: activeTourId,
           name: basicInfo.name.trim(),
           description: basicInfo.description.trim() || undefined,
+          pricingType: pricingType,
           providerName: basicInfo.providerName.trim() || undefined,
           providerId: basicInfo.providerId.trim() || undefined,
           metadata: metadata as Record<string, unknown>,
@@ -417,6 +425,7 @@ function TourEditorFormContent({
           name: basicInfo.name.trim(),
           description: basicInfo.description.trim() || undefined,
           type: "TOUR",
+          pricingType: pricingType,
           providerName: basicInfo.providerName.trim() || undefined,
           providerId: basicInfo.providerId.trim() || undefined,
           metadata: metadata as Record<string, unknown>,
@@ -592,6 +601,15 @@ function TourEditorFormContent({
             data={pricing}
             onChange={(updates) => setPricing((prev) => ({ ...prev, ...updates }))}
             errors={errors}
+          />
+        )}
+
+        {activeTab === "packages" && (
+          <PackagesConfigTab
+            serviceId={persistedTourId}
+            pricingType={pricingType}
+            onPricingTypeChange={(type) => setPricingType(type)}
+            operatorName={basicInfo.providerName || "AquaThrill"}
           />
         )}
 
