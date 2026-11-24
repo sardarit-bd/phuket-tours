@@ -110,7 +110,7 @@ export function DashboardTopbar({
   }, []);
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 w-full items-center justify-between border-b border-[#E5EAED] bg-white px-4 sm:px-6 lg:px-8 shadow-2xs">
+    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-[#E5EAED] bg-white/95 backdrop-blur-md px-4 sm:px-6 lg:px-8 shadow-xs">
       {/* Left: Mobile Toggle & Breadcrumb */}
       <div className="flex items-center gap-3">
         {/* Hamburger Toggle (below 1024px) */}

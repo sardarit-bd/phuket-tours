@@ -573,8 +573,8 @@ export function CreateAquathrillView() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFB] py-8 px-4 sm:px-6 lg:px-8" data-testid="create-aquathrill-page">
-      <div className="mx-auto max-w-7xl space-y-6">
+    <div className="min-h-screen bg-[#F8FAFB] py-4 sm:py-6 px-1 sm:px-2 lg:px-4" data-testid="create-aquathrill-page">
+      <div className="mx-auto w-full max-w-[1600px] space-y-6">
         {/* Navigation Breadcrumb */}
         <div className="flex items-center justify-between">
           <Link
@@ -604,7 +604,7 @@ export function CreateAquathrillView() {
         </div>
 
         {/* Page Header */}
-        <div className="border-b border-[#E5EAED] pb-4">
+        <div className="border-b border-[#E5EAED] pb-3">
           <h1 className="font-outfit text-2xl sm:text-3xl font-bold tracking-tight text-[#18282A]">
             Create AquaThrill Speedboat Tour
           </h1>
@@ -613,14 +613,16 @@ export function CreateAquathrillView() {
           </p>
         </div>
 
-        {/* Stepper Progress Bar Navigation */}
-        <WizardStepper
-          currentStep={currentStep}
-          highestStepReached={highestStepReached}
-          completedSteps={completedSteps}
-          onSelectStep={handleSelectStep}
-          canNavigateToStep={canNavigateToStep}
-        />
+        {/* Sticky Stepper Progress Bar Navigation (sticks below fixed DashboardTopbar h-16 = 64px) */}
+        <div className="sticky top-16 z-20 -mx-1 sm:-mx-2 lg:-mx-4 px-1 sm:px-2 lg:px-4 py-2 bg-[#F8FAFB]/95 backdrop-blur-xs transition-all">
+          <WizardStepper
+            currentStep={currentStep}
+            highestStepReached={highestStepReached}
+            completedSteps={completedSteps}
+            onSelectStep={handleSelectStep}
+            canNavigateToStep={canNavigateToStep}
+          />
+        </div>
 
         {/* Error notification banner */}
         {submitError && (
@@ -661,10 +663,10 @@ export function CreateAquathrillView() {
           </div>
         )}
 
-        {/* Main Two-Column Layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left Column: Current Wizard Step Only */}
-          <div className="lg:col-span-7 space-y-6">
+        {/* Main Two-Column Layout (Optimized: Form ~60% col-span-7, Preview ~40% col-span-5) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start">
+          {/* Left Column: Current Wizard Step Only (~60% width) */}
+          <div className="lg:col-span-7 xl:col-span-7 space-y-6">
             {/* Step 1: Tour Information */}
             {currentStep === 1 && (
               <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-4" data-testid="wizard-step-1-content">
@@ -863,8 +865,8 @@ export function CreateAquathrillView() {
             />
           </div>
 
-          {/* Right Column: Live Tour Preview (Desktop Sticky) */}
-          <div className="hidden lg:block lg:col-span-5 sticky top-6">
+          {/* Right Column: Live Tour Preview (Desktop Sticky - sticks below topbar 64px + stepper ~90px = top-40) */}
+          <div className="hidden lg:block lg:col-span-5 xl:col-span-5 sticky top-36">
             <AquaThrillLivePreview
               basicInfo={basicInfo}
               pricing={pricing}
