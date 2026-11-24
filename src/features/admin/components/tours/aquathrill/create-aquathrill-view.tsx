@@ -21,6 +21,7 @@ import { ErrorAlert } from "@/components/ui/alert";
 import {
   useCreateAdminServiceMutation,
   useUpdateAdminServiceMutation,
+  useGetAdminServiceByIdQuery,
 } from "@/features/admin/api/admin-api";
 import { BasicInfoTab, type BasicInfoFormData, slugify } from "../tour-editor/basic-info-tab";
 import { PricingTab, type PricingFormData } from "../tour-editor/pricing-tab";
@@ -279,8 +280,19 @@ export const INITIAL_AQUATHRILL_MEDIA: MediaFormData = {
   images: [],
 };
 
-export function CreateAquathrillView() {
+export interface CreateAquathrillViewProps {
+  tourId?: string;
+  isEditMode?: boolean;
+}
+
+export function CreateAquathrillView({ tourId, isEditMode = false }: CreateAquathrillViewProps = {}) {
   const router = useRouter();
+
+  // If in edit mode, fetch existing tour details
+  const { data: tourDetailResponse, isLoading: isLoadingTour } = useGetAdminServiceByIdQuery(
+    tourId || "",
+    { skip: !tourId }
+  );
 
   // Step Management (1 to 8)
   const [currentStep, setCurrentStep] = React.useState<number>(1);
@@ -301,7 +313,109 @@ export function CreateAquathrillView() {
   // Mutation and Submission States
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
-  const [persistedId, setPersistedId] = React.useState<string | null>(null);
+  const [persistedId, setPersistedId] = React.useState<string | null>(tourId || null);
+
+  // Prepopulate existing tour data in edit mode
+  React.useEffect(() => {
+    if (isEditMode && tourDetailResponse?.data) {
+      const tour = tourDetailResponse.data;
+      const meta = (tour.metadata || {}) as Record<string, any>;
+
+      setBasicInfo({
+        name: tour.name || "",
+        slug: meta.slug || "",
+        subtitle: meta.subtitle || "",
+        description: tour.description || "",
+        destination: meta.destination || "Phuket",
+        city: meta.location?.city || "Phuket",
+        country: meta.location?.country || "Thailand",
+        departurePoint: meta.location?.departurePoint || "",
+        duration: meta.duration || "1 to 4 Hours",
+        durationCategory: meta.durationCategory || "half-day",
+        tourType: meta.tourType || "water-activities",
+        groupSize: meta.groupSize || "",
+        languages: meta.languages || ["English", "Thai"],
+        providerName: tour.providerName || "AquaThrill",
+        providerId: tour.providerId || "",
+        badge: meta.badge || "",
+      });
+
+      if (tour.packages && tour.packages.length > 0) {
+        setBoats(
+          tour.packages.map((pkg: any) => ({
+            id: pkg.id,
+            name: pkg.name,
+            description: pkg.description || "",
+            boatSize: pkg.boatSize || "12 Ft",
+            durationMinutes: pkg.durationMinutes || 60,
+            minPax: pkg.minPax || 1,
+            maxCapacity: pkg.maxCapacity || 2,
+            sellingPrice: pkg.sellingPrice || 0,
+            netPrice: pkg.netPrice || 0,
+            currency: pkg.currency || "THB",
+            isActive: pkg.isActive ?? true,
+            sortOrder: pkg.sortOrder || 0,
+          }))
+        );
+      }
+
+      if (tour.timeSlots && tour.timeSlots.length > 0) {
+        setSessions(
+          tour.timeSlots.map((ts: any) => ({
+            id: ts.id,
+            name: ts.name,
+            departureTime: ts.departureTime,
+            capacity: ts.capacity,
+            isActive: ts.isActive ?? true,
+            sortOrder: ts.sortOrder || 0,
+          }))
+        );
+      }
+
+      if (tour.pickupZones && tour.pickupZones.length > 0) {
+        setZones(
+          tour.pickupZones.map((pz: any) => ({
+            id: pz.id,
+            zoneName: pz.zoneName,
+            description: pz.description || "",
+            morningPickupTime: pz.morningPickupTime || "07:30",
+            afternoonPickupTime: pz.afternoonPickupTime || "12:30",
+            hasPrivateTransfer: pz.hasPrivateTransfer ?? true,
+            privateTransferCharge: pz.privateTransferCharge || 1600,
+            morningPierArrival: pz.morningPierArrival || "08:30 AM",
+            afternoonPierArrival: pz.afternoonPierArrival || "12:30 PM",
+            surchargeAmount: pz.surchargeAmount || 0,
+            surchargeUnit: pz.surchargeUnit || "PER_BOOKING",
+            currency: pz.currency || "THB",
+            isActive: pz.isActive ?? true,
+            sortOrder: pz.sortOrder || 0,
+          }))
+        );
+      }
+
+      setPricing((prev) => ({
+        ...prev,
+        currency: tour.pricingSummary?.currency || "THB",
+        basePrice: tour.pricingSummary?.basePrice || prev.basePrice,
+        discountedPrice: tour.pricingSummary?.discountedPrice ?? null,
+        taxRate: tour.pricingSummary?.taxRate ?? 7,
+        highlights: meta.highlights || prev.highlights,
+        included: meta.included || prev.included,
+        excluded: meta.excluded || prev.excluded,
+      }));
+
+      if (meta.itinerary) {
+        setItinerary(meta.itinerary);
+      }
+
+      if (meta.featuredImage || meta.images) {
+        setMedia({
+          featuredImage: meta.featuredImage || undefined,
+          images: meta.images || [],
+        });
+      }
+    }
+  }, [isEditMode, tourDetailResponse]);
 
   const [createService] = useCreateAdminServiceMutation();
   const [updateService] = useUpdateAdminServiceMutation();

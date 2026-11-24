@@ -20,6 +20,7 @@ vi.mock("@/features/admin/api/admin-media-api", () => ({
 vi.mock("@/features/admin/api/admin-api", () => ({
   useCreateAdminServiceMutation: vi.fn(),
   useUpdateAdminServiceMutation: vi.fn(),
+  useGetAdminServiceByIdQuery: vi.fn(() => ({ data: undefined, isLoading: false })),
 }));
 
 describe("AquaThrill Creation Multi-Step Wizard", () => {

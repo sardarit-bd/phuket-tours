@@ -320,6 +320,30 @@ export function AdminToursView() {
     }
   };
 
+  // Helper to route to the correct dedicated edit page based on operator or editorType
+  const handleNavigateToEdit = React.useCallback(
+    (tour: AdminServiceRecord) => {
+      const meta = (tour.metadata || {}) as Record<string, unknown>;
+      const editorType = String(meta.editorType || "").toUpperCase();
+      const operator = String(meta.operator || tour.providerName || "").toUpperCase();
+
+      if (editorType === "AQUATHRILL" || operator.includes("AQUATHRILL")) {
+        router.push(`/dashboard/admin/tours/edit-aquathrill/${tour.id}`);
+      } else if (editorType === "JETSKI" || operator.includes("JETSKI") || operator.includes("SUNRISE")) {
+        router.push(`/dashboard/admin/tours/edit-jetski/${tour.id}`);
+      } else if (
+        editorType === "SIREY_ELEPHANTS" ||
+        operator.includes("ELEPHANT") ||
+        operator.includes("SIREY")
+      ) {
+        router.push(`/dashboard/admin/tours/edit-sirey-elephants/${tour.id}`);
+      } else {
+        router.push(`/dashboard/admin/tours/edit-standard/${tour.id}`);
+      }
+    },
+    [router]
+  );
+
   const isFiltered = Boolean(search.trim() || status !== "ALL");
 
   return (
@@ -422,14 +446,7 @@ export function AdminToursView() {
                   selectedIds={selectedIds}
                   onToggleSelect={handleToggleSelect}
                   onViewDetails={(tour) => setActiveTourForDetails(tour)}
-                  onEditTour={(tour) =>
-                    setAddTourModal({
-                      isOpen: true,
-                      mode: "edit",
-                      tourName: tour.name,
-                      tour,
-                    })
-                  }
+                  onEditTour={handleNavigateToEdit}
                   onDeleteTour={(tour) => setTourForDelete(tour)}
                   onStatusChange={handleSingleStatusChange}
                   isUpdatingStatusId={isStatusUpdating ? activeTourForDetails?.id ?? null : null}
@@ -444,14 +461,7 @@ export function AdminToursView() {
                 onToggleSelect={handleToggleSelect}
                 onToggleSelectAll={handleToggleSelectAll}
                 onViewDetails={(tour) => setActiveTourForDetails(tour)}
-                onEditTour={(tour) =>
-                  setAddTourModal({
-                    isOpen: true,
-                    mode: "edit",
-                    tourName: tour.name,
-                    tour,
-                  })
-                }
+                onEditTour={handleNavigateToEdit}
                 onDeleteTour={(tour) => setTourForDelete(tour)}
                 onStatusChange={handleSingleStatusChange}
                 isStatusUpdating={isStatusUpdating}
@@ -503,17 +513,7 @@ export function AdminToursView() {
         isOpen={Boolean(activeTourForDetails)}
         onClose={() => setActiveTourForDetails(null)}
         tour={activeTourForDetails}
-        onEdit={
-          canEditTour
-            ? (tour) =>
-                setAddTourModal({
-                  isOpen: true,
-                  mode: "edit",
-                  tourName: tour.name,
-                  tour,
-                })
-            : undefined
-        }
+        onEdit={canEditTour ? handleNavigateToEdit : undefined}
       />
 
       <TourTypeSelectorModal
@@ -521,15 +521,22 @@ export function AdminToursView() {
         onClose={() => setIsTypeSelectorOpen(false)}
         onSelectType={(selectedType) => {
           setIsTypeSelectorOpen(false);
-          if (selectedType === "AQUATHRILL") {
-            router.push("/dashboard/admin/tours/create-aquathrill");
-          } else {
-            setAddTourModal({
-              isOpen: true,
-              mode: "create",
-              tour: null,
-              editorType: selectedType,
-            });
+          switch (selectedType) {
+            case "TOUR_PACKAGE":
+              router.push("/dashboard/admin/tours/create-standard");
+              break;
+            case "AQUATHRILL":
+              router.push("/dashboard/admin/tours/create-aquathrill");
+              break;
+            case "JETSKI":
+              router.push("/dashboard/admin/tours/create-jetski");
+              break;
+            case "SIREY_ELEPHANTS":
+              router.push("/dashboard/admin/tours/create-sirey-elephants");
+              break;
+            default:
+              router.push("/dashboard/admin/tours/create-standard");
+              break;
           }
         }}
       />

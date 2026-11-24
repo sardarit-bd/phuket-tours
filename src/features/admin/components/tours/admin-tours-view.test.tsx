@@ -324,37 +324,41 @@ describe("AdminToursView component", () => {
     });
   });
 
-  it("opens tour creation modal when Add New Tour button is clicked", () => {
+  it("opens TourTypeSelectorModal when Add New Tour button is clicked and navigates upon selection", () => {
     render(<AdminToursView />);
 
     const addBtn = screen.getByTestId("add-new-tour-button");
     fireEvent.click(addBtn);
 
-    // Flow update: Add New Tour opens the type selector modal first
+    // Modal opens titled "What would you like to create?"
     expect(screen.getByText("What would you like to create?")).toBeInTheDocument();
     expect(screen.getByText("Choose a tour type to get started.")).toBeInTheDocument();
 
-    // Selecting standard Tour Package opens the standard Create New Tour form
-    fireEvent.click(screen.getByTestId("tour-type-option-tour_package"));
+    // Four tour type options present
+    expect(screen.getByText("Tour Package")).toBeInTheDocument();
+    expect(screen.getByText("AquaThrill")).toBeInTheDocument();
+    expect(screen.getByText("Jetski Package")).toBeInTheDocument();
+    expect(screen.getByText("Sirey Elephants Package")).toBeInTheDocument();
 
-    expect(screen.getByText("Create New Tour Package")).toBeInTheDocument();
-    expect(screen.getByTestId("tour-editor-tab-basic")).toBeInTheDocument();
-    expect(screen.getByTestId("save-tour-draft-btn")).toBeInTheDocument();
-    expect(screen.getByTestId("publish-tour-btn")).toBeInTheDocument();
+    // Click on AquaThrill option
+    const aquathrillOption = screen.getByTestId("tour-type-option-aquathrill");
+    fireEvent.click(aquathrillOption);
+
+    // Router navigates to dedicated AquaThrill creation page
+    expect(mockPush).toHaveBeenCalledWith("/dashboard/admin/tours/create-aquathrill");
   });
 
-  it("navigates to dedicated page when AquaThrill is selected from type selector", () => {
+  it("navigates to dedicated edit page when Edit Tour is clicked", () => {
     render(<AdminToursView />);
 
-    const addBtn = screen.getByTestId("add-new-tour-button");
-    fireEvent.click(addBtn);
+    const trigger = screen.getByTestId("tour-actions-trigger-tour-101");
+    fireEvent.click(trigger);
 
-    expect(screen.getByText("What would you like to create?")).toBeInTheDocument();
+    const editBtn = screen.getByText("Edit Tour");
+    fireEvent.click(editBtn);
 
-    // Click AquaThrill
-    fireEvent.click(screen.getByTestId("tour-type-option-aquathrill"));
-
-    expect(mockPush).toHaveBeenCalledWith("/dashboard/admin/tours/create-aquathrill");
+    // MOCK_TOUR is standard tour, so it routes to edit-standard
+    expect(mockPush).toHaveBeenCalledWith("/dashboard/admin/tours/edit-standard/tour-101");
   });
 
   it("hides Add New Tour when the user lacks tours.create (staff without permission)", () => {
