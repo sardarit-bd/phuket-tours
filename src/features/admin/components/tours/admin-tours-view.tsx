@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { formatErrorMessage } from "@/features/auth/utils/error-mapper";
 import { ErrorAlert, SuccessAlert, WarningAlert } from "@/components/ui/alert";
 import {
@@ -22,6 +23,10 @@ import { BulkConfirmDialog } from "./bulk-confirm-dialog";
 import { TourDetailsDialog } from "./tour-details-dialog";
 import { AddTourDialog } from "./add-tour-dialog";
 import { DeleteTourDialog } from "./delete-tour-dialog";
+import {
+  TourTypeSelectorModal,
+  type TourCreationType,
+} from "./tour-type-selector-modal";
 import { usePermissions } from "../../hooks/use-permissions";
 import type {
   AdminServiceRecord,
@@ -36,6 +41,8 @@ interface ActionFeedback {
 }
 
 export function AdminToursView() {
+  const router = useRouter();
+
   // Permission-gated actions (admin always bypasses; staff need explicit grants)
   const { isAdmin, hasPermission } = usePermissions();
   const canCreateTour = isAdmin || hasPermission("tours.create");
@@ -74,14 +81,17 @@ export function AdminToursView() {
   // 3. Modals and feedback state
   const [activeTourForDetails, setActiveTourForDetails] =
     React.useState<AdminServiceRecord | null>(null);
+  const [isTypeSelectorOpen, setIsTypeSelectorOpen] = React.useState<boolean>(false);
   const [addTourModal, setAddTourModal] = React.useState<{
     isOpen: boolean;
     mode: "create" | "edit";
     tourName?: string;
     tour?: AdminServiceRecord | null;
+    editorType?: TourCreationType;
   }>({
     isOpen: false,
     mode: "create",
+    editorType: "TOUR_PACKAGE",
   });
   const [bulkConfirmModal, setBulkConfirmModal] = React.useState<{
     isOpen: boolean;
@@ -318,9 +328,7 @@ export function AdminToursView() {
       <ToursHeader
         totalCount={summaryCounts.total}
         isLoading={isTotalLoading}
-        onAddNewTour={() =>
-          setAddTourModal({ isOpen: true, mode: "create" })
-        }
+        onAddNewTour={() => setIsTypeSelectorOpen(true)}
         canCreate={canCreateTour}
       />
 
@@ -401,7 +409,7 @@ export function AdminToursView() {
             onResetFilters={handleResetFilters}
             onAddNewTour={
               canCreateTour
-                ? () => setAddTourModal({ isOpen: true, mode: "create" })
+                ? () => setIsTypeSelectorOpen(true)
                 : undefined
             }
           />
@@ -508,6 +516,24 @@ export function AdminToursView() {
         }
       />
 
+      <TourTypeSelectorModal
+        isOpen={isTypeSelectorOpen}
+        onClose={() => setIsTypeSelectorOpen(false)}
+        onSelectType={(selectedType) => {
+          setIsTypeSelectorOpen(false);
+          if (selectedType === "AQUATHRILL") {
+            router.push("/dashboard/admin/tours/create-aquathrill");
+          } else {
+            setAddTourModal({
+              isOpen: true,
+              mode: "create",
+              tour: null,
+              editorType: selectedType,
+            });
+          }
+        }}
+      />
+
       <AddTourDialog
         isOpen={addTourModal.isOpen}
         onClose={() =>
@@ -516,6 +542,7 @@ export function AdminToursView() {
         mode={addTourModal.mode}
         tourName={addTourModal.tourName}
         tour={addTourModal.tour}
+        editorType={addTourModal.editorType}
         onSuccess={(savedTour) => {
           refetchList();
           setFeedback({

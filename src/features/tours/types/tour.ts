@@ -60,6 +60,46 @@ export interface TourScheduleDetails {
 export type TourBadgeType = "Popular" | "Bestseller" | "New";
 export type TourBadgeVariant = "popular" | "bestseller" | "new";
 
+export interface TourPackageItem {
+  id: string;
+  name: string;
+  description?: string | null;
+  durationMinutes: number;
+  boatSize?: string | null;
+  minPax: number;
+  maxCapacity: number;
+  sellingPrice: number;
+  currency: string;
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export interface TourTimeSlotItem {
+  id: string;
+  name: string;
+  departureTime: string;
+  capacity?: number | null;
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export interface TourPickupZoneItem {
+  id: string;
+  zoneName: string;
+  description?: string | null;
+  morningPickupTime?: string | null;
+  afternoonPickupTime?: string | null;
+  hasPrivateTransfer?: boolean;
+  privateTransferCharge?: number | null;
+  morningPierArrival?: string | null;
+  afternoonPierArrival?: string | null;
+  surchargeAmount: number;
+  surchargeUnit: "PER_BOOKING" | "PER_VEHICLE" | "PER_PERSON";
+  currency: string;
+  isActive: boolean;
+  sortOrder: number;
+}
+
 export interface Tour {
   id: string;
   slug: string;
@@ -75,6 +115,10 @@ export interface Tour {
   destination: string; // e.g., "Phi Phi Islands", "Similan Islands", "Phuket"
   destinationCategory: string; // e.g., "phuket", "phi-phi-islands", "similan-islands", "james-bond-island", "krabi"
   tourType: string; // e.g., "island-tours", "adventure", "water-activities", "cultural-sightseeing", "shows-entertainment"
+  pricingType?: "PER_PERSON" | "PER_PACKAGE";
+  packages?: TourPackageItem[];
+  timeSlots?: TourTimeSlotItem[];
+  pickupZones?: TourPickupZoneItem[];
   groupSize?: string;
   languages?: string[];
   badge?: TourBadgeType;
@@ -262,6 +306,9 @@ export interface ServiceMediaRecord {
 export interface ServiceDetail extends ServiceRecord {
   availability: ServiceAvailabilityRecord[];
   pricing: ServicePricingRecord[];
+  packages?: TourPackageItem[];
+  timeSlots?: TourTimeSlotItem[];
+  pickupZones?: TourPickupZoneItem[];
   media?: ServiceMediaRecord[];
 }
 

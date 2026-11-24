@@ -170,6 +170,12 @@ export interface CreateAgentBookingInput {
   customerId: string;
   serviceId: string;
   availabilityId?: string;
+  packageId?: string;
+  timeSlotId?: string;
+  pickupZoneId?: string;
+  departureTime?: string;
+  pickupLocation?: string;
+  isPrivateTransfer?: boolean;
   travelDate?: string;
   adults?: number;
   children?: number;

@@ -54,6 +54,8 @@ interface PackagesConfigTabProps {
   pricingType: PricingModelType;
   onPricingTypeChange: (type: PricingModelType) => void;
   operatorName?: string;
+  onSaveDraft?: () => Promise<string | void>;
+  isSavingDraft?: boolean;
 }
 
 /**
@@ -135,6 +137,8 @@ export function PackagesConfigTab({
   pricingType,
   onPricingTypeChange,
   operatorName = "AquaThrill",
+  onSaveDraft,
+  isSavingDraft = false,
 }: PackagesConfigTabProps) {
   // If serviceId is not present yet (newly creating tour before initial save)
   const isDraftNew = !serviceId;
@@ -497,14 +501,14 @@ export function PackagesConfigTab({
     setZoneFormData({
       zoneName: zone.zoneName,
       notes: notes,
-      morningPickupTime: schedule.morningPickupTime || "07:30",
-      afternoonPickupTime: schedule.afternoonPickupTime || "12:30",
-      morningPierArrival: schedule.morningPierArrival || "08:30 AM",
-      afternoonPierArrival: schedule.afternoonPierArrival || "12:30 PM",
+      morningPickupTime: zone.morningPickupTime || schedule.morningPickupTime || "07:30",
+      afternoonPickupTime: zone.afternoonPickupTime || schedule.afternoonPickupTime || "12:30",
+      morningPierArrival: zone.morningPierArrival || schedule.morningPierArrival || "08:30 AM",
+      afternoonPierArrival: zone.afternoonPierArrival || schedule.afternoonPierArrival || "12:30 PM",
       surchargeAmount: zone.surchargeAmount,
       surchargeUnit: zone.surchargeUnit,
-      hasPrivateTransfer: schedule.hasPrivateTransfer ?? false,
-      privateTransferCharge: schedule.privateTransferCharge ?? 1600,
+      hasPrivateTransfer: zone.hasPrivateTransfer !== undefined ? zone.hasPrivateTransfer : (schedule.hasPrivateTransfer ?? false),
+      privateTransferCharge: zone.privateTransferCharge != null ? Number(zone.privateTransferCharge) : (schedule.privateTransferCharge ?? 1600),
       currency: zone.currency,
       isActive: zone.isActive,
       sortOrder: zone.sortOrder,
@@ -524,16 +528,6 @@ export function PackagesConfigTab({
       return;
     }
 
-    // Serialize schedule metadata into description
-    const serializedDescription = serializeZoneDescription(zoneFormData.notes, {
-      morningPickupTime: zoneFormData.morningPickupTime,
-      afternoonPickupTime: zoneFormData.afternoonPickupTime,
-      morningPierArrival: zoneFormData.morningPierArrival,
-      afternoonPierArrival: zoneFormData.afternoonPierArrival,
-      hasPrivateTransfer: zoneFormData.hasPrivateTransfer,
-      privateTransferCharge: zoneFormData.privateTransferCharge,
-    });
-
     // Map UI surchargeUnit to schema enum if needed
     let backendUnit: SurchargeUnit = zoneFormData.surchargeUnit;
     if (backendUnit === "FREE" || backendUnit === "PER_VAN" || backendUnit === "PER_CAR") {
@@ -546,7 +540,13 @@ export function PackagesConfigTab({
           zoneId: editingZone.id,
           serviceId: serviceId || undefined,
           zoneName: zoneFormData.zoneName.trim(),
-          description: serializedDescription,
+          description: zoneFormData.notes.trim() || undefined,
+          morningPickupTime: zoneFormData.morningPickupTime || undefined,
+          afternoonPickupTime: zoneFormData.afternoonPickupTime || undefined,
+          morningPierArrival: zoneFormData.morningPierArrival || undefined,
+          afternoonPierArrival: zoneFormData.afternoonPierArrival || undefined,
+          hasPrivateTransfer: zoneFormData.hasPrivateTransfer,
+          privateTransferCharge: zoneFormData.hasPrivateTransfer ? zoneFormData.privateTransferCharge : undefined,
           surchargeAmount: zoneFormData.surchargeAmount,
           surchargeUnit: backendUnit,
           currency: zoneFormData.currency,
@@ -558,7 +558,13 @@ export function PackagesConfigTab({
           serviceId: serviceId || undefined,
           operatorName: operatorName || undefined,
           zoneName: zoneFormData.zoneName.trim(),
-          description: serializedDescription,
+          description: zoneFormData.notes.trim() || undefined,
+          morningPickupTime: zoneFormData.morningPickupTime || undefined,
+          afternoonPickupTime: zoneFormData.afternoonPickupTime || undefined,
+          morningPierArrival: zoneFormData.morningPierArrival || undefined,
+          afternoonPierArrival: zoneFormData.afternoonPierArrival || undefined,
+          hasPrivateTransfer: zoneFormData.hasPrivateTransfer,
+          privateTransferCharge: zoneFormData.hasPrivateTransfer ? zoneFormData.privateTransferCharge : undefined,
           surchargeAmount: zoneFormData.surchargeAmount,
           surchargeUnit: backendUnit,
           currency: zoneFormData.currency,
@@ -611,14 +617,32 @@ export function PackagesConfigTab({
       {/* Draft Notification if tour not yet persisted */}
       {isDraftNew && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
-          <div className="flex items-start gap-2.5">
-            <Info className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
-            <div>
-              <p className="font-semibold text-amber-900">Initial Tour Save Required</p>
-              <p className="mt-0.5 text-amber-700">
-                Please save this tour as a draft or publish it first to enable configuring individual packages, departure time slots, and pickup surcharge zones.
-              </p>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <Info className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
+              <div>
+                <p className="font-semibold text-amber-900">Initial Tour Save Required</p>
+                <p className="mt-0.5 text-amber-700">
+                  Save this tour as a draft first to enable configuring individual packages, departure sessions, and pickup surcharge zones.
+                </p>
+              </div>
             </div>
+            {onSaveDraft && (
+              <Button
+                type="button"
+                onClick={onSaveDraft}
+                disabled={isSavingDraft}
+                size="sm"
+                className="bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs shrink-0 self-start sm:self-center"
+              >
+                {isSavingDraft ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                ) : (
+                  <Check className="h-3.5 w-3.5 mr-1.5" />
+                )}
+                Save Draft to Enable Packages
+              </Button>
+            )}
           </div>
         </div>
       )}
@@ -1016,27 +1040,32 @@ export function PackagesConfigTab({
               <tbody className="divide-y divide-[#E5EAED]">
                 {pickupZonesList.map((zone) => {
                   const { schedule, notes } = parseZoneDescription(zone.description);
+                  const morningTime = zone.morningPickupTime || schedule.morningPickupTime;
+                  const afternoonTime = zone.afternoonPickupTime || schedule.afternoonPickupTime;
+                  const hasPrivate = zone.hasPrivateTransfer !== undefined ? zone.hasPrivateTransfer : schedule.hasPrivateTransfer;
+                  const privateCharge = zone.privateTransferCharge != null ? Number(zone.privateTransferCharge) : schedule.privateTransferCharge;
+                  const displayNotes = zone.description && !zone.description.startsWith("{") ? zone.description : notes;
                   const isFree = zone.surchargeAmount === 0;
 
                   return (
                     <tr key={zone.id} className="hover:bg-slate-50/70 transition-colors">
                       <td className="py-2.5 px-3">
                         <div className="font-semibold text-[#18282A]">{zone.zoneName}</div>
-                        {notes && <div className="text-[10px] text-[#74818A] line-clamp-1">{notes}</div>}
+                        {displayNotes && <div className="text-[10px] text-[#74818A] line-clamp-1">{displayNotes}</div>}
                       </td>
                       <td className="py-2.5 px-3">
-                        {schedule.morningPickupTime ? (
+                        {morningTime ? (
                           <span className="font-mono font-medium text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
-                            {schedule.morningPickupTime}
+                            {morningTime}
                           </span>
                         ) : (
                           <span className="text-[#A0ACB2]">—</span>
                         )}
                       </td>
                       <td className="py-2.5 px-3">
-                        {schedule.afternoonPickupTime ? (
+                        {afternoonTime ? (
                           <span className="font-mono font-medium text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200">
-                            {schedule.afternoonPickupTime}
+                            {afternoonTime}
                           </span>
                         ) : (
                           <span className="text-[#A0ACB2]">—</span>
@@ -1059,10 +1088,10 @@ export function PackagesConfigTab({
                         )}
                       </td>
                       <td className="py-2.5 px-3">
-                        {schedule.hasPrivateTransfer ? (
+                        {hasPrivate ? (
                           <div className="flex items-center gap-1 text-[11px] text-[#176779] font-medium">
                             <Car className="h-3 w-3" />
-                            <span>+{schedule.privateTransferCharge?.toLocaleString()} THB / Car</span>
+                            <span>+{privateCharge?.toLocaleString()} THB / Car</span>
                           </div>
                         ) : (
                           <span className="text-[10px] text-[#A0ACB2]">Not available</span>

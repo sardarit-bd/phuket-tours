@@ -137,6 +137,9 @@ export interface AdminServiceMediaRecord {
 export interface AdminServiceDetail extends AdminServiceRecord {
   availability?: AdminServiceAvailabilityRecord[];
   pricing?: AdminServicePricingRecord[];
+  packages?: AdminServicePackage[];
+  timeSlots?: AdminServiceTimeSlot[];
+  pickupZones?: AdminPickupZone[];
   media?: AdminServiceMediaRecord[];
 }
 
@@ -144,10 +147,57 @@ export interface CreateAdminServiceInput {
   name: string;
   description?: string;
   type: AdminServiceType;
+  status?: AdminServiceStatus;
   pricingType?: PricingModelType;
   providerName?: string;
   providerId?: string;
   metadata?: Record<string, unknown>;
+  pricing?: Partial<UpdateAdminPricingInput>;
+  availability?: Array<{
+    date: string;
+    isAvailable: boolean;
+    capacity?: number;
+    externalReferenceId?: string;
+  }>;
+  packages?: Array<{
+    id?: string;
+    name: string;
+    description?: string;
+    durationMinutes: number;
+    boatSize?: string;
+    minPax?: number;
+    maxCapacity: number;
+    sellingPrice: number;
+    netPrice?: number;
+    currency?: string;
+    isActive?: boolean;
+    sortOrder?: number;
+  }>;
+  timeSlots?: Array<{
+    id?: string;
+    name: string;
+    departureTime: string;
+    capacity?: number;
+    isActive?: boolean;
+    sortOrder?: number;
+  }>;
+  pickupZones?: Array<{
+    id?: string;
+    operatorName?: string;
+    zoneName: string;
+    description?: string;
+    morningPickupTime?: string;
+    afternoonPickupTime?: string;
+    hasPrivateTransfer?: boolean;
+    privateTransferCharge?: number;
+    morningPierArrival?: string;
+    afternoonPierArrival?: string;
+    surchargeAmount?: number;
+    surchargeUnit?: SurchargeUnit;
+    currency?: string;
+    isActive?: boolean;
+    sortOrder?: number;
+  }>;
 }
 
 export interface UpdateAdminServiceInput {
@@ -155,10 +205,57 @@ export interface UpdateAdminServiceInput {
   name?: string;
   description?: string;
   type?: AdminServiceType;
+  status?: AdminServiceStatus;
   pricingType?: PricingModelType;
   providerName?: string;
   providerId?: string;
   metadata?: Record<string, unknown>;
+  pricing?: Partial<UpdateAdminPricingInput>;
+  availability?: Array<{
+    date: string;
+    isAvailable: boolean;
+    capacity?: number;
+    externalReferenceId?: string;
+  }>;
+  packages?: Array<{
+    id?: string;
+    name: string;
+    description?: string;
+    durationMinutes: number;
+    boatSize?: string;
+    minPax?: number;
+    maxCapacity: number;
+    sellingPrice: number;
+    netPrice?: number;
+    currency?: string;
+    isActive?: boolean;
+    sortOrder?: number;
+  }>;
+  timeSlots?: Array<{
+    id?: string;
+    name: string;
+    departureTime: string;
+    capacity?: number;
+    isActive?: boolean;
+    sortOrder?: number;
+  }>;
+  pickupZones?: Array<{
+    id?: string;
+    operatorName?: string;
+    zoneName: string;
+    description?: string;
+    morningPickupTime?: string;
+    afternoonPickupTime?: string;
+    hasPrivateTransfer?: boolean;
+    privateTransferCharge?: number;
+    morningPierArrival?: string;
+    afternoonPierArrival?: string;
+    surchargeAmount?: number;
+    surchargeUnit?: SurchargeUnit;
+    currency?: string;
+    isActive?: boolean;
+    sortOrder?: number;
+  }>;
 }
 
 export interface UpdateAdminPricingInput {
@@ -319,6 +416,12 @@ export interface AdminPickupZone {
   operatorName: string | null;
   zoneName: string;
   description: string | null;
+  morningPickupTime?: string | null;
+  afternoonPickupTime?: string | null;
+  hasPrivateTransfer?: boolean;
+  privateTransferCharge?: number | null;
+  morningPierArrival?: string | null;
+  afternoonPierArrival?: string | null;
   surchargeAmount: number;
   surchargeUnit: SurchargeUnit;
   currency: string;
@@ -326,7 +429,7 @@ export interface AdminPickupZone {
   sortOrder: number;
   createdAt: string;
   updatedAt: string;
-  // Parsed structured schedule extensions
+  // Parsed structured schedule extensions (for backward compatibility if needed)
   scheduleDetails?: PickupZoneScheduleDetails;
 }
 
@@ -335,6 +438,12 @@ export interface CreateAdminPickupZoneInput {
   operatorName?: string;
   zoneName: string;
   description?: string;
+  morningPickupTime?: string;
+  afternoonPickupTime?: string;
+  hasPrivateTransfer?: boolean;
+  privateTransferCharge?: number;
+  morningPierArrival?: string;
+  afternoonPierArrival?: string;
   surchargeAmount?: number;
   surchargeUnit?: SurchargeUnit;
   currency?: string;
@@ -348,6 +457,12 @@ export interface UpdateAdminPickupZoneInput {
   operatorName?: string;
   zoneName?: string;
   description?: string;
+  morningPickupTime?: string;
+  afternoonPickupTime?: string;
+  hasPrivateTransfer?: boolean;
+  privateTransferCharge?: number;
+  morningPierArrival?: string;
+  afternoonPierArrival?: string;
   surchargeAmount?: number;
   surchargeUnit?: SurchargeUnit;
   currency?: string;

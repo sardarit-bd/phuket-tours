@@ -5,6 +5,13 @@ import * as adminApiModule from "@/features/admin/api/admin-api";
 import * as permissionsHookModule from "../../hooks/use-permissions";
 import type { AdminServiceRecord } from "../../types/admin";
 
+const mockPush = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: mockPush,
+  }),
+}));
+
 vi.mock("@/features/admin/api/admin-api", () => {
   return {
     useGetAdminServicesQuery: vi.fn(),
@@ -242,14 +249,14 @@ describe("AdminToursView component", () => {
         isLoading: false,
         isFetching: false,
         isError: true,
-        error: { data: { message: "Internal server error connecting to services" } },
+        error: { status: 400, data: { message: "Failed to load services data" } },
         refetch: mockRefetch,
       } as unknown as ReturnType<typeof adminApiModule.useGetAdminServicesQuery>;
     });
 
     render(<AdminToursView />);
     expect(screen.getByTestId("tours-error-state")).toBeInTheDocument();
-    expect(screen.getByText("Internal server error connecting to services")).toBeInTheDocument();
+    expect(screen.getByText("Failed to load services data")).toBeInTheDocument();
 
     const retryBtn = screen.getByTestId("tours-retry-button");
     fireEvent.click(retryBtn);
@@ -323,10 +330,31 @@ describe("AdminToursView component", () => {
     const addBtn = screen.getByTestId("add-new-tour-button");
     fireEvent.click(addBtn);
 
+    // Flow update: Add New Tour opens the type selector modal first
+    expect(screen.getByText("What would you like to create?")).toBeInTheDocument();
+    expect(screen.getByText("Choose a tour type to get started.")).toBeInTheDocument();
+
+    // Selecting standard Tour Package opens the standard Create New Tour form
+    fireEvent.click(screen.getByTestId("tour-type-option-tour_package"));
+
     expect(screen.getByText("Create New Tour Package")).toBeInTheDocument();
     expect(screen.getByTestId("tour-editor-tab-basic")).toBeInTheDocument();
     expect(screen.getByTestId("save-tour-draft-btn")).toBeInTheDocument();
     expect(screen.getByTestId("publish-tour-btn")).toBeInTheDocument();
+  });
+
+  it("navigates to dedicated page when AquaThrill is selected from type selector", () => {
+    render(<AdminToursView />);
+
+    const addBtn = screen.getByTestId("add-new-tour-button");
+    fireEvent.click(addBtn);
+
+    expect(screen.getByText("What would you like to create?")).toBeInTheDocument();
+
+    // Click AquaThrill
+    fireEvent.click(screen.getByTestId("tour-type-option-aquathrill"));
+
+    expect(mockPush).toHaveBeenCalledWith("/dashboard/admin/tours/create-aquathrill");
   });
 
   it("hides Add New Tour when the user lacks tours.create (staff without permission)", () => {

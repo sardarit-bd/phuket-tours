@@ -20,6 +20,7 @@ import {
   Banknote,
   Lock,
   Coins,
+  Anchor,
 } from "lucide-react";
 import { useAppSelector } from "@/store/hooks";
 import {
@@ -115,6 +116,30 @@ function CheckoutContent() {
   const [children, setChildren] = useState(0);
   const [infants, setInfants] = useState(0);
 
+  // Package & Charter Tour states (AquaThrill / PER_PACKAGE)
+  const isPackageTour = tour?.pricingType === "PER_PACKAGE" || (tour?.packages && tour.packages.length > 0);
+  const [selectedPackageId, setSelectedPackageId] = useState<string>("");
+  const [selectedTimeSlotId, setSelectedTimeSlotId] = useState<string>("");
+  const [selectedPickupZoneId, setSelectedPickupZoneId] = useState<string>("");
+  const [isPrivateTransfer, setIsPrivateTransfer] = useState(false);
+  const [pickupLocation, setPickupLocation] = useState("");
+
+  // Auto-select first active package, timeslot, and pickup zone when tour loads
+  React.useEffect(() => {
+    if (tour?.packages && tour.packages.length > 0 && !selectedPackageId) {
+      const firstActive = tour.packages.find((p) => p.isActive) || tour.packages[0];
+      if (firstActive) setSelectedPackageId(firstActive.id);
+    }
+    if (tour?.timeSlots && tour.timeSlots.length > 0 && !selectedTimeSlotId) {
+      const firstActive = tour.timeSlots.find((s) => s.isActive) || tour.timeSlots[0];
+      if (firstActive) setSelectedTimeSlotId(firstActive.id);
+    }
+    if (tour?.pickupZones && tour.pickupZones.length > 0 && !selectedPickupZoneId) {
+      const firstActive = tour.pickupZones.find((z) => z.isActive) || tour.pickupZones[0];
+      if (firstActive) setSelectedPickupZoneId(firstActive.id);
+    }
+  }, [tour, selectedPackageId, selectedTimeSlotId, selectedPickupZoneId]);
+
   const [fullName, setFullName] = useState(!isAgent ? (currentUser?.name || "") : "");
   const [email, setEmail] = useState(!isAgent ? (currentUser?.email || "") : "");
   const [phone, setPhone] = useState("");
@@ -150,8 +175,8 @@ function CheckoutContent() {
     };
   }, [currentUser, fullName, email, isAgent]);
 
-  // Unit pricing calculations
-  const currency = tour?.price?.currency || "USD";
+  // Unit & Package pricing calculations
+  const currency = tour?.price?.currency || (tour?.packages?.[0]?.currency) || "USD";
   const unitAdultPrice = tour?.price?.amount ?? 0;
 
   const tiers = tour?.pricingTiers ?? [];
@@ -165,14 +190,51 @@ function CheckoutContent() {
   const unitInfantPrice =
     infantTier && infantTier.price >= 0 ? infantTier.price : 0;
 
+  const selectedPackage = useMemo(() => {
+    if (!isPackageTour || !tour?.packages) return null;
+    return tour.packages.find((p) => p.id === selectedPackageId) || tour.packages[0] || null;
+  }, [isPackageTour, tour?.packages, selectedPackageId]);
+
+  const selectedZone = useMemo(() => {
+    if (!tour?.pickupZones) return null;
+    return tour.pickupZones.find((z) => z.id === selectedPickupZoneId) || null;
+  }, [tour?.pickupZones, selectedPickupZoneId]);
+
+  const pickupSurcharge = useMemo(() => {
+    if (!selectedZone) return 0;
+    if (isPrivateTransfer) {
+      return selectedZone.hasPrivateTransfer ? (selectedZone.privateTransferCharge ?? 1600) : 0;
+    }
+    if (selectedZone.surchargeUnit === "PER_PERSON") {
+      return selectedZone.surchargeAmount * (adults + children + infants);
+    }
+    return selectedZone.surchargeAmount;
+  }, [selectedZone, isPrivateTransfer, adults, children, infants]);
+
   const totalCalculatedPrice = useMemo(() => {
-    return Math.round(
-      (adults * unitAdultPrice +
-        children * unitChildPrice +
-        infants * unitInfantPrice) *
-        100
-    ) / 100;
-  }, [adults, children, infants, unitAdultPrice, unitChildPrice, unitInfantPrice]);
+    if (isPackageTour && selectedPackage) {
+      return Math.round((selectedPackage.sellingPrice + pickupSurcharge) * 100) / 100;
+    }
+    return (
+      Math.round(
+        (adults * unitAdultPrice +
+          children * unitChildPrice +
+          infants * unitInfantPrice +
+          pickupSurcharge) *
+          100
+      ) / 100
+    );
+  }, [
+    isPackageTour,
+    selectedPackage,
+    pickupSurcharge,
+    adults,
+    children,
+    infants,
+    unitAdultPrice,
+    unitChildPrice,
+    unitInfantPrice,
+  ]);
 
   // Agent pricing limit logic
   const pricingLimit = agentPricingLimitsRes?.data;
@@ -269,6 +331,11 @@ function CheckoutContent() {
         const agentBookingRes = await createAgentBooking({
           customerId: resolvedCustomerId,
           serviceId: tour!.id,
+          packageId: isPackageTour && selectedPackageId ? selectedPackageId : undefined,
+          timeSlotId: selectedTimeSlotId || undefined,
+          pickupZoneId: selectedPickupZoneId || undefined,
+          pickupLocation: pickupLocation.trim() || undefined,
+          isPrivateTransfer,
           travelDate,
           adults,
           children,
@@ -362,6 +429,11 @@ function CheckoutContent() {
             phone: phone.trim() || null,
           },
           serviceId: tour!.id,
+          packageId: isPackageTour && selectedPackageId ? selectedPackageId : undefined,
+          timeSlotId: selectedTimeSlotId || undefined,
+          pickupZoneId: selectedPickupZoneId || undefined,
+          pickupLocation: pickupLocation.trim() || undefined,
+          isPrivateTransfer,
           travelDate,
           adults,
           children,
@@ -433,6 +505,11 @@ function CheckoutContent() {
         const bookingRes = await createCustomerBooking({
           customerId: currentUser!.id,
           serviceId: tour!.id,
+          packageId: isPackageTour && selectedPackageId ? selectedPackageId : undefined,
+          timeSlotId: selectedTimeSlotId || undefined,
+          pickupZoneId: selectedPickupZoneId || undefined,
+          pickupLocation: pickupLocation.trim() || undefined,
+          isPrivateTransfer,
           travelDate,
           adults,
           children,
@@ -626,11 +703,163 @@ function CheckoutContent() {
         <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           {/* Left Column: Form Fields */}
           <div className="space-y-6 lg:col-span-7">
+            {/* AquaThrill Charter & Package Options Card */}
+            {isPackageTour && tour?.packages && tour.packages.length > 0 && (
+              <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs" data-testid="package-selection-card">
+                <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
+                  <Anchor className="h-4 w-4 text-[#176779]" />
+                  <span>Speedboat Variant &amp; Charter Duration</span>
+                </h2>
+                <p className="mt-1 text-xs text-[#74818A]">
+                  Select your preferred private speedboat size and charter duration. Price is per boat up to maximum passenger capacity.
+                </p>
+
+                <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {tour.packages.map((pkg) => {
+                    const isSelected = selectedPackage?.id === pkg.id;
+                    return (
+                      <div
+                        key={pkg.id}
+                        onClick={() => setSelectedPackageId(pkg.id)}
+                        className={`rounded-xl border p-4 cursor-pointer transition-all ${
+                          isSelected
+                            ? "border-[#176779] bg-[#E8F8F5]/30 ring-1 ring-[#176779]"
+                            : "border-[#E5EAED] bg-white hover:border-slate-300"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className="text-xs font-bold text-[#18282A] block">{pkg.name}</span>
+                            <span className="text-[11px] text-[#74818A] flex items-center gap-2 mt-1">
+                              <span>Duration: {pkg.durationMinutes} min</span>
+                              <span>•</span>
+                              <span>Max {pkg.maxCapacity} Pax</span>
+                            </span>
+                          </div>
+                          <span className="text-xs font-bold text-[#176779]">
+                            {formatPrice(pkg.sellingPrice, pkg.currency || currency)}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Departure Session & Pickup Zone Card */}
+            {((tour?.timeSlots && tour.timeSlots.length > 0) || (tour?.pickupZones && tour.pickupZones.length > 0)) && (
+              <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs" data-testid="session-pickup-card">
+                <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-[#176779]" />
+                  <span>Departure Session &amp; Hotel Transfer</span>
+                </h2>
+
+                <div className="mt-4 space-y-4">
+                  {tour?.timeSlots && tour.timeSlots.length > 0 && (
+                    <div>
+                      <label className="block text-xs font-semibold text-[#18282A] mb-1.5">
+                        Select Departure Session
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {tour.timeSlots.map((slot) => {
+                          const isSelected = selectedTimeSlotId === slot.id;
+                          return (
+                            <div
+                              key={slot.id}
+                              onClick={() => setSelectedTimeSlotId(slot.id)}
+                              className={`rounded-xl border p-3 cursor-pointer transition-all ${
+                                isSelected
+                                  ? "border-[#176779] bg-[#E8F8F5]/30 ring-1 ring-[#176779]"
+                                  : "border-[#E5EAED] bg-white hover:border-slate-300"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="text-xs font-bold text-[#18282A]">{slot.name}</span>
+                                <span className="text-xs font-mono font-medium text-[#176779] bg-white px-2 py-0.5 rounded border border-[#E5EAED]">
+                                  {slot.departureTime}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {tour?.pickupZones && tour.pickupZones.length > 0 && (
+                    <div className="pt-2 border-t border-[#EEF2F3]">
+                      <label className="block text-xs font-semibold text-[#18282A] mb-1.5">
+                        Hotel Pickup Area / Zone
+                      </label>
+                      <select
+                        value={selectedPickupZoneId}
+                        onChange={(e) => setSelectedPickupZoneId(e.target.value)}
+                        className="w-full h-10 px-3 text-xs border border-[#E5EAED] bg-white rounded-xl focus:ring-1 focus:ring-[#176779] text-[#18282A]"
+                      >
+                        <option value="">-- Select Pickup Area --</option>
+                        {tour.pickupZones.map((z) => (
+                          <option key={z.id} value={z.id}>
+                            {z.zoneName} {z.surchargeAmount === 0 ? "(Free Included)" : `(+${z.surchargeAmount} ${z.currency})`}
+                          </option>
+                        ))}
+                      </select>
+
+                      {selectedZone && (
+                        <div className="mt-3 rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs space-y-1.5 text-slate-700">
+                          <div className="flex items-center justify-between">
+                            <span>Standard Pickup Time:</span>
+                            <span className="font-semibold text-[#18282A]">
+                              {selectedZone.morningPickupTime || selectedZone.afternoonPickupTime || "Scheduled upon booking"}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span>Pier Arrival Cutoff:</span>
+                            <span className="font-semibold text-amber-800">
+                              {selectedZone.morningPierArrival || "08:30 AM"} (Morning) / {selectedZone.afternoonPierArrival || "12:30 PM"} (Afternoon)
+                            </span>
+                          </div>
+
+                          {selectedZone.hasPrivateTransfer && (
+                            <div className="pt-2 border-t border-slate-200 mt-2">
+                              <label className="flex items-center gap-2 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={isPrivateTransfer}
+                                  onChange={(e) => setIsPrivateTransfer(e.target.checked)}
+                                  className="rounded text-[#176779] focus:ring-[#176779]"
+                                />
+                                <span className="font-semibold text-xs text-[#18282A]">
+                                  Upgrade to Private Car Transfer (+{selectedZone.privateTransferCharge ?? 1600} THB / Car)
+                                </span>
+                              </label>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="mt-3">
+                        <label className="block text-xs font-semibold text-[#18282A] mb-1.5">
+                          Hotel Name &amp; Room Number (Optional)
+                        </label>
+                        <Input
+                          value={pickupLocation}
+                          onChange={(e) => setPickupLocation(e.target.value)}
+                          placeholder="e.g. Grand Mercure Phuket Patong, Room 402"
+                          className="h-9 text-xs border-[#E5EAED] rounded-xl"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* Travel Date & Guests Card */}
             <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs">
               <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
                 <Calendar className="h-4 w-4 text-[#176779]" />
-                <span>1. Travel Schedule &amp; Guests</span>
+                <span>{isPackageTour ? "Travel Date & Passenger Count" : "1. Travel Schedule & Guests"}</span>
               </h2>
 
               <div className="mt-4 space-y-4">
@@ -1133,31 +1362,63 @@ function CheckoutContent() {
 
               {/* Line items pricing breakdown */}
               <div className="mt-5 space-y-2.5 border-t border-[#EEF2F3] pt-4 text-xs">
-                <div className="flex items-center justify-between text-[#74818A]">
-                  <span>
-                    Adult ({adults} × {formatPrice(unitAdultPrice, currency)})
-                  </span>
-                  <span className="font-medium text-[#18282A]">
-                    {formatPrice(adults * unitAdultPrice, currency)}
-                  </span>
-                </div>
+                {isPackageTour && selectedPackage ? (
+                  <>
+                    <div className="flex items-center justify-between text-[#74818A]">
+                      <span>{selectedPackage.name}</span>
+                      <span className="font-medium text-[#18282A]">
+                        {formatPrice(selectedPackage.sellingPrice, currency)}
+                      </span>
+                    </div>
+                    {pickupSurcharge > 0 && (
+                      <div className="flex items-center justify-between text-[#74818A]">
+                        <span>
+                          {isPrivateTransfer ? "Private Transfer Option" : `Transfer Surcharge (${selectedZone?.zoneName})`}
+                        </span>
+                        <span className="font-medium text-[#18282A]">
+                          +{formatPrice(pickupSurcharge, currency)}
+                        </span>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between text-[#74818A]">
+                      <span>
+                        Adult ({adults} × {formatPrice(unitAdultPrice, currency)})
+                      </span>
+                      <span className="font-medium text-[#18282A]">
+                        {formatPrice(adults * unitAdultPrice, currency)}
+                      </span>
+                    </div>
 
-                {children > 0 && (
-                  <div className="flex items-center justify-between text-[#74818A]">
-                    <span>
-                      Child ({children} × {formatPrice(unitChildPrice, currency)})
-                    </span>
-                    <span className="font-medium text-[#18282A]">
-                      {formatPrice(children * unitChildPrice, currency)}
-                    </span>
-                  </div>
-                )}
+                    {children > 0 && (
+                      <div className="flex items-center justify-between text-[#74818A]">
+                        <span>
+                          Child ({children} × {formatPrice(unitChildPrice, currency)})
+                        </span>
+                        <span className="font-medium text-[#18282A]">
+                          {formatPrice(children * unitChildPrice, currency)}
+                        </span>
+                      </div>
+                    )}
 
-                {infants > 0 && (
-                  <div className="flex items-center justify-between text-[#74818A]">
-                    <span>Infant ({infants} × Free)</span>
-                    <span className="font-medium text-[#0E7A67]">Free</span>
-                  </div>
+                    {infants > 0 && (
+                      <div className="flex items-center justify-between text-[#74818A]">
+                        <span>Infant ({infants} × Free)</span>
+                        <span className="font-medium text-[#0E7A67]">Free</span>
+                      </div>
+                    )}
+
+                    {pickupSurcharge > 0 && (
+                      <div className="flex items-center justify-between text-[#74818A]">
+                        <span>Pickup Surcharge</span>
+                        <span className="font-medium text-[#18282A]">
+                          +{formatPrice(pickupSurcharge, currency)}
+                        </span>
+                      </div>
+                    )}
+                  </>
                 )}
 
                 <div className="flex items-center justify-between text-[#74818A]">
