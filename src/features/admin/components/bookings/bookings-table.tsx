@@ -28,6 +28,7 @@ export interface BookingsTableProps {
   onViewDetails: (booking: OperationalBookingRecord) => void;
   onViewHistory?: (booking: OperationalBookingRecord) => void;
   onEditBooking?: (booking: OperationalBookingRecord) => void;
+  onGeneratePaymentLink?: (booking: OperationalBookingRecord) => void;
   onAssignStaff?: (booking: OperationalBookingRecord) => void;
   onUpdateFulfillment: (booking: OperationalBookingRecord) => void;
   onReviewBooking?: (booking: OperationalBookingRecord) => void;
@@ -64,6 +65,7 @@ export function BookingsTable({
   onViewDetails,
   onViewHistory,
   onEditBooking,
+  onGeneratePaymentLink,
   onAssignStaff,
   onUpdateFulfillment,
   onReviewBooking,
@@ -414,6 +416,7 @@ export function BookingsTable({
                     onViewDetails={onViewDetails}
                     onViewHistory={onViewHistory}
                     onEditBooking={onEditBooking}
+                    onGeneratePaymentLink={onGeneratePaymentLink}
                     onAssignStaff={onAssignStaff}
                     onUpdateFulfillment={onUpdateFulfillment}
                     onReviewBooking={onReviewBooking || onReviewPriceApproval}

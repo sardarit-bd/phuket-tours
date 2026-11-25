@@ -223,11 +223,13 @@ export function BookingDetailsDialog({
   const discountReq = booking.discountRequests?.[0];
   const auditTimeline = historyResponse?.data?.items || [];
 
+  const isPaid = booking.paymentStatus === "PAID";
   const finalPriceVal = Number(booking.finalPrice ?? booking.basePrice ?? 0);
-  const totalPaidAmount = (booking.payments || [])
+  const totalVerifiedPaid = (booking.payments || [])
     .filter((p: any) => p.status === "VERIFIED")
     .reduce((sum: number, p: any) => sum + Number(p.amount || 0), 0);
-  const remainingBalance = Math.max(0, Math.round((finalPriceVal - totalPaidAmount) * 100) / 100);
+  const totalPaidAmount = isPaid ? Math.max(finalPriceVal, totalVerifiedPaid) : totalVerifiedPaid;
+  const remainingBalance = isPaid ? 0 : Math.max(0, Math.round((finalPriceVal - totalPaidAmount) * 100) / 100);
 
   return (
     <Dialog

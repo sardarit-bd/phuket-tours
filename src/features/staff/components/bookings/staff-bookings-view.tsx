@@ -326,23 +326,21 @@ export function StaffBookingsView({ scope = "my" }: StaffBookingsViewProps = {})
                   const discountReq = b.discountRequests?.[0];
                   const hasPaymentLinkCopied = copiedId === `link-${b.id}`;
 
-                  // Payment Link gating: Enabled when CONFIRMED and UNPAID
-                  const isBookingPaid = b.paymentStatus === "PAID";
-                  const isBookingAwaitingApproval =
-                    b.status === "AWAITING_APPROVAL" ||
-                    b.requiresApproval ||
-                    (discountReq && discountReq.status === "PENDING") ||
-                    b.status === "PENDING";
-                  const canGenerateLink =
-                    !isBookingPaid &&
-                    !isBookingAwaitingApproval &&
-                    (b.status === "CONFIRMED" || b.status === "IN_PROGRESS");
+                  // Payment Link gating: Server-authoritative balance rule
+                  const totalPrice = Number(b.finalPrice ?? b.basePrice ?? 0);
+                  const totalPaid = (b.payments || [])
+                    .filter((p: any) => p.status === "VERIFIED")
+                    .reduce((sum: number, p: any) => sum + Number(p.amount || 0), 0);
+                  const outstandingBalance = Math.max(0, Math.round((totalPrice - totalPaid) * 100) / 100);
+                  const isBookingPaid = b.paymentStatus === "PAID" || (totalPrice > 0 && outstandingBalance <= 0);
+                  const isCancelled = b.status === "CANCELLED" || b.status === "FAILED";
+                  const canGenerateLink = !isBookingPaid && !isCancelled && outstandingBalance > 0;
 
                   const payLinkTooltip = isBookingPaid
                     ? "Payment has already been completed."
-                    : isBookingAwaitingApproval
-                    ? "Waiting for Admin approval."
-                    : "Generate and copy secure Stripe / PayPal checkout link";
+                    : isCancelled
+                    ? "Cannot generate payment link for cancelled booking."
+                    : `Generate payment link for ${formatReportMoney(outstandingBalance, b.currency)}`;
 
                   return (
                     <tr

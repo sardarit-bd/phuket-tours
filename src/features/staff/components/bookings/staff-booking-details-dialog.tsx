@@ -12,6 +12,7 @@ import { formatReportMoney, formatDate } from "@/features/admin/utils/format";
 import {
   useGetStaffBookingHistoryQuery,
   useCancelStaffBookingMutation,
+  useGenerateStaffPaymentLinkMutation,
 } from "@/features/admin/api/admin-api";
 import {
   Calendar,
@@ -34,6 +35,8 @@ import {
   CreditCard,
   Check,
   Copy,
+  Link as LinkIcon,
+  Share2,
 } from "lucide-react";
 
 export interface StaffBookingDetailsDialogProps {
@@ -239,6 +242,10 @@ export function StaffBookingDetailsDialog({
   );
 
   const [cancelBooking, { isLoading: isCancelling }] = useCancelStaffBookingMutation();
+  const [generatePaymentLink, { isLoading: isGeneratingLink }] = useGenerateStaffPaymentLinkMutation();
+  const [generatedPaymentUrl, setGeneratedPaymentUrl] = React.useState<string | null>(null);
+  const [paymentLinkError, setPaymentLinkError] = React.useState<string | null>(null);
+  const [isCopiedLink, setIsCopiedLink] = React.useState(false);
   const [showDiscountBreakdown, setShowDiscountBreakdown] = React.useState(false);
   const [actionError, setActionError] = React.useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = React.useState<string | null>(null);
@@ -249,6 +256,9 @@ export function StaffBookingDetailsDialog({
       setActionError(null);
       setActionSuccess(null);
       setShowDiscountBreakdown(false);
+      setGeneratedPaymentUrl(null);
+      setPaymentLinkError(null);
+      setIsCopiedLink(false);
     }
   }, [booking, isOpen]);
 
@@ -271,8 +281,11 @@ export function StaffBookingDetailsDialog({
   const formattedFinalPrice = formatReportMoney(finalPriceNum, booking.currency);
 
   const isPaid = booking.paymentStatus === "PAID";
-  const amountPaid = isPaid ? finalPriceNum : 0;
-  const remainingBalance = isPaid ? 0 : finalPriceNum;
+  const verifiedPaymentsTotal = (booking.payments || [])
+    .filter((p: any) => p.status === "VERIFIED")
+    .reduce((sum: number, p: any) => sum + Number(p.amount), 0);
+  const amountPaid = isPaid ? Math.max(finalPriceNum ?? 0, verifiedPaymentsTotal) : verifiedPaymentsTotal;
+  const remainingBalance = isPaid ? 0 : Math.max(0, (finalPriceNum ?? 0) - amountPaid);
 
   const travelDateFormatted = booking.availability?.date
     ? new Date(booking.availability.date).toLocaleDateString("en-US", {
@@ -658,6 +671,114 @@ export function StaffBookingDetailsDialog({
             <p className="text-xs text-[#74818A] italic">
               Standard booking rate applied. No custom discount was requested or attached.
             </p>
+          )}
+
+          {/* Incremental Payment Link Generation / Copy Card */}
+          {remainingBalance > 0 && booking.status !== "CANCELLED" && (
+            <div className="pt-2 border-t border-[#E5EAED]">
+              {generatedPaymentUrl ? (
+                <div className="rounded-lg border border-[#176779]/30 bg-[#F0F7F8] p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 font-bold text-[#176779] text-xs">
+                      <LinkIcon className="h-4 w-4" />
+                      <span>Customer Payment Link</span>
+                    </div>
+                    <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-medium">
+                      Active ({formatReportMoney(remainingBalance, booking.currency)})
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      readOnly
+                      value={generatedPaymentUrl}
+                      className="flex-1 text-xs bg-white border border-[#CCD7DC] rounded-lg px-2.5 py-1 text-[#18282A] font-mono h-8 focus:outline-none"
+                      data-testid="staff-detail-payment-url-input"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(generatedPaymentUrl);
+                        setIsCopiedLink(true);
+                        setTimeout(() => setIsCopiedLink(false), 2000);
+                      }}
+                      className="h-8 px-2.5 bg-white text-xs font-medium text-[#18282A] border-[#CCD7DC] hover:bg-[#F8FAFB] shrink-0"
+                      data-testid="staff-detail-copy-link-btn"
+                    >
+                      {isCopiedLink ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-emerald-600 mr-1" />
+                          <span className="text-emerald-600">Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5 mr-1" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </Button>
+                    <a
+                      href={`https://wa.me/?text=${encodeURIComponent(
+                        `Hello ${contactName}, here is your payment link for booking #${booking.id.slice(0, 8)} (${formatReportMoney(
+                          remainingBalance,
+                          booking.currency
+                        )}): ${generatedPaymentUrl}`
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center h-8 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-medium shrink-0"
+                      data-testid="staff-detail-whatsapp-btn"
+                    >
+                      <Share2 className="h-3.5 w-3.5 mr-1" />
+                      <span>WhatsApp</span>
+                    </a>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between bg-amber-50/60 border border-amber-200/80 rounded-lg p-2.5">
+                  <span className="text-xs text-amber-900 font-medium">
+                    Outstanding balance of {formatReportMoney(remainingBalance, booking.currency)}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={async () => {
+                      setPaymentLinkError(null);
+                      try {
+                        const res = await generatePaymentLink({ bookingId: booking.id }).unwrap();
+                        const linkData = (res as any)?.data || res;
+                        if (linkData?.paymentUrl) {
+                          setGeneratedPaymentUrl(linkData.paymentUrl);
+                        }
+                      } catch (err: any) {
+                        setPaymentLinkError(
+                          err?.data?.message || err?.message || "Failed to generate payment link"
+                        );
+                      }
+                    }}
+                    disabled={isGeneratingLink}
+                    className="bg-[#176779] hover:bg-[#135664] text-white text-xs px-2.5 h-7 font-medium inline-flex items-center gap-1 cursor-pointer"
+                    data-testid="staff-detail-generate-payment-link-btn"
+                  >
+                    {isGeneratingLink ? (
+                      <>
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        <span>Generating...</span>
+                      </>
+                    ) : (
+                      <>
+                        <LinkIcon className="h-3 w-3" />
+                        <span>Generate Payment Link</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+              )}
+              {paymentLinkError && (
+                <p className="text-[11px] text-rose-600 mt-1">{paymentLinkError}</p>
+              )}
+            </div>
           )}
 
           {/* Hidden metadata elements for test suite compatibility */}

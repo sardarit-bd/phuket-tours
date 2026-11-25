@@ -207,4 +207,57 @@ describe("BookingActionsMenu component", () => {
     fireEvent.click(screen.getByTestId("action-view-rejection-bkg-rejected-1"));
     expect(mockViewRejectionReason).toHaveBeenCalledWith(rejectedBooking);
   });
+
+  it("hides Generate Payment Link for fully paid booking (paymentStatus === PAID)", () => {
+    const paidBooking: OperationalBookingRecord = {
+      ...BASE_MOCK_BOOKING,
+      id: "bkg-paid-179",
+      status: "CONFIRMED",
+      paymentStatus: "PAID",
+      finalPrice: 179,
+      basePrice: 179,
+      payments: [],
+    };
+
+    const mockGeneratePaymentLink = vi.fn();
+
+    render(
+      <BookingActionsMenu
+        booking={paidBooking}
+        onViewDetails={mockViewDetails}
+        onGeneratePaymentLink={mockGeneratePaymentLink}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId("booking-actions-trigger-bkg-paid-179"));
+    expect(screen.queryByText("Generate Payment Link")).not.toBeInTheDocument();
+  });
+
+  it("shows Generate Payment Link for unpaid or partially paid booking with outstanding balance", () => {
+    const unpaidBooking: OperationalBookingRecord = {
+      ...BASE_MOCK_BOOKING,
+      id: "bkg-unpaid-179",
+      status: "CONFIRMED",
+      paymentStatus: "UNPAID",
+      finalPrice: 179,
+      basePrice: 179,
+      payments: [],
+    };
+
+    const mockGeneratePaymentLink = vi.fn();
+
+    render(
+      <BookingActionsMenu
+        booking={unpaidBooking}
+        onViewDetails={mockViewDetails}
+        onGeneratePaymentLink={mockGeneratePaymentLink}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId("booking-actions-trigger-bkg-unpaid-179"));
+    expect(screen.getByText("Generate Payment Link")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("action-generate-payment-link-bkg-unpaid-179"));
+    expect(mockGeneratePaymentLink).toHaveBeenCalledWith(unpaidBooking);
+  });
 });
