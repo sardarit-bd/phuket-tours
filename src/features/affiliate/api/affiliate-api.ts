@@ -59,6 +59,14 @@ export const affiliateApi = baseApi.injectEndpoints({
         promotionChannels?: string;
         payoutMethod?: string;
         payoutDetails?: Record<string, unknown>;
+        bankDetails?: {
+          bankName: string;
+          accountHolderName: string;
+          accountNumber: string;
+          branchName?: string | null;
+          swiftBic?: string | null;
+          routingNumber?: string | null;
+        } | null;
       }
     >({
       query: (body) => ({
@@ -173,7 +181,7 @@ export const affiliateApi = baseApi.injectEndpoints({
 
     requestAffiliatePayout: builder.mutation<
       ApiResponse<AffiliatePayoutItem>,
-      { amount: number; payoutMethod: string; payoutDetails?: Record<string, unknown> }
+      { amount: number; payoutMethod?: string; payoutDetails?: Record<string, unknown> }
     >({
       query: (body) => ({
         url: "/affiliate/payouts",
@@ -330,7 +338,7 @@ export const affiliateApi = baseApi.injectEndpoints({
 
     markAdminAffiliatePayoutPaid: builder.mutation<
       ApiResponse<AffiliatePayoutItem>,
-      { id: string; payoutMethod: string; transactionReference: string; paidAt?: string }
+      { id: string; payoutMethod?: string; transactionReference: string; paidAt?: string; notes?: string }
     >({
       query: ({ id, ...body }) => ({
         url: `/admin/affiliates/payouts/${id}/mark-paid`,

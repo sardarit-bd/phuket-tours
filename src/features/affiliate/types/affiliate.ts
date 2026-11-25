@@ -4,6 +4,16 @@ export type AffiliateCommissionStatus = "PENDING" | "AVAILABLE" | "PAID" | "REVE
 export type AffiliatePayoutStatus = "PENDING" | "APPROVED" | "REJECTED" | "PAID";
 export type AffiliateEligibleAmountPolicy = "NET_AFTER_DISCOUNTS" | "GROSS";
 
+export interface AffiliateBankDetails {
+  bankName: string;
+  accountHolderName: string;
+  accountNumber: string;
+  accountNumberMasked?: string;
+  branchName?: string | null;
+  swiftBic?: string | null;
+  routingNumber?: string | null;
+}
+
 export interface AffiliateProfile {
   id: string;
   userId: string;
@@ -14,7 +24,7 @@ export interface AffiliateProfile {
   minimumPayoutAmount: number;
   attributionWindowDays: number;
   payoutMethod: string | null;
-  payoutDetails: Record<string, unknown> | null;
+  payoutDetails: (Record<string, unknown> & { bankDetails?: AffiliateBankDetails }) | null;
   websiteUrl: string | null;
   promotionChannels: string | null;
   rejectionReason: string | null;
@@ -109,7 +119,7 @@ export interface AffiliatePayoutItem {
   currency: string;
   status: AffiliatePayoutStatus;
   payoutMethod: string;
-  payoutDetailsSnapshot: Record<string, unknown> | null;
+  payoutDetailsSnapshot: (Record<string, unknown> & { bankDetails?: AffiliateBankDetails }) | null;
   rejectionReason: string | null;
   transactionReference: string | null;
   paidAt: string | null;
