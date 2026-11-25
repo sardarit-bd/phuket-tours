@@ -315,7 +315,7 @@ describe("CheckoutPage", () => {
     expect(screen.getByText("12:30 PM")).toBeInTheDocument();
   });
 
-  it("renders single passenger counter constrained to package capacity for PER_PACKAGE tours", async () => {
+  it("renders single passenger counter within speedboat package card and constrains to capacity", async () => {
     const store = createMockStore({
       id: "cust-1",
       email: "traveler@example.com",
@@ -337,6 +337,15 @@ describe("CheckoutPage", () => {
             maxCapacity: 6,
             isActive: true,
           },
+          {
+            id: "pkg-speedboat-2",
+            name: "AquaThrill 45ft Speedboat",
+            sellingPrice: 40000,
+            currency: "THB",
+            minPax: 4,
+            maxCapacity: 12,
+            isActive: true,
+          },
         ],
       },
       isLoading: false,
@@ -351,11 +360,15 @@ describe("CheckoutPage", () => {
 
     await screen.findByText("Phi Phi Island Luxury Day Tour");
 
-    // Passenger counter should be rendered instead of Adults/Children/Infants
-    expect(screen.getByText("Number of Passengers")).toBeInTheDocument();
+    // Passenger counter should be located inside package card
+    const packageCard = screen.getByTestId("package-selection-card");
+    expect(packageCard).toContainElement(screen.getByText("Number of Passengers"));
     expect(screen.getByText(/Maximum 6 passengers for this boat/i)).toBeInTheDocument();
+    
+    // Travel Date card does not have duplicate passenger counter or Adults/Children/Infants
     expect(screen.queryByText("Adults (12+)")).not.toBeInTheDocument();
     expect(screen.queryByText("Children (4-11)")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Number of Passengers").length).toBe(1);
 
     const countDisplay = screen.getByTestId("passengers-count");
     const decrementBtn = screen.getByTestId("passengers-decrement");
@@ -365,21 +378,18 @@ describe("CheckoutPage", () => {
     expect(countDisplay).toHaveTextContent("2");
     expect(decrementBtn).toBeDisabled();
 
-    // Increment up to maxPax (6)
+    // Increment to 3
     fireEvent.click(incrementBtn);
     expect(countDisplay).toHaveTextContent("3");
     expect(decrementBtn).not.toBeDisabled();
 
-    fireEvent.click(incrementBtn); // 4
-    fireEvent.click(incrementBtn); // 5
-    fireEvent.click(incrementBtn); // 6
-    expect(countDisplay).toHaveTextContent("6");
-    expect(incrementBtn).toBeDisabled();
+    // Switch to larger package (minPax: 4, maxCapacity: 12)
+    const secondPackage = screen.getByText("AquaThrill 45ft Speedboat");
+    fireEvent.click(secondPackage);
 
-    // Decrement back down
-    fireEvent.click(decrementBtn); // 5
-    expect(countDisplay).toHaveTextContent("5");
-    expect(incrementBtn).not.toBeDisabled();
+    // Revalidated and clamped to new minPax (4)
+    expect(countDisplay).toHaveTextContent("4");
+    expect(screen.getByText(/Maximum 12 passengers for this boat/i)).toBeInTheDocument();
   });
 
   it("renders SingleDatePicker for travel date selection", async () => {

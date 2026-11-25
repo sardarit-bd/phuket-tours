@@ -162,6 +162,7 @@ function CheckoutContent() {
     hotelName?: string;
     roomNumber?: string;
     travelDate?: string;
+    passengers?: string;
   }>({});
 
   // Agent Custom Rate state
@@ -385,6 +386,15 @@ function CheckoutContent() {
     }
     if (!trimmedRoom) {
       errors.roomNumber = "Room Number is required for tour driver pickup.";
+    }
+
+    // Capacity validation for PER_PACKAGE tours
+    if (isPackageTour && selectedPackage) {
+      const min = selectedPackage.minPax ?? 1;
+      const max = selectedPackage.maxCapacity ?? 8;
+      if (adults < min || adults > max) {
+        errors.passengers = `Passenger count must be between ${min} and ${max} for ${selectedPackage.name}.`;
+      }
     }
 
     setFormErrors(errors);
@@ -788,6 +798,68 @@ function CheckoutContent() {
                     );
                   })}
                 </div>
+
+                {/* Passenger Count Selection for Selected Speedboat */}
+                <div className="mt-4 pt-4 border-t border-[#EEF2F3]">
+                  <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                      <div>
+                        <span className="text-sm font-semibold text-[#18282A] block">
+                          Number of Passengers
+                        </span>
+                        <span className="text-xs text-[#74818A] block mt-0.5">
+                          Maximum {maxPax} passengers for this boat
+                          {selectedPackage ? ` (${selectedPackage.name})` : ""}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAdults((a) => Math.max(minPax, a - 1));
+                            if (formErrors.passengers) {
+                              setFormErrors((prev) => ({ ...prev, passengers: undefined }));
+                            }
+                          }}
+                          disabled={adults <= minPax}
+                          className="h-9 w-9 rounded-xl border border-[#E5EAED] bg-white font-bold text-sm text-[#18282A] hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center transition-colors shadow-2xs"
+                          data-testid="passengers-decrement"
+                          aria-label="Decrease passenger count"
+                        >
+                          -
+                        </button>
+                        <span
+                          className="text-base font-bold text-[#18282A] min-w-[32px] text-center"
+                          data-testid="passengers-count"
+                        >
+                          {adults}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAdults((a) => Math.min(maxPax, a + 1));
+                            if (formErrors.passengers) {
+                              setFormErrors((prev) => ({ ...prev, passengers: undefined }));
+                            }
+                          }}
+                          disabled={adults >= maxPax}
+                          className="h-9 w-9 rounded-xl border border-[#E5EAED] bg-white font-bold text-sm text-[#18282A] hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center transition-colors shadow-2xs"
+                          data-testid="passengers-increment"
+                          aria-label="Increase passenger count"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                    {formErrors.passengers && (
+                      <p className="mt-2 text-[11px] font-medium text-rose-600">{formErrors.passengers}</p>
+                    )}
+                    <p className="text-[11px] text-[#0E7A67] font-medium mt-3 pt-2.5 border-t border-[#EEF2F3] flex items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                      <span>Private charter pricing includes the entire boat for your party. Passenger count is for safety and vessel capacity.</span>
+                    </p>
+                  </div>
+                </div>
               </div>
             )}
 
@@ -967,7 +1039,7 @@ function CheckoutContent() {
               <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
                 <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
                   <Calendar className="h-4 w-4 text-[#176779]" />
-                  <span>{isPackageTour ? "Travel Date & Passenger Count" : "Travel Schedule & Guests"}</span>
+                  <span>{isPackageTour ? "Travel Date" : "Travel Schedule & Guests"}</span>
                 </h2>
               </div>
 
@@ -995,55 +1067,7 @@ function CheckoutContent() {
                   )}
                 </div>
 
-                {isPackageTour ? (
-                  <div className="pt-2">
-                    <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-4">
-                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                        <div>
-                          <span className="text-sm font-semibold text-[#18282A] block">
-                            Number of Passengers
-                          </span>
-                          <span className="text-xs text-[#74818A] block mt-0.5">
-                            Maximum {maxPax} passengers for this boat
-                            {selectedPackage ? ` (${selectedPackage.name})` : ""}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <button
-                            type="button"
-                            onClick={() => setAdults((a) => Math.max(minPax, a - 1))}
-                            disabled={adults <= minPax}
-                            className="h-9 w-9 rounded-xl border border-[#E5EAED] bg-white font-bold text-sm text-[#18282A] hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center transition-colors shadow-2xs"
-                            data-testid="passengers-decrement"
-                            aria-label="Decrease passenger count"
-                          >
-                            -
-                          </button>
-                          <span
-                            className="text-base font-bold text-[#18282A] min-w-[32px] text-center"
-                            data-testid="passengers-count"
-                          >
-                            {adults}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setAdults((a) => Math.min(maxPax, a + 1))}
-                            disabled={adults >= maxPax}
-                            className="h-9 w-9 rounded-xl border border-[#E5EAED] bg-white font-bold text-sm text-[#18282A] hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center transition-colors shadow-2xs"
-                            data-testid="passengers-increment"
-                            aria-label="Increase passenger count"
-                          >
-                            +
-                          </button>
-                        </div>
-                      </div>
-                      <p className="text-[11px] text-[#0E7A67] font-medium mt-3 pt-2.5 border-t border-[#EEF2F3] flex items-center gap-1.5">
-                        <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                        <span>Private charter pricing includes the entire boat for your party. Passenger count is for safety and vessel capacity.</span>
-                      </p>
-                    </div>
-                  </div>
-                ) : (
+                {!isPackageTour && (
                   <div className="grid grid-cols-3 gap-3 pt-2">
                     <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-3 text-center">
                       <span className="text-[11px] font-semibold text-[#74818A] block">Adults (12+)</span>
