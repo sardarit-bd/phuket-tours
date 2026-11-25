@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -241,6 +241,9 @@ export interface CreateAquathrillViewProps {
 
 export function CreateAquathrillView({ tourId, isEditMode = false }: CreateAquathrillViewProps = {}) {
   const router = useRouter();
+  const pathname = usePathname();
+  const isStaff = pathname?.startsWith("/dashboard/staff") ?? false;
+  const toursHome = isStaff ? "/dashboard/staff/tours" : "/dashboard/admin/tours";
 
   // If in edit mode, fetch existing tour details
   const { data: tourDetailResponse, isLoading: isLoadingTour } = useGetAdminServiceByIdQuery(
@@ -628,8 +631,8 @@ export function CreateAquathrillView({ tourId, isEditMode = false }: CreateAquat
         }
       }
 
-      // Navigate back to Admin Tours dashboard
-      router.push("/dashboard/admin/tours");
+      // Navigate back to Tours dashboard
+      router.push(toursHome);
     } catch (err: any) {
       setSubmitError(
         err?.data?.message || err?.message || "Failed to save AquaThrill speedboat tour. Please review form entries."
@@ -646,7 +649,7 @@ export function CreateAquathrillView({ tourId, isEditMode = false }: CreateAquat
         {/* Navigation Breadcrumb */}
         <div className="flex items-center justify-between">
           <Link
-            href="/dashboard/admin/tours"
+            href={toursHome}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#74818A] hover:text-[#176779] transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -929,7 +932,7 @@ export function CreateAquathrillView({ tourId, isEditMode = false }: CreateAquat
               isNextDisabled={!currentStepValidation.isValid}
               nextDisabledReason={currentStepValidation.reason}
               isSubmitting={isSubmitting}
-              onCancel={() => router.push("/dashboard/admin/tours")}
+              onCancel={() => router.push(toursHome)}
             />
           </div>
 

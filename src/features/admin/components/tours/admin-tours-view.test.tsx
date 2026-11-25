@@ -10,6 +10,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({
     push: mockPush,
   }),
+  usePathname: () => "/dashboard/admin/tours",
 }));
 
 vi.mock("@/features/admin/api/admin-api", () => {

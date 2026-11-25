@@ -35,7 +35,11 @@ import {
   User,
 } from "lucide-react";
 
-export function StaffBookingsView() {
+interface StaffBookingsViewProps {
+  scope?: "my" | "all";
+}
+
+export function StaffBookingsView({ scope = "my" }: StaffBookingsViewProps = {}) {
   const { hasPermission, isAdmin } = usePermissions();
   const canCreateBooking = isAdmin || hasPermission("bookings.create");
 
@@ -68,6 +72,7 @@ export function StaffBookingsView() {
   } = useGetStaffCreatedBookingsQuery({
     page,
     limit,
+    scope,
     status: statusFilter !== "ALL" ? statusFilter : undefined,
     search: search.trim() || undefined,
   });
@@ -137,10 +142,12 @@ export function StaffBookingsView() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[#18282A]">
-            Bookings Management
+            {scope === "all" ? "All Bookings" : "My Bookings"}
           </h1>
           <p className="text-xs text-[#74818A] mt-1">
-            Manage and track all your bookings.
+            {scope === "all"
+              ? "Comprehensive overview of all bookings in the system."
+              : "Manage and track bookings you created or are assigned to."}
           </p>
         </div>
         <div className="flex items-center gap-2">

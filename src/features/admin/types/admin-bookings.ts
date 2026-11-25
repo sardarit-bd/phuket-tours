@@ -137,6 +137,7 @@ export interface GetAdminBookingsParams {
 export interface GetStaffBookingsParams {
   page?: number;
   limit?: number;
+  scope?: "my" | "all";
   fulfillmentStatus?: string;
   status?: string;
   paymentStatus?: string;

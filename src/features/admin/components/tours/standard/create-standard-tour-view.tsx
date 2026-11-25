@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -174,6 +174,9 @@ export function CreateStandardTourView({
   isEditMode = false,
 }: CreateStandardTourViewProps = {}) {
   const router = useRouter();
+  const pathname = usePathname();
+  const isStaff = pathname?.startsWith("/dashboard/staff") ?? false;
+  const toursHome = isStaff ? "/dashboard/staff/tours" : "/dashboard/admin/tours";
 
   const { data: tourDetailResponse } = useGetAdminServiceByIdQuery(tourId || "", {
     skip: !tourId,
@@ -447,7 +450,7 @@ export function CreateStandardTourView({
         const res = await createService(payload).unwrap();
         if (res.data?.id) setPersistedId(res.data.id);
       }
-      router.push("/dashboard/admin/tours");
+      router.push(toursHome);
     } catch (err: any) {
       setSubmitError(err?.data?.message || err?.message || "Failed to create tour package.");
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -462,7 +465,7 @@ export function CreateStandardTourView({
         {/* Navigation Breadcrumb */}
         <div className="flex items-center justify-between">
           <Link
-            href="/dashboard/admin/tours"
+            href={toursHome}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#74818A] hover:text-[#176779] transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -744,7 +747,7 @@ export function CreateStandardTourView({
               isNextDisabled={!currentStepValidation.isValid}
               nextDisabledReason={currentStepValidation.reason}
               isSubmitting={isSubmitting}
-              onCancel={() => router.push("/dashboard/admin/tours")}
+              onCancel={() => router.push(toursHome)}
             />
           </div>
 

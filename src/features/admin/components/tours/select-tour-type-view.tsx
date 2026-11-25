@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import {
   ArrowLeft,
   Compass,
@@ -121,6 +121,10 @@ export const TOUR_TYPE_CARDS: TourTypeCardItem[] = [
 
 export function SelectTourTypeView() {
   const router = useRouter();
+  const pathname = usePathname() || "";
+  const isStaff = pathname.startsWith("/dashboard/staff");
+  const toursHome = isStaff ? "/dashboard/staff/tours" : "/dashboard/admin/tours";
+  const getCardRoute = (route: string) => isStaff ? route.replace("/dashboard/admin/tours", "/dashboard/staff/tours") : route;
 
   return (
     <div
@@ -131,7 +135,7 @@ export function SelectTourTypeView() {
         {/* Breadcrumb Navigation */}
         <div className="flex items-center justify-between">
           <Link
-            href="/dashboard/admin/tours"
+            href={toursHome}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#74818A] hover:text-[#176779] transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -164,7 +168,7 @@ export function SelectTourTypeView() {
           {TOUR_TYPE_CARDS.map((card) => (
             <div
               key={card.id}
-              onClick={() => router.push(card.route)}
+              onClick={() => router.push(getCardRoute(card.route))}
               data-testid={`select-tour-type-${card.id}`}
               className={`group flex flex-col justify-between rounded-2xl border border-[#E5EAED] ${card.borderHover} bg-white p-6 sm:p-7 shadow-xs hover:shadow-md transition-all cursor-pointer relative overflow-hidden`}
             >
@@ -234,7 +238,7 @@ export function SelectTourTypeView() {
             <span>You can configure all boat sizes, pricing tiers, schedules, and pickups directly within each wizard.</span>
           </div>
           <Link
-            href="/dashboard/admin/tours"
+            href={toursHome}
             className="text-[#176779] font-bold hover:underline shrink-0"
           >
             Cancel &amp; Return to Tours

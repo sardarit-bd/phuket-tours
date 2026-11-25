@@ -7,6 +7,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({
     push: mockPush,
   }),
+  usePathname: () => "/dashboard/admin/tours/create",
 }));
 
 describe("SelectTourTypeView Component", () => {

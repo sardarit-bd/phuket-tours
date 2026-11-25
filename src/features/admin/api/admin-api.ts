@@ -644,6 +644,7 @@ export const adminApi = baseApi.injectEndpoints({
         const queryParams: Record<string, string | number> = {};
         if (params?.page !== undefined) queryParams.page = params.page;
         if (params?.limit !== undefined) queryParams.limit = params.limit;
+        if (params?.scope) queryParams.scope = params.scope;
         if (params?.status && params.status !== "ALL") {
           queryParams.status = params.status;
         }

@@ -8,6 +8,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({
     push: mockPush,
   }),
+  usePathname: () => "/dashboard/admin/tours/create-sirey-elephants",
 }));
 
 vi.mock("@/features/admin/api/admin-media-api", () => ({

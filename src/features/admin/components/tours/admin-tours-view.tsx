@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { formatErrorMessage } from "@/features/auth/utils/error-mapper";
 import { ErrorAlert, SuccessAlert, WarningAlert } from "@/components/ui/alert";
 import {
@@ -42,9 +42,10 @@ interface ActionFeedback {
 
 export function AdminToursView() {
   const router = useRouter();
-
-  // Permission-gated actions (admin always bypasses; staff need explicit grants)
-  const { isAdmin, hasPermission } = usePermissions();
+  const pathname = usePathname() || "";
+  const { hasPermission, isAdmin } = usePermissions();
+  const isStaffPortal = pathname.startsWith("/dashboard/staff");
+  const toursBasePath = isStaffPortal ? "/dashboard/staff/tours" : "/dashboard/admin/tours";
   const canCreateTour = isAdmin || hasPermission("tours.create");
   const canEditTour = isAdmin || hasPermission("tours.edit");
   const canDeleteTour = isAdmin; // Strictly Admin-only action per requirements
@@ -328,20 +329,20 @@ export function AdminToursView() {
       const operator = String(meta.operator || tour.providerName || "").toUpperCase();
 
       if (editorType === "AQUATHRILL" || operator.includes("AQUATHRILL")) {
-        router.push(`/dashboard/admin/tours/edit-aquathrill/${tour.id}`);
+        router.push(`${toursBasePath}/edit-aquathrill/${tour.id}`);
       } else if (editorType === "JETSKI" || operator.includes("JETSKI") || operator.includes("SUNRISE")) {
-        router.push(`/dashboard/admin/tours/edit-jetski/${tour.id}`);
+        router.push(`${toursBasePath}/edit-jetski/${tour.id}`);
       } else if (
         editorType === "SIREY_ELEPHANTS" ||
         operator.includes("ELEPHANT") ||
         operator.includes("SIREY")
       ) {
-        router.push(`/dashboard/admin/tours/edit-sirey-elephants/${tour.id}`);
+        router.push(`${toursBasePath}/edit-sirey-elephants/${tour.id}`);
       } else {
-        router.push(`/dashboard/admin/tours/edit-standard/${tour.id}`);
+        router.push(`${toursBasePath}/edit-standard/${tour.id}`);
       }
     },
-    [router]
+    [router, toursBasePath]
   );
 
   const isFiltered = Boolean(search.trim() || status !== "ALL");
@@ -523,19 +524,19 @@ export function AdminToursView() {
           setIsTypeSelectorOpen(false);
           switch (selectedType) {
             case "TOUR_PACKAGE":
-              router.push("/dashboard/admin/tours/create-standard");
+              router.push(`${toursBasePath}/create-standard`);
               break;
             case "AQUATHRILL":
-              router.push("/dashboard/admin/tours/create-aquathrill");
+              router.push(`${toursBasePath}/create-aquathrill`);
               break;
             case "JETSKI":
-              router.push("/dashboard/admin/tours/create-jetski");
+              router.push(`${toursBasePath}/create-jetski`);
               break;
             case "SIREY_ELEPHANTS":
-              router.push("/dashboard/admin/tours/create-sirey-elephants");
+              router.push(`${toursBasePath}/create-sirey-elephants`);
               break;
             default:
-              router.push("/dashboard/admin/tours/create-standard");
+              router.push(`${toursBasePath}/create-standard`);
               break;
           }
         }}
