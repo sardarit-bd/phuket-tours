@@ -12,7 +12,7 @@ describe("useTourFilters hook", () => {
     expect(result.current.filters.tourTypes).toEqual([]);
     expect(result.current.filters.durations).toEqual([]);
     expect(result.current.filters.minPrice).toBe(0);
-    expect(result.current.filters.maxPrice).toBe(500);
+    expect(result.current.filters.maxPrice).toBe(0);
     expect(result.current.filters.sortBy).toBe("most-popular");
     expect(result.current.filters.page).toBe(1);
     expect(result.current.filters.limit).toBe(12);

@@ -10,7 +10,7 @@ export const initialFilterState: TourFilterState = {
   tourTypes: [],
   durations: [],
   minPrice: 0,
-  maxPrice: 500,
+  maxPrice: 0,
   sortBy: "most-popular",
   page: 1,
   limit: 12,
@@ -125,7 +125,7 @@ export function useTourFilters() {
     count += filters.destinations.length;
     count += filters.tourTypes.length;
     count += filters.durations.length;
-    if (filters.minPrice > 0 || filters.maxPrice < 500) count++;
+    if (filters.minPrice > 0 || filters.maxPrice > 0) count++;
     return count;
   }, [filters]);
 

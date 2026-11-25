@@ -10,6 +10,7 @@ import {
   Sparkles,
   Ship,
   Waves,
+  HeartHandshake,
   CheckCircle2,
 } from "lucide-react";
 import type { Tour } from "@/features/tours/types/tour";
@@ -132,7 +133,7 @@ export function OverviewSection({ tour }: { tour: Tour }) {
         </section>
       )}
 
-      {/* Package Fleet & Vehicle Options (for PER_PACKAGE charter / jetski tours) */}
+      {/* Package Fleet, Sanctuary Programs & Vehicle Options */}
       {tour.packages && tour.packages.length > 0 && (() => {
         const isJetski =
           tour.title?.toLowerCase().includes("jet ski") ||
@@ -140,23 +141,36 @@ export function OverviewSection({ tour }: { tour: Tour }) {
           tour.categoryName?.toLowerCase().includes("jet ski") ||
           tour.categoryName?.toLowerCase().includes("jetski");
 
+        const isElephant =
+          tour.title?.toLowerCase().includes("elephant") ||
+          tour.title?.toLowerCase().includes("sirey") ||
+          tour.categoryName?.toLowerCase().includes("elephant");
+
         return (
-          <section data-testid="fleet-packages-section">
+          <section data-testid="speedboat-fleet-section">
             <div className="flex items-center justify-between">
               <h2 className="flex items-center gap-2 font-outfit text-lg font-bold text-[#18282A]">
-                {isJetski ? (
+                {isElephant ? (
+                  <HeartHandshake className="h-4 w-4 text-[#176779]" />
+                ) : isJetski ? (
                   <Waves className="h-4 w-4 text-[#176779]" />
                 ) : (
                   <Ship className="h-4 w-4 text-[#176779]" />
                 )}
-                {isJetski ? "Jet Ski Models & Safari Packages" : "Speedboat Fleet & Charter Packages"}
+                {isElephant
+                  ? "Sanctuary Programs & Experiences"
+                  : isJetski
+                  ? "Jet Ski Models & Safari Packages"
+                  : "Speedboat Fleet & Charter Packages"}
               </h2>
               <span className="text-xs font-semibold text-[#176779] bg-[#E8F8F5] px-2.5 py-1 rounded-full">
-                {isJetski ? "Per Jet Ski Rate" : "Private Charter"}
+                {isElephant ? "Per Person Rate" : isJetski ? "Per Jet Ski Rate" : "Private Charter"}
               </span>
             </div>
             <p className="mt-1.5 text-xs text-[#74818A]">
-              {isJetski
+              {isElephant
+                ? "Ethical non-riding sanctuary programs. Select between feeding care or the complete beach bathing experience."
+                : isJetski
                 ? "Pricing is charged per jet ski vehicle (1 or 2 riders per ski). Select the model and engine power that suits your adventure."
                 : "Pricing is charged per boat charter package (not per person). Choose the speedboat size and duration that suits your group."}
             </p>
@@ -209,7 +223,7 @@ export function OverviewSection({ tour }: { tour: Tour }) {
                             <Users className="h-3 w-3 text-[#176779]" /> Capacity:
                           </span>
                           <span className="font-semibold text-[#18282A]">
-                            Max {pkg.maxCapacity} {isJetski ? (pkg.maxCapacity > 1 ? "Riders" : "Rider") : "Guests"}
+                            Max {pkg.maxCapacity} {isElephant ? "Guests" : isJetski ? (pkg.maxCapacity > 1 ? "Riders" : "Rider") : "Guests"}
                           </span>
                         </div>
                       </div>
@@ -217,7 +231,7 @@ export function OverviewSection({ tour }: { tour: Tour }) {
 
                     <div className="mt-4 pt-3 border-t border-[#EEF2F3] flex items-baseline justify-between">
                       <span className="text-[11px] text-[#74818A]">
-                        {isJetski ? "Per Jet Ski:" : "Total Charter:"}
+                        {isElephant ? "Adult Rate:" : isJetski ? "Per Jet Ski:" : "Total Charter:"}
                       </span>
                       <span className="font-outfit text-base font-bold text-[#176779]">
                         {formattedPrice}

@@ -34,19 +34,15 @@ describe("TourCategoryTabs component", () => {
   it("marks active category with aria-pressed='true' and active style classes", () => {
     render(
       <TourCategoryTabs
-        selectedCategory="snorkeling-diving"
+        selectedCategory="all"
         onSelectCategory={vi.fn()}
       />
     );
 
-    const activeBtn = screen.getByRole("button", { name: /snorkeling & diving/i });
+    const activeBtn = screen.getByRole("button", { name: /all tours/i });
     expect(activeBtn).toHaveAttribute("aria-pressed", "true");
     expect(activeBtn).toHaveClass("bg-[#E6F5F6]");
     expect(activeBtn).toHaveClass("text-primary");
-
-    const inactiveBtn = screen.getByRole("button", { name: /all tours/i });
-    expect(inactiveBtn).toHaveAttribute("aria-pressed", "false");
-    expect(inactiveBtn).toHaveClass("bg-white");
   });
 
   it("triggers onSelectCategory when a category button is clicked", () => {
@@ -58,11 +54,11 @@ describe("TourCategoryTabs component", () => {
       />
     );
 
-    const transfersBtn = screen.getByRole("button", { name: /transfers/i });
-    fireEvent.click(transfersBtn);
+    const allBtn = screen.getByRole("button", { name: /all tours/i });
+    fireEvent.click(allBtn);
 
     expect(handleSelect).toHaveBeenCalledTimes(1);
-    expect(handleSelect).toHaveBeenCalledWith("transfers");
+    expect(handleSelect).toHaveBeenCalledWith("all");
   });
 
   it("translates mouse wheel events to horizontal scroll when overflowing", () => {

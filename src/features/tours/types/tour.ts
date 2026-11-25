@@ -195,12 +195,18 @@ export interface ToursResponse {
   page: number;
   limit: number;
   totalPages: number;
+  totalPublishedCount?: number;
+  destinationFacets?: FilterOption[];
+  priceRange?: {
+    min: number;
+    max: number;
+  };
 }
 
 /**
  * Backend response shape from GET /services (public).
  * The backend wraps data in a standard envelope: { success, message, data }
- * where data contains { items, pagination }.
+ * where data contains { items, pagination, totalPublishedCount, destinations, priceRange }.
  */
 export interface ServicePricingSummary {
   currency: string;
@@ -241,12 +247,26 @@ export interface ServicePagination {
   totalPages: number;
 }
 
+export interface DestinationFacetItem {
+  id: string;
+  label: string;
+  count: number;
+}
+
+export interface ServicePriceRangeResponse {
+  min: number;
+  max: number;
+}
+
 export interface ServicesApiResponse {
   success: boolean;
   message?: string;
   data: {
     items: ServiceRecord[];
     pagination: ServicePagination;
+    totalPublishedCount?: number;
+    destinations?: DestinationFacetItem[];
+    priceRange?: ServicePriceRangeResponse;
   };
 }
 
@@ -258,9 +278,12 @@ export interface GetServicesParams {
   page?: number;
   limit?: number;
   search?: string;
+  destination?: string;
+  destinations?: string;
   minPrice?: number;
   maxPrice?: number;
-  sortBy?: TourSortOption;
+  sortBy?: string;
+  sortOrder?: "asc" | "desc";
 }
 
 /**

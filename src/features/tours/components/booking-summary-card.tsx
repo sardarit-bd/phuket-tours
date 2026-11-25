@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Clock, Users, Check, ArrowRight, CalendarCheck, Ship, Waves } from "lucide-react";
+import { Clock, Users, Check, ArrowRight, CalendarCheck, Ship, Waves, HeartHandshake } from "lucide-react";
 import { formatPrice, cn } from "@/lib/utils";
 import type { Tour, TourPricingTier, TourPackageItem } from "@/features/tours/types/tour";
 import { useAppSelector } from "@/store/hooks";
@@ -132,30 +132,45 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
         )}
       </div>
 
-      {/* Speedboat / Charter / Jet Ski packages list (when PER_PACKAGE) */}
-      {isPackageTour && packages.length > 0 && (() => {
+      {/* Speedboat / Charter / Jet Ski / Elephant packages list */}
+      {packages.length > 0 && (() => {
         const isJetski =
           tour.title?.toLowerCase().includes("jet ski") ||
           tour.title?.toLowerCase().includes("jetski") ||
           tour.categoryName?.toLowerCase().includes("jet ski") ||
           tour.categoryName?.toLowerCase().includes("jetski");
 
+        const isElephant =
+          tour.title?.toLowerCase().includes("elephant") ||
+          tour.title?.toLowerCase().includes("sirey") ||
+          tour.categoryName?.toLowerCase().includes("elephant");
+
         return (
           <div className="mt-5 border-t border-[#EEF2F3] pt-4" data-testid="charter-packages-list">
             <div className="mb-2 flex items-center justify-between">
               <p className="text-[11px] font-bold uppercase tracking-wider text-[#74818A] flex items-center gap-1.5">
-                {isJetski ? (
+                {isElephant ? (
+                  <HeartHandshake className="h-3.5 w-3.5 text-primary" />
+                ) : isJetski ? (
                   <Waves className="h-3.5 w-3.5 text-primary" />
                 ) : (
                   <Ship className="h-3.5 w-3.5 text-primary" />
                 )}
-                <span>{isJetski ? "Available Jet Ski options" : "Available boat tiers"}</span>
+                <span>
+                  {isElephant
+                    ? "Sanctuary Programs"
+                    : isJetski
+                    ? "Available Jet Ski options"
+                    : "Available boat tiers"}
+                </span>
               </p>
-              <span className="text-[10px] text-[#74818A]">{isJetski ? "Per Jet Ski" : "Fixed charter"}</span>
+              <span className="text-[10px] text-[#74818A]">
+                {isElephant ? "Per Person" : isJetski ? "Per Jet Ski" : "Fixed charter"}
+              </span>
             </div>
             <ul className="space-y-2">
               {packages.map((pkg) => (
-                <PackageOptionRow key={pkg.id} pkg={pkg} currency={pkg.currency || currency} tourId={tour.id} />
+                <PackageOptionRow key={pkg.id} pkg={pkg} currency={pkg.currency || currency} tourId={tour.id} isElephant={isElephant} />
               ))}
             </ul>
           </div>
@@ -183,10 +198,12 @@ function PackageOptionRow({
   pkg,
   currency,
   tourId,
+  isElephant,
 }: {
   pkg: TourPackageItem;
   currency: string;
   tourId: string;
+  isElephant?: boolean;
 }) {
   const formattedPrice = (() => {
     try {
@@ -205,7 +222,7 @@ function PackageOptionRow({
         <span className="text-[10px] text-[#74818A] flex items-center gap-1.5 mt-0.5">
           <span>{pkg.durationMinutes} min</span>
           <span>•</span>
-          <span>Max {pkg.maxCapacity} Pax</span>
+          <span>Max {pkg.maxCapacity} {isElephant ? "Guests" : "Pax"}</span>
         </span>
       </div>
       <span className="shrink-0 font-bold text-primary">

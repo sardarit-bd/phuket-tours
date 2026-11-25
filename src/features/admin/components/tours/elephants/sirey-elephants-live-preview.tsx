@@ -82,7 +82,7 @@ export function SireyElephantsLivePreview({
 
         <div className="absolute bottom-3 right-3 rounded-lg bg-black/75 backdrop-blur-xs text-white px-2.5 py-1 text-[11px] font-semibold flex items-center gap-1.5 shadow-sm">
           <Clock className="h-3 w-3 text-amber-400" />
-          <span>{basicInfo.duration || "Half Day"}</span>
+          <span>{basicInfo.duration || "45 Mins – 2.5 Hours"}</span>
         </div>
       </div>
 
@@ -92,10 +92,10 @@ export function SireyElephantsLivePreview({
             <MapPin className="h-3.5 w-3.5 text-[#176779]" />
             <span>{basicInfo.destination || "Koh Sirey, Phuket"}</span>
             <span className="text-slate-300">•</span>
-            <span>{basicInfo.providerName || "Sirey Sanctuary"}</span>
+            <span>{basicInfo.providerName || "Phuket Siray Elephant Care Camp Co., Ltd."}</span>
           </div>
           <h3 className="font-outfit text-lg font-bold text-[#18282A] leading-tight">
-            {basicInfo.name || "Untitled Elephant Experience"}
+            {basicInfo.name || "Phuket Siray Elephant Care Camp"}
           </h3>
           {basicInfo.subtitle && (
             <p className="text-xs text-[#74818A] mt-1 line-clamp-2">
@@ -127,45 +127,44 @@ export function SireyElephantsLivePreview({
         {activePrograms.length > 0 && (
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-[#18282A]">Sanctuary Programs</span>
+              <span className="font-bold text-[#18282A]">Contract Sanctuary Programs</span>
               <span className="text-[11px] text-[#74818A]">{activePrograms.length} programs</span>
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               {activePrograms.map((p) => (
                 <div
                   key={p.id}
-                  className="rounded-lg border border-[#E5EAED] bg-[#F8FAFB] p-2.5 flex items-center justify-between text-xs"
+                  className="rounded-lg border border-[#E5EAED] bg-[#F8FAFB] p-3 text-xs space-y-1.5"
                 >
-                  <div>
-                    <span className="font-semibold text-[#18282A] block">{p.name}</span>
-                    <span className="text-[10px] text-[#74818A]">{p.programType} • Child: {pricing.currency} {p.childPrice.toLocaleString()}</span>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="font-bold text-[#18282A]">{p.name}</span>
+                    <span className="font-bold text-[#176779] whitespace-nowrap">
+                      {pricing.currency || "THB"} {p.adultPrice.toLocaleString()}
+                    </span>
                   </div>
-                  <span className="font-bold text-[#176779]">
-                    {pricing.currency || "THB"} {p.adultPrice.toLocaleString()}
-                  </span>
+                  <div className="flex items-center justify-between text-[11px] text-[#74818A]">
+                    <span>Adult: {pricing.currency} {p.adultPrice.toLocaleString()} | Child: {pricing.currency} {p.childPrice.toLocaleString()}</span>
+                    <span>{p.durationMinutes} mins</span>
+                  </div>
+                  {p.transferNotes && (
+                    <p className="text-[10px] text-slate-500 border-t border-slate-200/60 pt-1">
+                      {p.transferNotes}
+                    </p>
+                  )}
                 </div>
               ))}
             </div>
           </div>
         )}
 
-        <div className="rounded-xl border border-[#EEF2F4] bg-[#F8FAFB] p-3 text-xs space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[#74818A] flex items-center gap-1.5">
-              <Calendar className="h-3.5 w-3.5 text-[#176779]" /> Daily Sessions:
-            </span>
-            <span className="font-semibold text-[#18282A]">
-              {(availability.scheduleDetails.timeSlots || ["08:30 AM", "01:30 PM"]).join(", ")}
-            </span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-[#74818A] flex items-center gap-1.5">
-              <Users className="h-3.5 w-3.5 text-[#176779]" /> Max Group Size:
-            </span>
-            <span className="font-semibold text-[#18282A]">
-              {availability.capacity} Guests / Session
-            </span>
-          </div>
+        <div className="rounded-xl border border-emerald-100 bg-emerald-50/40 p-3 text-xs text-emerald-900 space-y-1">
+          <span className="font-semibold block flex items-center gap-1.5">
+            <Sparkles className="h-3.5 w-3.5 text-emerald-700" />
+            Ethical Care Guarantee
+          </span>
+          <p className="text-[11px] text-emerald-800/80 leading-relaxed">
+            100% non-riding sanctuary on Koh Sirey. Free fruit buffet and refreshments included at Sea Cafe.
+          </p>
         </div>
       </div>
     </div>

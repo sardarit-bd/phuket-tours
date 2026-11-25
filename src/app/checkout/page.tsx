@@ -22,6 +22,7 @@ import {
   Anchor,
   Sparkles,
   Info,
+  HeartHandshake,
 } from "lucide-react";
 import { useAppSelector } from "@/store/hooks";
 import {
@@ -121,8 +122,13 @@ function CheckoutContent() {
   const [children, setChildren] = useState(0);
   const [infants, setInfants] = useState(0);
 
-  // Package & Charter Tour states (AquaThrill / PER_PACKAGE)
-  const isPackageTour = tour?.pricingType === "PER_PACKAGE" || (tour?.packages && tour.packages.length > 0);
+  // Package & Charter Tour states (AquaThrill / PER_PACKAGE / Elephants Program)
+  const isElephantTour = Boolean(
+    tour?.title?.toLowerCase().includes("elephant") ||
+    tour?.title?.toLowerCase().includes("sirey") ||
+    tour?.categoryName?.toLowerCase().includes("elephant")
+  );
+  const isPackageTour = (tour?.pricingType === "PER_PACKAGE" && !isElephantTour) || (!isElephantTour && tour?.packages && tour.packages.length > 0);
   const [selectedPackageId, setSelectedPackageId] = useState<string>("");
   const [selectedTimeSlotId, setSelectedTimeSlotId] = useState<string>("");
   const [selectedPickupZoneId, setSelectedPickupZoneId] = useState<string>("");
@@ -196,24 +202,40 @@ function CheckoutContent() {
   }, [currentUser, fullName, email, isAgent]);
 
   // Unit & Package pricing calculations
-  const currency = tour?.price?.currency || (tour?.packages?.[0]?.currency) || "USD";
+  const currency = tour?.price?.currency || (tour?.packages?.[0]?.currency) || "THB";
   const unitAdultPrice = tour?.price?.amount ?? 0;
 
   const tiers = tour?.pricingTiers ?? [];
   const childTier = tiers.find((t) => /child/i.test(t.tierName));
   const infantTier = tiers.find((t) => /infant/i.test(t.tierName));
 
-  const unitChildPrice =
-    childTier && childTier.price >= 0
-      ? childTier.price
-      : Math.round(unitAdultPrice * 0.7 * 100) / 100;
-  const unitInfantPrice =
-    infantTier && infantTier.price >= 0 ? infantTier.price : 0;
-
   const selectedPackage = useMemo(() => {
-    if (!isPackageTour || !tour?.packages) return null;
+    if (!tour?.packages || tour.packages.length === 0) return null;
     return tour.packages.find((p) => p.id === selectedPackageId) || tour.packages[0] || null;
-  }, [isPackageTour, tour?.packages, selectedPackageId]);
+  }, [tour?.packages, selectedPackageId]);
+
+  // Program rate resolution for elephant sanctuary or per-person package
+  const elephantAdultPrice = selectedPackage ? selectedPackage.sellingPrice : unitAdultPrice;
+  const elephantChildPrice = useMemo(() => {
+    if (!isElephantTour) return 0;
+    // Program 1: 900 THB child, Program 2: 2500 THB child
+    if (selectedPackage?.name?.includes("Program 1") || selectedPackage?.name?.toLowerCase().includes("feed and care")) {
+      return 900;
+    }
+    if (selectedPackage?.name?.includes("Program 2") || selectedPackage?.name?.toLowerCase().includes("bathe")) {
+      return 2500;
+    }
+    return selectedPackage ? Math.min(selectedPackage.sellingPrice, 2500) : 900;
+  }, [isElephantTour, selectedPackage]);
+
+  const effectiveAdultPrice = isElephantTour ? elephantAdultPrice : unitAdultPrice;
+  const effectiveChildPrice = isElephantTour
+    ? elephantChildPrice
+    : childTier && childTier.price >= 0
+    ? childTier.price
+    : Math.round(unitAdultPrice * 0.7 * 100) / 100;
+  const effectiveInfantPrice =
+    infantTier && infantTier.price >= 0 ? infantTier.price : 0;
 
   // Package limits & clamping
   const minPax = selectedPackage?.minPax ?? 1;
@@ -287,9 +309,9 @@ function CheckoutContent() {
     }
     return (
       Math.round(
-        (adults * unitAdultPrice +
-          children * unitChildPrice +
-          infants * unitInfantPrice +
+        (adults * effectiveAdultPrice +
+          children * effectiveChildPrice +
+          infants * effectiveInfantPrice +
           pickupSurcharge) *
           100
       ) / 100
@@ -301,9 +323,9 @@ function CheckoutContent() {
     adults,
     children,
     infants,
-    unitAdultPrice,
-    unitChildPrice,
-    unitInfantPrice,
+    effectiveAdultPrice,
+    effectiveChildPrice,
+    effectiveInfantPrice,
   ]);
 
   // Agent pricing limit logic
@@ -752,6 +774,60 @@ function CheckoutContent() {
         <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
           {/* Left Column: Form Sections */}
           <div className="space-y-6 lg:col-span-7">
+            {/* Elephant Sanctuary Program Selection */}
+            {isElephantTour && tour?.packages && tour.packages.length > 0 && (
+              <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs" data-testid="elephant-program-selection-card">
+                <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
+                  <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
+                    <HeartHandshake className="h-4 w-4 text-[#176779]" />
+                    <span>Sanctuary Program Selection</span>
+                  </h2>
+                  <span className="text-[11px] font-semibold text-[#176779] bg-[#E8F8F5] px-2 py-0.5 rounded-full">
+                    Ethical Non-Riding
+                  </span>
+                </div>
+                <p className="mt-2 text-xs text-[#74818A]">
+                  Choose your sanctuary program. Each program features feeding &amp; vitamin balls; Program 2 adds natural beach bathing &amp; Thai buffet.
+                </p>
+
+                <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {tour.packages.map((pkg) => {
+                    const isSelected = selectedPackage?.id === pkg.id;
+                    const isProg1 = pkg.name.toLowerCase().includes("feed and care");
+                    return (
+                      <div
+                        key={pkg.id}
+                        onClick={() => setSelectedPackageId(pkg.id)}
+                        className={`rounded-xl border p-4 cursor-pointer transition-all ${
+                          isSelected
+                            ? "border-[#176779] bg-[#E8F8F5]/30 ring-1 ring-[#176779]"
+                            : "border-[#E5EAED] bg-white hover:border-slate-300"
+                        }`}
+                        data-testid={`program-option-${pkg.id}`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className="text-xs font-bold text-[#18282A] block">{pkg.name}</span>
+                            <span className="text-[11px] text-[#74818A] flex items-center gap-2 mt-1">
+                              <span>Duration: {pkg.durationMinutes} min</span>
+                              <span>•</span>
+                              <span>{isProg1 ? "Transfer Excluded" : "Free Central Transfer"}</span>
+                            </span>
+                            <span className="text-[10px] text-slate-500 block mt-1">
+                              Adult: {formatPrice(pkg.sellingPrice, currency)} | Child: {formatPrice(isProg1 ? 900 : 2500, currency)}
+                            </span>
+                          </div>
+                          <span className="text-xs font-bold text-[#176779]">
+                            {formatPrice(pkg.sellingPrice, pkg.currency || currency)}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Speedboat / Jet Ski Variant & Charter Duration (Package Tours) */}
             {isPackageTour && tour?.packages && tour.packages.length > 0 && (() => {
               const isJetski =
@@ -1086,7 +1162,7 @@ function CheckoutContent() {
                     <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-3 text-center">
                       <span className="text-[11px] font-semibold text-[#74818A] block">Adults (12+)</span>
                       <span className="text-xs text-[#176779] font-bold block mb-2">
-                        {formatPrice(unitAdultPrice, currency)}
+                        {formatPrice(effectiveAdultPrice, currency)}
                       </span>
                       <div className="flex items-center justify-center gap-2">
                         <button
@@ -1114,7 +1190,7 @@ function CheckoutContent() {
                     <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-3 text-center">
                       <span className="text-[11px] font-semibold text-[#74818A] block">Children (4-11)</span>
                       <span className="text-xs text-[#176779] font-bold block mb-2">
-                        {formatPrice(unitChildPrice, currency)}
+                        {formatPrice(effectiveChildPrice, currency)}
                       </span>
                       <div className="flex items-center justify-center gap-2">
                         <button
@@ -1142,7 +1218,7 @@ function CheckoutContent() {
                     <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-3 text-center">
                       <span className="text-[11px] font-semibold text-[#74818A] block">Infants (0-3)</span>
                       <span className="text-xs text-[#0E7A67] font-bold block mb-2">
-                        {unitInfantPrice === 0 ? "Free" : formatPrice(unitInfantPrice, currency)}
+                        {effectiveInfantPrice === 0 ? "Free" : formatPrice(effectiveInfantPrice, currency)}
                       </span>
                       <div className="flex items-center justify-center gap-2">
                         <button
@@ -1527,20 +1603,20 @@ function CheckoutContent() {
                   <>
                     <div className="flex items-center justify-between text-[#74818A]">
                       <span>
-                        Adult ({adults} × {formatPrice(unitAdultPrice, currency)})
+                        Adult ({adults} × {formatPrice(effectiveAdultPrice, currency)})
                       </span>
                       <span className="font-medium text-[#18282A]">
-                        {formatPrice(adults * unitAdultPrice, currency)}
+                        {formatPrice(adults * effectiveAdultPrice, currency)}
                       </span>
                     </div>
 
                     {children > 0 && (
                       <div className="flex items-center justify-between text-[#74818A]">
                         <span>
-                          Child ({children} × {formatPrice(unitChildPrice, currency)})
+                          Child ({children} × {formatPrice(effectiveChildPrice, currency)})
                         </span>
                         <span className="font-medium text-[#18282A]">
-                          {formatPrice(children * unitChildPrice, currency)}
+                          {formatPrice(children * effectiveChildPrice, currency)}
                         </span>
                       </div>
                     )}
