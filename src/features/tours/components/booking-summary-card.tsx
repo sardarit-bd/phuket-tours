@@ -2,9 +2,9 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Clock, Users, Check, ArrowRight, CalendarCheck } from "lucide-react";
+import { Clock, Users, Check, ArrowRight, CalendarCheck, Ship } from "lucide-react";
 import { formatPrice, cn } from "@/lib/utils";
-import type { Tour, TourPricingTier } from "@/features/tours/types/tour";
+import type { Tour, TourPricingTier, TourPackageItem } from "@/features/tours/types/tour";
 import { useAppSelector } from "@/store/hooks";
 import { selectIsAuthenticated } from "@/features/auth/slices/auth-slice";
 
@@ -55,11 +55,17 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
 
   const primaryLabel = hasPrice ? (isFree ? "Free" : priceValue) : "";
 
-  // Build the per-person suffix. The starting price is the adult base price.
-  const perPerson = price.perPersonLabel || "per person";
+  // Check if tour is package/charter pricing
+  const isPackageTour = tour.pricingType === "PER_PACKAGE" || (tour.packages && tour.packages.length > 0);
+
+  // Build the price suffix. When PER_PACKAGE, label as per boat/charter instead of per person.
+  const priceUnitLabel = isPackageTour
+    ? (price.perPersonLabel || "per boat / charter")
+    : (price.perPersonLabel || "per person");
 
   // Package pricing tiers (child / infant / custom options) — compact list.
   const tiers = tour.pricingTiers ?? [];
+  const packages = tour.packages ?? [];
 
   return (
     <div className="rounded-2xl border border-[#E5EAED] bg-white p-5 shadow-2xs">
@@ -77,7 +83,7 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
                 {priceValue}
               </span>
               <span className="text-xs font-medium text-[#8A9A9C]">
-                {perPerson}
+                {priceUnitLabel}
               </span>
             </>
           ) : (
@@ -126,8 +132,26 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
         )}
       </div>
 
-      {/* Package pricing tiers (when present) */}
-      {tiers.length > 0 && (
+      {/* Speedboat / Charter packages list (when PER_PACKAGE) */}
+      {isPackageTour && packages.length > 0 && (
+        <div className="mt-5 border-t border-[#EEF2F3] pt-4" data-testid="charter-packages-list">
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#74818A] flex items-center gap-1.5">
+              <Ship className="h-3.5 w-3.5 text-primary" />
+              <span>Available boat tiers</span>
+            </p>
+            <span className="text-[10px] text-[#74818A]">Fixed charter</span>
+          </div>
+          <ul className="space-y-2">
+            {packages.map((pkg) => (
+              <PackageOptionRow key={pkg.id} pkg={pkg} currency={pkg.currency || currency} tourId={tour.id} />
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Package pricing tiers (when present for PER_PERSON) */}
+      {!isPackageTour && tiers.length > 0 && (
         <div className="mt-5 border-t border-[#EEF2F3] pt-4">
           <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-[#74818A]">
             Package pricing
@@ -140,6 +164,42 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
         </div>
       )}
     </div>
+  );
+}
+
+function PackageOptionRow({
+  pkg,
+  currency,
+  tourId,
+}: {
+  pkg: TourPackageItem;
+  currency: string;
+  tourId: string;
+}) {
+  const formattedPrice = (() => {
+    try {
+      return formatPrice(pkg.sellingPrice, currency);
+    } catch {
+      return `${currency} ${pkg.sellingPrice.toLocaleString()}`;
+    }
+  })();
+
+  return (
+    <li className="flex items-center justify-between gap-3 text-xs p-2 rounded-xl bg-[#F8FAFB] border border-[#EEF2F3]">
+      <div className="min-w-0">
+        <span className="block font-semibold text-[#18282A] truncate">
+          {pkg.boatSize ? `${pkg.boatSize} • ` : ""}{pkg.name}
+        </span>
+        <span className="text-[10px] text-[#74818A] flex items-center gap-1.5 mt-0.5">
+          <span>{pkg.durationMinutes} min</span>
+          <span>•</span>
+          <span>Max {pkg.maxCapacity} Pax</span>
+        </span>
+      </div>
+      <span className="shrink-0 font-bold text-primary">
+        {formattedPrice}
+      </span>
+    </li>
   );
 }
 

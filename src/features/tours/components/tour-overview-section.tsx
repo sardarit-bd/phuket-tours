@@ -8,8 +8,11 @@ import {
   Languages,
   Building2,
   Sparkles,
+  Ship,
+  CheckCircle2,
 } from "lucide-react";
 import type { Tour } from "@/features/tours/types/tour";
+import { formatPrice } from "@/lib/utils";
 
 /**
  * Overview tab: compact tour description, key facts, and highlights.
@@ -125,6 +128,89 @@ export function OverviewSection({ tour }: { tour: Tour }) {
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {/* Speedboat Fleet & Package Options (for PER_PACKAGE / charter tours) */}
+      {tour.packages && tour.packages.length > 0 && (
+        <section data-testid="speedboat-fleet-section">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 font-outfit text-lg font-bold text-[#18282A]">
+              <Ship className="h-4 w-4 text-[#176779]" />
+              Speedboat Fleet &amp; Charter Packages
+            </h2>
+            <span className="text-xs font-semibold text-[#176779] bg-[#E8F8F5] px-2.5 py-1 rounded-full">
+              Private Charter
+            </span>
+          </div>
+          <p className="mt-1.5 text-xs text-[#74818A]">
+            Pricing is charged per boat charter package (not per person). Choose the speedboat size and duration that suits your group.
+          </p>
+
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {tour.packages.map((pkg) => {
+              const formattedPrice = (() => {
+                try {
+                  return formatPrice(pkg.sellingPrice, pkg.currency || tour.price.currency || "THB");
+                } catch {
+                  return `${pkg.currency || "THB"} ${pkg.sellingPrice.toLocaleString()}`;
+                }
+              })();
+
+              return (
+                <div
+                  key={pkg.id}
+                  className="rounded-2xl border border-[#E5EAED] bg-white p-4.5 shadow-2xs hover:shadow-xs transition-shadow flex flex-col justify-between"
+                  data-testid={`fleet-package-${pkg.id}`}
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="font-outfit text-sm font-bold text-[#18282A]">
+                        {pkg.name}
+                      </h3>
+                      {pkg.boatSize && (
+                        <span className="shrink-0 text-[10px] font-bold text-[#176779] bg-[#EBF7F5] px-2 py-0.5 rounded-md border border-[#CDEAE5]">
+                          {pkg.boatSize}
+                        </span>
+                      )}
+                    </div>
+
+                    {pkg.description && (
+                      <p className="mt-1.5 text-xs text-[#74818A] line-clamp-2">
+                        {pkg.description}
+                      </p>
+                    )}
+
+                    <div className="mt-3 space-y-1.5 border-t border-[#EEF2F3] pt-2.5 text-xs text-[#5C6C6E]">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#74818A] flex items-center gap-1.5">
+                          <Clock className="h-3 w-3 text-[#176779]" /> Duration:
+                        </span>
+                        <span className="font-semibold text-[#18282A]">
+                          {pkg.durationMinutes} Minutes
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#74818A] flex items-center gap-1.5">
+                          <Users className="h-3 w-3 text-[#176779]" /> Capacity:
+                        </span>
+                        <span className="font-semibold text-[#18282A]">
+                          Max {pkg.maxCapacity} Guests
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 pt-3 border-t border-[#EEF2F3] flex items-baseline justify-between">
+                    <span className="text-[11px] text-[#74818A]">Total Charter:</span>
+                    <span className="font-outfit text-base font-bold text-[#176779]">
+                      {formattedPrice}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </section>
       )}
     </div>

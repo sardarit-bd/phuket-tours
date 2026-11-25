@@ -1178,14 +1178,14 @@ function CheckoutContent() {
 
                 <div className="sm:col-span-2">
                   <label htmlFor="notes" className="block text-xs font-semibold text-[#18282A] mb-1.5">
-                    Hotel Pickup &amp; Special Requests (Optional)
+                    Additional Requests (Optional)
                   </label>
                   <Textarea
                     id="notes"
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     rows={2}
-                    placeholder="e.g. Dietary requirements, flight timing, or extra luggage..."
+                    placeholder="Any dietary requirements, flight details, extra luggage, or other special requests..."
                     data-testid="checkout-notes-input"
                   />
                 </div>

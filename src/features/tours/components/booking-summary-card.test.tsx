@@ -155,4 +155,49 @@ describe("BookingSummaryCard", () => {
     renderWithStore(<BookingSummaryCard tour={tour} />);
     expect(screen.getByText("Up to 20 guests")).toBeInTheDocument();
   });
+
+  it("renders 'per boat / charter' and available boat tiers when pricingType is PER_PACKAGE", () => {
+    const tour = makeTour({
+      pricingType: "PER_PACKAGE",
+      price: {
+        amount: 3500,
+        currency: "THB",
+        hasPrice: true,
+      },
+      packages: [
+        {
+          id: "pkg1",
+          name: "12 Ft Speedboat Charter (60 Min)",
+          boatSize: "12 Ft",
+          durationMinutes: 60,
+          minPax: 1,
+          maxCapacity: 2,
+          sellingPrice: 3500,
+          currency: "THB",
+          isActive: true,
+          sortOrder: 0,
+        },
+        {
+          id: "pkg2",
+          name: "17 Ft Speedboat Charter (240 Min)",
+          boatSize: "17 Ft",
+          durationMinutes: 240,
+          minPax: 1,
+          maxCapacity: 8,
+          sellingPrice: 14000,
+          currency: "THB",
+          isActive: true,
+          sortOrder: 1,
+        },
+      ],
+    });
+    renderWithStore(<BookingSummaryCard tour={tour} />);
+    expect(screen.getByText("per boat / charter")).toBeInTheDocument();
+    expect(screen.queryByText("per person")).not.toBeInTheDocument();
+    expect(screen.getByTestId("charter-packages-list")).toBeInTheDocument();
+    expect(screen.getByText(/12 Ft • 12 Ft Speedboat Charter/)).toBeInTheDocument();
+    expect(screen.getByText(/17 Ft • 17 Ft Speedboat Charter/)).toBeInTheDocument();
+    expect(screen.getAllByText(/THB\s*3,500/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/THB\s*14,000/)).toBeInTheDocument();
+  });
 });

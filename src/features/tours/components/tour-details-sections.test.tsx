@@ -131,4 +131,83 @@ describe("TourDetailsTabsContent", () => {
     render(<TourDetailsTabsContent tour={tour} />);
     expect(screen.getByText(/will be shown here/i)).toBeInTheDocument();
   });
+
+  it("renders departure sessions with pier arrival deadlines", () => {
+    const tour = makeTour({
+      timeSlots: [
+        { id: "ts1", name: "Morning Session", departureTime: "09:00", isActive: true, sortOrder: 0, capacity: 10 },
+        { id: "ts2", name: "Afternoon Session", departureTime: "13:30", isActive: true, sortOrder: 1, capacity: 10 },
+      ],
+    });
+    render(<TourDetailsTabsContent tour={tour} />);
+    expect(screen.getByTestId("departure-sessions-section")).toBeInTheDocument();
+    expect(screen.getByText("Morning Session")).toBeInTheDocument();
+    expect(screen.getByText("Afternoon Session")).toBeInTheDocument();
+    expect(screen.getByText("08:30 AM")).toBeInTheDocument();
+    expect(screen.getByText("12:30 PM")).toBeInTheDocument();
+  });
+
+  it("renders free and paid pickup zones with transfer surcharge details", () => {
+    const tour = makeTour({
+      pickupZones: [
+        {
+          id: "z1",
+          zoneName: "Patong Beach",
+          morningPickupTime: "07:45",
+          afternoonPickupTime: "12:30",
+          surchargeAmount: 0,
+          surchargeUnit: "PER_BOOKING",
+          currency: "THB",
+          isActive: true,
+          sortOrder: 0,
+        },
+        {
+          id: "z2",
+          zoneName: "Maikhao, Nai Yang",
+          morningPickupTime: "07:00",
+          afternoonPickupTime: "12:00",
+          surchargeAmount: 2000,
+          surchargeUnit: "PER_VEHICLE",
+          hasPrivateTransfer: true,
+          privateTransferCharge: 2000,
+          currency: "THB",
+          isActive: true,
+          sortOrder: 1,
+        },
+      ],
+    });
+    render(<TourDetailsTabsContent tour={tour} />);
+    expect(screen.getByTestId("pickup-zones-section")).toBeInTheDocument();
+    expect(screen.getByText("Patong Beach")).toBeInTheDocument();
+    expect(screen.getByText("Maikhao, Nai Yang")).toBeInTheDocument();
+    expect(screen.getByText(/THB 2,000 \/ Van/i)).toBeInTheDocument();
+    expect(screen.getByText(/Private Car \/ Van Transfer Available/i)).toBeInTheDocument();
+  });
+
+  it("renders Speedboat Fleet & Charter Packages in OverviewSection when packages are present", () => {
+    const tour = makeTour({
+      pricingType: "PER_PACKAGE",
+      packages: [
+        {
+          id: "p1",
+          name: "12 Ft Speedboat Charter (60 Min)",
+          boatSize: "12 Ft",
+          durationMinutes: 60,
+          minPax: 1,
+          maxCapacity: 2,
+          sellingPrice: 3500,
+          currency: "THB",
+          isActive: true,
+          sortOrder: 0,
+        },
+      ],
+    });
+    render(<OverviewSection tour={tour} />);
+    expect(screen.getByTestId("speedboat-fleet-section")).toBeInTheDocument();
+    expect(screen.getByText("12 Ft Speedboat Charter (60 Min)")).toBeInTheDocument();
+    expect(screen.getByText("12 Ft")).toBeInTheDocument();
+    expect(screen.getByText("60 Minutes")).toBeInTheDocument();
+    expect(screen.getByText("Max 2 Guests")).toBeInTheDocument();
+    expect(screen.getByText("THB 3,500")).toBeInTheDocument();
+  });
 });
