@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useGetCustomerBookingsQuery } from "../../api/customer-api";
+import { useGetCustomerBookingsQuery, useGetUnclaimedGuestBookingsQuery, useClaimAllGuestBookingsMutation } from "../../api/customer-api";
+import { BookmarkCheck, Check } from "lucide-react";
 import type { CustomerBookingRecord } from "../../types/customer";
 import {
   AgentBookingStatusBadge,
@@ -75,6 +76,10 @@ export function CustomerBookingsTable() {
     search: debouncedSearch.trim() || undefined,
   });
 
+  const { data: unclaimedResponse } = useGetUnclaimedGuestBookingsQuery();
+  const [claimAllBookings, { isLoading: isClaimingAll }] = useClaimAllGuestBookingsMutation();
+  const unclaimedList = unclaimedResponse?.data || [];
+
   const bookings: CustomerBookingRecord[] = response?.data?.items || [];
   const pagination = response?.data?.pagination || {
     page: 1,
@@ -90,6 +95,32 @@ export function CustomerBookingsTable() {
 
   return (
     <div className="space-y-4" data-testid="customer-bookings-module">
+      {unclaimedList.length > 0 && (
+        <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3" data-testid="unclaimed-bookings-banner">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-emerald-100 text-emerald-700 rounded-xl">
+              <BookmarkCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="font-semibold text-emerald-950 text-sm">
+                We found {unclaimedList.length} unclaimed guest {unclaimedList.length === 1 ? "booking" : "bookings"} matching your email!
+              </p>
+              <p className="text-xs text-emerald-800">
+                Claim them now to track reservations, view pickup details, and access receipts in one place.
+              </p>
+            </div>
+          </div>
+          <Button
+            onClick={() => claimAllBookings()}
+            disabled={isClaimingAll}
+            size="sm"
+            className="bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+            data-testid="claim-all-btn"
+          >
+            {isClaimingAll ? "Linking Bookings..." : "Link to My Account"}
+          </Button>
+        </div>
+      )}
       {/* Search + Refresh toolbar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 max-w-md">
