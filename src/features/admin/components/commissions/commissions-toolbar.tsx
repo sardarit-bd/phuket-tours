@@ -69,35 +69,42 @@ export function CommissionsToolbar({
 
   return (
     <div
-      className="flex flex-col gap-3 rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs"
+      className="flex flex-col gap-3 rounded-2xl border border-[#E5EAED] bg-white p-3.5 sm:p-4 shadow-2xs"
       data-testid="commissions-toolbar"
     >
-      <div className="flex flex-wrap items-center gap-3">
-        {/* Status Filter */}
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
-            Status:
-          </span>
-          <div className="w-[145px]">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
+        {/* Booking ID Filter */}
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#74818A]" aria-hidden="true" />
+          <input
+            id="commission-booking-id-filter"
+            data-testid="commission-booking-id-filter"
+            type="text"
+            placeholder="Filter by Booking UUID..."
+            value={bookingIdFilter}
+            onChange={(e) => onBookingIdChange(e.target.value)}
+            className="h-9.5 w-full rounded-xl border border-[#E5EAED] bg-[#FAFCFC] pl-10 pr-3.5 font-outfit text-xs text-[#18282A] placeholder-[#74818A] transition-all focus:border-[#176779] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#176779]/15 font-mono"
+          />
+        </div>
+
+        {/* Filter Controls Row */}
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          {/* Status Filter */}
+          <div className="w-[145px] sm:w-[155px]">
             <CustomSelect<string>
               id="commission-status-filter"
               data-testid="commission-status-filter"
               options={STATUS_OPTIONS}
               value={statusFilter}
               onChange={(val) => onStatusChange(val)}
-              size="sm"
+              triggerClassName="h-9.5 text-xs font-medium rounded-xl border-[#E5EAED] bg-[#FAFCFC] hover:bg-white"
               usePortal={true}
               aria-label="Filter by commission status"
             />
           </div>
-        </div>
 
-        {/* Agent Filter */}
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
-            Agent:
-          </span>
-          <div className="w-[210px]">
+          {/* Agent Filter */}
+          <div className="w-[180px] sm:w-[200px]">
             <CustomSelect<string>
               id="commission-agent-filter"
               data-testid="commission-agent-filter"
@@ -105,67 +112,40 @@ export function CommissionsToolbar({
               value={agentFilter}
               onChange={(val) => onAgentChange(val)}
               disabled={isAgentsLoading}
-              size="sm"
+              triggerClassName="h-9.5 text-xs font-medium rounded-xl border-[#E5EAED] bg-[#FAFCFC] hover:bg-white"
               usePortal={true}
               aria-label="Filter by partner agent"
             />
           </div>
-        </div>
 
-        {/* Booking ID Filter */}
-        <div className="flex flex-1 min-w-[220px] items-center gap-2">
-          <label
-            htmlFor="commission-booking-id-filter"
-            className="text-xs font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap"
-          >
-            Booking ID:
-          </label>
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-            <input
-              id="commission-booking-id-filter"
-              data-testid="commission-booking-id-filter"
-              type="text"
-              placeholder="Filter by Booking UUID..."
-              value={bookingIdFilter}
-              onChange={(e) => onBookingIdChange(e.target.value)}
-              className="h-8 w-full rounded-lg border border-[#E5EAED] bg-white pl-8 pr-3 text-xs font-medium text-slate-700 placeholder:text-slate-400 shadow-2xs transition-colors hover:border-[#176779]/60 focus:border-[#176779] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#176779] font-mono"
-            />
-          </div>
-        </div>
-
-        {/* Page Size Selector */}
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
-            Show:
-          </span>
-          <div className="w-[76px]">
+          {/* Page Size Selector */}
+          <div className="w-[85px]">
             <CustomSelect<number>
               id="commission-limit-selector"
               data-testid="commission-limit-selector"
               options={LIMIT_OPTIONS}
               value={limit}
               onChange={(val) => onLimitChange(Number(val))}
-              size="sm"
+              triggerClassName="h-9.5 text-xs font-medium rounded-xl border-[#E5EAED] bg-[#FAFCFC] hover:bg-white"
               usePortal={true}
               aria-label="Select records per page"
             />
           </div>
-        </div>
 
-        {/* Reset Filters */}
-        {isFiltered && (
-          <button
-            type="button"
-            onClick={onReset}
-            data-testid="commission-reset-filters-btn"
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer shadow-2xs"
-            title="Reset all filters"
-          >
-            <RotateCcw className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-            <span>Reset Filters</span>
-          </button>
-        )}
+          {/* Reset Filters */}
+          {isFiltered && (
+            <button
+              type="button"
+              onClick={onReset}
+              data-testid="commission-reset-filters-btn"
+              className="inline-flex items-center gap-1.5 h-9.5 px-3 rounded-xl border border-[#E5EAED] bg-[#FAFCFC] text-xs font-semibold text-[#74818A] hover:bg-white hover:text-[#18282A] transition-colors cursor-pointer"
+              title="Reset all filters"
+            >
+              <RotateCcw className="h-3.5 w-3.5 text-[#74818A]" aria-hidden="true" />
+              <span>Reset</span>
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

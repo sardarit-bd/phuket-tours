@@ -222,10 +222,10 @@ export function StaffBookingsView({ scope = "my" }: StaffBookingsViewProps = {})
       </div>
 
       {/* 3. Filter Bar & Search */}
-      <div className="rounded-2xl border border-[#E5EAED] bg-white p-3.5 shadow-sm space-y-3">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#E5EAED] bg-white p-3.5 sm:p-4 shadow-2xs">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
           {/* Status Filter Tabs */}
-          <div className="inline-flex rounded-xl bg-[#F5F8F9] p-1 text-xs overflow-x-auto">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 sm:mx-0 sm:px-0 scrollbar-thin">
             {[
               { id: "ALL", label: "All" },
               { id: "CONFIRMED", label: "Confirmed" },
@@ -239,10 +239,10 @@ export function StaffBookingsView({ scope = "my" }: StaffBookingsViewProps = {})
                   setStatusFilter(tab.id);
                   setPage(1);
                 }}
-                className={`rounded-lg px-3.5 py-1.5 font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`inline-flex items-center rounded-xl px-3.5 py-1.5 font-outfit text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                   statusFilter === tab.id
-                    ? "bg-white text-[#176779] shadow-sm"
-                    : "text-[#74818A] hover:text-[#18282A]"
+                    ? "bg-[#176779] text-white shadow-xs"
+                    : "bg-slate-100/80 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900"
                 }`}
                 data-testid={`staff-filter-${tab.id.toLowerCase()}`}
               >
@@ -252,21 +252,21 @@ export function StaffBookingsView({ scope = "my" }: StaffBookingsViewProps = {})
           </div>
 
           {/* Search Box */}
-          <div className="relative min-w-[280px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#96A4AB]" />
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#74818A]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search reference, customer, or tour..."
-              className="w-full rounded-xl border border-[#E5EAED] bg-[#FAFCFC] pl-9 pr-3 py-1.5 text-xs text-[#18282A] placeholder-[#96A4AB] focus:border-[#176779] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#176779]/20"
+              className="h-9.5 w-full rounded-xl border border-[#E5EAED] bg-[#FAFCFC] pl-10 pr-3.5 font-outfit text-xs text-[#18282A] placeholder-[#74818A] transition-all focus:border-[#176779] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#176779]/15"
               data-testid="staff-bookings-search"
             />
           </div>
         </div>
 
         {linkError && (
-          <div className="text-xs text-rose-600 bg-rose-50 border border-rose-200 p-2.5 rounded-lg flex items-center gap-2">
+          <div className="text-xs text-rose-600 bg-rose-50 border border-rose-200 p-2.5 rounded-xl flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{linkError}</span>
           </div>
