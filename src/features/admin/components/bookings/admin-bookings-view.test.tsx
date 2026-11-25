@@ -125,6 +125,9 @@ vi.mock("@/features/admin/api/admin-api", () => {
     useGetAdminBookingsReportQuery: vi.fn(),
     useGetAdminBookingHistoryQuery: vi.fn(),
     useGetStaffBookingHistoryQuery: vi.fn(),
+    useAmendStaffBookingMutation: vi.fn(() => [vi.fn(), { isLoading: false }]),
+    useGetAdminServiceByIdQuery: vi.fn(() => ({ data: undefined, isLoading: false })),
+    useGenerateStaffPaymentLinkMutation: vi.fn(() => [vi.fn(), { isLoading: false }]),
   };
 });
 

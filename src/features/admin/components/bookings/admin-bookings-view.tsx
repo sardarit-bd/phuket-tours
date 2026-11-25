@@ -21,6 +21,7 @@ import { BookingHistoryDialog } from "./booking-history-dialog";
 import { UpdateFulfillmentDialog } from "./update-fulfillment-dialog";
 import { PriceApprovalDialog } from "./price-approval-dialog";
 import { BookingReviewDialog } from "./admin-booking-review-dialog";
+import { AmendBookingDialog } from "@/features/staff/components/bookings/amend-booking-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import type {
@@ -68,6 +69,8 @@ export function AdminBookingsView({ sourceFilter = "all" }: AdminBookingsViewPro
   const [activeBookingForDetails, setActiveBookingForDetails] =
     React.useState<OperationalBookingRecord | null>(null);
   const [activeBookingForHistory, setActiveBookingForHistory] =
+    React.useState<OperationalBookingRecord | null>(null);
+  const [activeBookingForEdit, setActiveBookingForEdit] =
     React.useState<OperationalBookingRecord | null>(null);
   const [bookingForFulfillment, setBookingForFulfillment] =
     React.useState<OperationalBookingRecord | null>(null);
@@ -647,6 +650,7 @@ export function AdminBookingsView({ sourceFilter = "all" }: AdminBookingsViewPro
             hideStaffAssignment={true}
             onViewDetails={(booking) => setActiveBookingForDetails(booking)}
             onViewHistory={(booking) => setActiveBookingForHistory(booking)}
+            onEditBooking={(booking) => setActiveBookingForEdit(booking)}
             onUpdateFulfillment={(booking) => setBookingForFulfillment(booking)}
             onReviewBooking={(booking) => {
               if (booking.priceApproval && booking.priceApproval.status === "PENDING") {
@@ -704,6 +708,23 @@ export function AdminBookingsView({ sourceFilter = "all" }: AdminBookingsViewPro
         isOpen={activeBookingForDetails !== null}
         onClose={() => setActiveBookingForDetails(null)}
         booking={activeBookingForDetails}
+        onEditBooking={(booking) => setActiveBookingForEdit(booking)}
+      />
+
+      {/* Universal Booking Edit Modal */}
+      <AmendBookingDialog
+        isOpen={activeBookingForEdit !== null}
+        onClose={() => setActiveBookingForEdit(null)}
+        booking={activeBookingForEdit}
+        onSuccess={() => {
+          setActiveBookingForEdit(null);
+          setFeedback({
+            type: "success",
+            message: "Booking updated successfully.",
+          });
+          refetchOperations();
+          refetchPending();
+        }}
       />
 
       {/* Booking History Modal */}

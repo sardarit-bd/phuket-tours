@@ -13,6 +13,7 @@ import {
   AlertCircle,
   ShieldCheck,
   Ban,
+  Pencil,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { OperationalBookingRecord } from "../../types/admin-bookings";
@@ -21,6 +22,7 @@ export interface BookingActionsMenuProps {
   booking: OperationalBookingRecord;
   onViewDetails: (booking: OperationalBookingRecord) => void;
   onViewHistory?: (booking: OperationalBookingRecord) => void;
+  onEditBooking?: (booking: OperationalBookingRecord) => void;
   onAssignStaff?: (booking: OperationalBookingRecord) => void;
   onUpdateFulfillment?: (booking: OperationalBookingRecord) => void;
   onReviewBooking?: (booking: OperationalBookingRecord) => void;
@@ -35,6 +37,7 @@ export function BookingActionsMenu({
   booking,
   onViewDetails,
   onViewHistory,
+  onEditBooking,
   onAssignStaff,
   onUpdateFulfillment,
   onReviewBooking,
@@ -205,6 +208,19 @@ export function BookingActionsMenu({
             <span>View Booking Details</span>
           </button>
 
+          {onEditBooking && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleAction(() => onEditBooking(booking))}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#18282A] hover:bg-[#F5F8F9] transition-colors cursor-pointer"
+              data-testid={`action-edit-booking-${booking.id}`}
+            >
+              <Pencil className="h-4 w-4 text-[#176779]" />
+              <span>Edit Booking</span>
+            </button>
+          )}
+
           {onViewHistory && (
             <button
               type="button"
@@ -236,6 +252,19 @@ export function BookingActionsMenu({
             <Eye className="h-4 w-4 text-[#74818A]" />
             <span>View Booking Details</span>
           </button>
+
+          {onEditBooking && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleAction(() => onEditBooking(booking))}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#18282A] hover:bg-[#F5F8F9] transition-colors cursor-pointer"
+              data-testid={`action-edit-booking-${booking.id}`}
+            >
+              <Pencil className="h-4 w-4 text-[#176779]" />
+              <span>Edit Booking</span>
+            </button>
+          )}
 
           {onConfirmBooking && (
             <button
@@ -295,6 +324,19 @@ export function BookingActionsMenu({
             <span>View Booking Details</span>
           </button>
 
+          {onEditBooking && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleAction(() => onEditBooking(booking))}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#18282A] hover:bg-[#F5F8F9] transition-colors cursor-pointer"
+              data-testid={`action-edit-booking-${booking.id}`}
+            >
+              <Pencil className="h-4 w-4 text-[#176779]" />
+              <span>Edit Booking</span>
+            </button>
+          )}
+
           {onUpdateFulfillment && (
             <button
               type="button"
@@ -353,6 +395,19 @@ export function BookingActionsMenu({
             <span>View Booking Details</span>
           </button>
 
+          {onEditBooking && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleAction(() => onEditBooking(booking))}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#18282A] hover:bg-[#F5F8F9] transition-colors cursor-pointer"
+              data-testid={`action-edit-booking-${booking.id}`}
+            >
+              <Pencil className="h-4 w-4 text-[#176779]" />
+              <span>Edit Booking</span>
+            </button>
+          )}
+
           {onUpdateFulfillment && (
             <button
               type="button"
@@ -398,6 +453,19 @@ export function BookingActionsMenu({
             <span>View Booking Details</span>
           </button>
 
+          {onEditBooking && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleAction(() => onEditBooking(booking))}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#18282A] hover:bg-[#F5F8F9] transition-colors cursor-pointer"
+              data-testid={`action-edit-booking-${booking.id}`}
+            >
+              <Pencil className="h-4 w-4 text-[#176779]" />
+              <span>Edit Booking</span>
+            </button>
+          )}
+
           {onViewHistory && (
             <button
               type="button"
@@ -429,6 +497,19 @@ export function BookingActionsMenu({
             <Eye className="h-4 w-4 text-[#74818A]" />
             <span>View Booking Details</span>
           </button>
+
+          {onEditBooking && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleAction(() => onEditBooking(booking))}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#18282A] hover:bg-[#F5F8F9] transition-colors cursor-pointer"
+              data-testid={`action-edit-booking-${booking.id}`}
+            >
+              <Pencil className="h-4 w-4 text-[#176779]" />
+              <span>Edit Booking</span>
+            </button>
+          )}
 
           {isRejected && onViewRejectionReason && (
             <button

@@ -323,6 +323,10 @@ export interface AmendStaffBookingInput {
   customerEmail?: string;
   customerPhone?: string | null;
   travelDate?: string;
+  packageId?: string;
+  timeSlotId?: string;
+  pickupZoneId?: string;
+  isPrivateTransfer?: boolean;
   adults?: number;
   children?: number;
   infants?: number;

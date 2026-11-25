@@ -27,6 +27,7 @@ export interface BookingsTableProps {
   hideStaffAssignment?: boolean;
   onViewDetails: (booking: OperationalBookingRecord) => void;
   onViewHistory?: (booking: OperationalBookingRecord) => void;
+  onEditBooking?: (booking: OperationalBookingRecord) => void;
   onAssignStaff?: (booking: OperationalBookingRecord) => void;
   onUpdateFulfillment: (booking: OperationalBookingRecord) => void;
   onReviewBooking?: (booking: OperationalBookingRecord) => void;
@@ -62,6 +63,7 @@ export function BookingsTable({
   hideStaffAssignment = false,
   onViewDetails,
   onViewHistory,
+  onEditBooking,
   onAssignStaff,
   onUpdateFulfillment,
   onReviewBooking,
@@ -411,6 +413,7 @@ export function BookingsTable({
                     booking={booking}
                     onViewDetails={onViewDetails}
                     onViewHistory={onViewHistory}
+                    onEditBooking={onEditBooking}
                     onAssignStaff={onAssignStaff}
                     onUpdateFulfillment={onUpdateFulfillment}
                     onReviewBooking={onReviewBooking || onReviewPriceApproval}

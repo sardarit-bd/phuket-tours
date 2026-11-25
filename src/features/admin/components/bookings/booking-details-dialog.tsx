@@ -10,7 +10,10 @@ import {
   BookingSourceBadge,
 } from "./booking-status-badges";
 import { DiscountApprovalStatusBadge } from "@/features/staff/components/bookings/discount-approval-status-badge";
-import { useGetAdminBookingHistoryQuery } from "../../api/admin-api";
+import {
+  useGetAdminBookingHistoryQuery,
+  useGenerateStaffPaymentLinkMutation,
+} from "../../api/admin-api";
 import type { OperationalBookingRecord, BookingHistoryRecord } from "../../types/admin-bookings";
 import { formatReportMoney, formatDate } from "../../utils/format";
 import {
@@ -30,12 +33,19 @@ import {
   History,
   Tag,
   CheckCircle2,
+  Pencil,
+  Link as LinkIcon,
+  Copy,
+  Check,
+  Share2,
+  Loader2,
 } from "lucide-react";
 
 export interface BookingDetailsDialogProps {
   isOpen: boolean;
   onClose: () => void;
   booking: OperationalBookingRecord | null;
+  onEditBooking?: (booking: OperationalBookingRecord) => void;
 }
 
 interface ParsedNotes {
@@ -128,13 +138,45 @@ export function BookingDetailsDialog({
   isOpen,
   onClose,
   booking,
+  onEditBooking,
 }: BookingDetailsDialogProps) {
   const { data: historyResponse } = useGetAdminBookingHistoryQuery(
     { bookingId: booking?.id || "" },
     { skip: !isOpen || !booking?.id }
   );
+  const [generatePaymentLink, { isLoading: isGeneratingLink }] = useGenerateStaffPaymentLinkMutation();
+
+  const [generatedPaymentUrl, setGeneratedPaymentUrl] = React.useState<string | null>(null);
+  const [paymentExpiry, setPaymentExpiry] = React.useState<string | null>(null);
+  const [paymentLinkError, setPaymentLinkError] = React.useState<string | null>(null);
+  const [isCopied, setIsCopied] = React.useState(false);
+
+  React.useEffect(() => {
+    if (isOpen) {
+      setGeneratedPaymentUrl(null);
+      setPaymentExpiry(null);
+      setPaymentLinkError(null);
+      setIsCopied(false);
+    }
+  }, [isOpen, booking?.id]);
 
   if (!booking) return null;
+
+  const handleGeneratePaymentLink = async () => {
+    setPaymentLinkError(null);
+    try {
+      const res = await generatePaymentLink({ bookingId: booking.id }).unwrap();
+      const linkData = (res as any)?.data || res;
+      if (linkData?.paymentUrl) {
+        setGeneratedPaymentUrl(linkData.paymentUrl);
+        setPaymentExpiry(linkData.expiresAt || null);
+      }
+    } catch (err: any) {
+      setPaymentLinkError(
+        err?.data?.message || err?.message || "Failed to generate payment link"
+      );
+    }
+  };
 
   const parsedNotes = parseStructuredNotes(booking.notes);
 
@@ -180,6 +222,12 @@ export function BookingDetailsDialog({
 
   const discountReq = booking.discountRequests?.[0];
   const auditTimeline = historyResponse?.data?.items || [];
+
+  const finalPriceVal = Number(booking.finalPrice ?? booking.basePrice ?? 0);
+  const totalPaidAmount = (booking.payments || [])
+    .filter((p: any) => p.status === "VERIFIED")
+    .reduce((sum: number, p: any) => sum + Number(p.amount || 0), 0);
+  const remainingBalance = Math.max(0, Math.round((finalPriceVal - totalPaidAmount) * 100) / 100);
 
   return (
     <Dialog
@@ -460,11 +508,41 @@ export function BookingDetailsDialog({
 
         {/* SECTION 7: Payment & Invoice History */}
         <div className="space-y-2.5">
-          <h4 className="flex items-center gap-2 font-outfit text-xs font-bold uppercase tracking-wider text-[#18282A]">
-            <CreditCard className="h-4 w-4 text-[#176779]" />
-            6. Payment Records & Invoicing
-          </h4>
-          <div className="rounded-xl border border-[#E5EAED] bg-white p-3.5 text-xs">
+          <div className="flex items-center justify-between">
+            <h4 className="flex items-center gap-2 font-outfit text-xs font-bold uppercase tracking-wider text-[#18282A]">
+              <CreditCard className="h-4 w-4 text-[#176779]" />
+              6. Payment Records & Invoicing
+            </h4>
+            {remainingBalance > 0 && (
+              <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full" data-testid="admin-detail-remaining-badge">
+                Balance Due: {formatReportMoney(remainingBalance, booking.currency)}
+              </span>
+            )}
+          </div>
+          <div className="rounded-xl border border-[#E5EAED] bg-white p-3.5 text-xs space-y-3">
+            {/* Financial summary overview */}
+            <div className="grid grid-cols-3 gap-2 pb-2.5 border-b border-[#E5EAED] text-xs">
+              <div>
+                <span className="text-[#74818A] block text-[11px]">Total Price:</span>
+                <span className="font-semibold text-[#18282A]">
+                  {formatReportMoney(finalPriceVal, booking.currency)}
+                </span>
+              </div>
+              <div>
+                <span className="text-[#74818A] block text-[11px]">Total Paid (Verified):</span>
+                <span className="font-semibold text-emerald-700">
+                  {formatReportMoney(totalPaidAmount, booking.currency)}
+                </span>
+              </div>
+              <div>
+                <span className="text-[#74818A] block text-[11px]">Outstanding Due:</span>
+                <span className={`font-bold ${remainingBalance > 0 ? "text-amber-800" : "text-emerald-700"}`}>
+                  {formatReportMoney(remainingBalance, booking.currency)}
+                </span>
+              </div>
+            </div>
+
+            {/* Existing Payment Transactions */}
             {booking.payments && booking.payments.length > 0 ? (
               <div className="divide-y divide-[#E5EAED]">
                 {booking.payments.map((p) => (
@@ -486,6 +564,101 @@ export function BookingDetailsDialog({
               </div>
             ) : (
               <p className="text-[#74818A] italic">No payment transactions recorded yet.</p>
+            )}
+
+            {/* Incremental Payment Link Generation / Copy Card */}
+            {remainingBalance > 0 && (
+              <div className="pt-2 border-t border-[#E5EAED]">
+                {generatedPaymentUrl ? (
+                  <div className="rounded-lg border border-[#176779]/30 bg-[#F0F7F8] p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 font-bold text-[#176779]">
+                        <LinkIcon className="h-4 w-4" />
+                        <span>Customer Payment Link</span>
+                      </div>
+                      <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-medium">
+                        Active ({formatReportMoney(remainingBalance, booking.currency)})
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        readOnly
+                        value={generatedPaymentUrl}
+                        className="flex-1 text-xs bg-white border border-[#CCD7DC] rounded-lg px-2.5 py-1 text-[#18282A] font-mono h-8 focus:outline-none"
+                        data-testid="detail-payment-url-input"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(generatedPaymentUrl);
+                          setIsCopied(true);
+                          setTimeout(() => setIsCopied(false), 2000);
+                        }}
+                        className="h-8 px-2.5 bg-white text-xs font-medium text-[#18282A] border-[#CCD7DC] hover:bg-[#F8FAFB] shrink-0"
+                        data-testid="detail-copy-link-btn"
+                      >
+                        {isCopied ? (
+                          <>
+                            <Check className="h-3.5 w-3.5 text-emerald-600 mr-1" />
+                            <span className="text-emerald-600">Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5 mr-1" />
+                            <span>Copy</span>
+                          </>
+                        )}
+                      </Button>
+                      <a
+                        href={`https://wa.me/?text=${encodeURIComponent(
+                          `Hello ${booking.customer?.name || "Customer"}, here is your payment link for booking #${booking.id.slice(0, 8)} (${formatReportMoney(
+                            remainingBalance,
+                            booking.currency
+                          )}): ${generatedPaymentUrl}`
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center h-8 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-medium shrink-0"
+                        data-testid="detail-whatsapp-btn"
+                      >
+                        <Share2 className="h-3.5 w-3.5 mr-1" />
+                        <span>WhatsApp</span>
+                      </a>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between bg-amber-50/60 border border-amber-200/80 rounded-lg p-2.5">
+                    <span className="text-xs text-amber-900 font-medium">
+                      Outstanding balance of {formatReportMoney(remainingBalance, booking.currency)}
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleGeneratePaymentLink}
+                      disabled={isGeneratingLink}
+                      className="bg-[#176779] hover:bg-[#135664] text-white text-xs px-2.5 h-7 font-medium inline-flex items-center gap-1 cursor-pointer"
+                      data-testid="detail-generate-payment-link-btn"
+                    >
+                      {isGeneratingLink ? (
+                        <>
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                          <span>Generating...</span>
+                        </>
+                      ) : (
+                        <>
+                          <LinkIcon className="h-3 w-3" />
+                          <span>Generate Payment Link</span>
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                )}
+                {paymentLinkError && (
+                  <p className="text-[11px] text-rose-600 mt-1">{paymentLinkError}</p>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -561,7 +734,23 @@ export function BookingDetailsDialog({
         </div>
 
         {/* Footer Actions */}
-        <div className="flex justify-end border-t border-[#E5EAED] pt-4">
+        <div className="flex items-center justify-between border-t border-[#E5EAED] pt-4">
+          <div>
+            {onEditBooking && (
+              <Button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onEditBooking(booking);
+                }}
+                className="bg-[#176779] hover:bg-[#135564] text-white text-xs px-3.5"
+                data-testid="booking-details-edit-button"
+              >
+                <Pencil className="h-3.5 w-3.5 mr-1.5" />
+                Edit Booking
+              </Button>
+            )}
+          </div>
           <Button
             type="button"
             variant="outline"
