@@ -314,4 +314,92 @@ describe("CheckoutPage", () => {
     expect(screen.getAllByText("12:00").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("12:30 PM")).toBeInTheDocument();
   });
+
+  it("renders single passenger counter constrained to package capacity for PER_PACKAGE tours", async () => {
+    const store = createMockStore({
+      id: "cust-1",
+      email: "traveler@example.com",
+      name: "John Traveler",
+      role: "customer",
+    });
+
+    useGetTourByIdQuery.mockReturnValue({
+      data: {
+        ...mockTour,
+        pricingType: "PER_PACKAGE",
+        packages: [
+          {
+            id: "pkg-speedboat-1",
+            name: "AquaThrill 35ft Speedboat",
+            sellingPrice: 25000,
+            currency: "THB",
+            minPax: 2,
+            maxCapacity: 6,
+            isActive: true,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    });
+
+    render(
+      <Provider store={store}>
+        <CheckoutPage />
+      </Provider>
+    );
+
+    await screen.findByText("Phi Phi Island Luxury Day Tour");
+
+    // Passenger counter should be rendered instead of Adults/Children/Infants
+    expect(screen.getByText("Number of Passengers")).toBeInTheDocument();
+    expect(screen.getByText(/Maximum 6 passengers for this boat/i)).toBeInTheDocument();
+    expect(screen.queryByText("Adults (12+)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Children (4-11)")).not.toBeInTheDocument();
+
+    const countDisplay = screen.getByTestId("passengers-count");
+    const decrementBtn = screen.getByTestId("passengers-decrement");
+    const incrementBtn = screen.getByTestId("passengers-increment");
+
+    // Starts clamped to minPax (2)
+    expect(countDisplay).toHaveTextContent("2");
+    expect(decrementBtn).toBeDisabled();
+
+    // Increment up to maxPax (6)
+    fireEvent.click(incrementBtn);
+    expect(countDisplay).toHaveTextContent("3");
+    expect(decrementBtn).not.toBeDisabled();
+
+    fireEvent.click(incrementBtn); // 4
+    fireEvent.click(incrementBtn); // 5
+    fireEvent.click(incrementBtn); // 6
+    expect(countDisplay).toHaveTextContent("6");
+    expect(incrementBtn).toBeDisabled();
+
+    // Decrement back down
+    fireEvent.click(decrementBtn); // 5
+    expect(countDisplay).toHaveTextContent("5");
+    expect(incrementBtn).not.toBeDisabled();
+  });
+
+  it("renders SingleDatePicker for travel date selection", async () => {
+    const store = createMockStore({
+      id: "cust-1",
+      email: "traveler@example.com",
+      name: "John Traveler",
+      role: "customer",
+    });
+
+    render(
+      <Provider store={store}>
+        <CheckoutPage />
+      </Provider>
+    );
+
+    await screen.findByText("Phi Phi Island Luxury Day Tour");
+
+    // SingleDatePicker trigger button exists
+    const datePickerTrigger = screen.getByTestId("checkout-date-input");
+    expect(datePickerTrigger).toBeInTheDocument();
+  });
 });

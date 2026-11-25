@@ -49,6 +49,7 @@ import {
 import { OmiseCardForm, type OmiseCardFormRef } from "@/components/payment/omise-card-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SingleDatePicker } from "@/components/ui/single-date-picker";
 import { Textarea } from "@/components/ui/textarea";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -212,6 +213,25 @@ function CheckoutContent() {
     if (!isPackageTour || !tour?.packages) return null;
     return tour.packages.find((p) => p.id === selectedPackageId) || tour.packages[0] || null;
   }, [isPackageTour, tour?.packages, selectedPackageId]);
+
+  // Package limits & clamping
+  const minPax = selectedPackage?.minPax ?? 1;
+  const maxPax = selectedPackage?.maxCapacity ?? 8;
+
+  // Clamp passengers when selectedPackage changes for PER_PACKAGE tours
+  React.useEffect(() => {
+    if (isPackageTour && selectedPackage) {
+      const min = selectedPackage.minPax ?? 1;
+      const max = selectedPackage.maxCapacity ?? 8;
+      setAdults((prev) => {
+        if (prev < min) return min;
+        if (prev > max) return max;
+        return prev;
+      });
+      setChildren(0);
+      setInfants(0);
+    }
+  }, [isPackageTour, selectedPackage]);
 
   const selectedTimeSlot = useMemo(() => {
     if (!tour?.timeSlots) return null;
@@ -956,19 +976,18 @@ function CheckoutContent() {
                   <label htmlFor="travelDate" className="block text-xs font-semibold text-[#18282A] mb-1.5">
                     Selected Travel Date *
                   </label>
-                  <Input
+                  <SingleDatePicker
                     id="travelDate"
-                    type="date"
-                    min={tomorrow}
                     value={travelDate}
-                    onChange={(e) => {
-                      setTravelDate(e.target.value);
+                    minDate={tomorrow}
+                    onChange={(date) => {
+                      setTravelDate(date);
                       if (formErrors.travelDate) {
                         setFormErrors((prev) => ({ ...prev, travelDate: undefined }));
                       }
                     }}
-                    required
-                    className="h-10 text-xs border-[#E5EAED] rounded-xl focus-visible:ring-1 focus-visible:ring-[#176779]"
+                    placeholder="Select travel date"
+                    error={Boolean(formErrors.travelDate)}
                     data-testid="checkout-date-input"
                   />
                   {formErrors.travelDate && (
@@ -976,91 +995,141 @@ function CheckoutContent() {
                   )}
                 </div>
 
-                <div className="grid grid-cols-3 gap-3 pt-2">
-                  <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-3 text-center">
-                    <span className="text-[11px] font-semibold text-[#74818A] block">Adults (12+)</span>
-                    <span className="text-xs text-[#176779] font-bold block mb-2">
-                      {formatPrice(unitAdultPrice, currency)}
-                    </span>
-                    <div className="flex items-center justify-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setAdults((a) => Math.max(1, a - 1))}
-                        className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
-                        data-testid="adults-decrement"
-                      >
-                        -
-                      </button>
-                      <span className="text-sm font-bold text-[#18282A] min-w-[20px]" data-testid="adults-count">
-                        {adults}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setAdults((a) => a + 1)}
-                        className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
-                        data-testid="adults-increment"
-                      >
-                        +
-                      </button>
+                {isPackageTour ? (
+                  <div className="pt-2">
+                    <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div>
+                          <span className="text-sm font-semibold text-[#18282A] block">
+                            Number of Passengers
+                          </span>
+                          <span className="text-xs text-[#74818A] block mt-0.5">
+                            Maximum {maxPax} passengers for this boat
+                            {selectedPackage ? ` (${selectedPackage.name})` : ""}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setAdults((a) => Math.max(minPax, a - 1))}
+                            disabled={adults <= minPax}
+                            className="h-9 w-9 rounded-xl border border-[#E5EAED] bg-white font-bold text-sm text-[#18282A] hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center transition-colors shadow-2xs"
+                            data-testid="passengers-decrement"
+                            aria-label="Decrease passenger count"
+                          >
+                            -
+                          </button>
+                          <span
+                            className="text-base font-bold text-[#18282A] min-w-[32px] text-center"
+                            data-testid="passengers-count"
+                          >
+                            {adults}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setAdults((a) => Math.min(maxPax, a + 1))}
+                            disabled={adults >= maxPax}
+                            className="h-9 w-9 rounded-xl border border-[#E5EAED] bg-white font-bold text-sm text-[#18282A] hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center transition-colors shadow-2xs"
+                            data-testid="passengers-increment"
+                            aria-label="Increase passenger count"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                      <p className="text-[11px] text-[#0E7A67] font-medium mt-3 pt-2.5 border-t border-[#EEF2F3] flex items-center gap-1.5">
+                        <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                        <span>Private charter pricing includes the entire boat for your party. Passenger count is for safety and vessel capacity.</span>
+                      </p>
                     </div>
                   </div>
+                ) : (
+                  <div className="grid grid-cols-3 gap-3 pt-2">
+                    <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-3 text-center">
+                      <span className="text-[11px] font-semibold text-[#74818A] block">Adults (12+)</span>
+                      <span className="text-xs text-[#176779] font-bold block mb-2">
+                        {formatPrice(unitAdultPrice, currency)}
+                      </span>
+                      <div className="flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setAdults((a) => Math.max(1, a - 1))}
+                          className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
+                          data-testid="adults-decrement"
+                        >
+                          -
+                        </button>
+                        <span className="text-sm font-bold text-[#18282A] min-w-[20px]" data-testid="adults-count">
+                          {adults}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setAdults((a) => a + 1)}
+                          className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
+                          data-testid="adults-increment"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
 
-                  <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-3 text-center">
-                    <span className="text-[11px] font-semibold text-[#74818A] block">Children (4-11)</span>
-                    <span className="text-xs text-[#176779] font-bold block mb-2">
-                      {formatPrice(unitChildPrice, currency)}
-                    </span>
-                    <div className="flex items-center justify-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setChildren((c) => Math.max(0, c - 1))}
-                        className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
-                        data-testid="children-decrement"
-                      >
-                        -
-                      </button>
-                      <span className="text-sm font-bold text-[#18282A] min-w-[20px]" data-testid="children-count">
-                        {children}
+                    <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-3 text-center">
+                      <span className="text-[11px] font-semibold text-[#74818A] block">Children (4-11)</span>
+                      <span className="text-xs text-[#176779] font-bold block mb-2">
+                        {formatPrice(unitChildPrice, currency)}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => setChildren((c) => c + 1)}
-                        className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
-                        data-testid="children-increment"
-                      >
-                        +
-                      </button>
+                      <div className="flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setChildren((c) => Math.max(0, c - 1))}
+                          className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
+                          data-testid="children-decrement"
+                        >
+                          -
+                        </button>
+                        <span className="text-sm font-bold text-[#18282A] min-w-[20px]" data-testid="children-count">
+                          {children}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setChildren((c) => c + 1)}
+                          className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
+                          data-testid="children-increment"
+                        >
+                          +
+                        </button>
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-3 text-center">
-                    <span className="text-[11px] font-semibold text-[#74818A] block">Infants (0-3)</span>
-                    <span className="text-xs text-[#0E7A67] font-bold block mb-2">
-                      {unitInfantPrice === 0 ? "Free" : formatPrice(unitInfantPrice, currency)}
-                    </span>
-                    <div className="flex items-center justify-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setInfants((i) => Math.max(0, i - 1))}
-                        className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
-                        data-testid="infants-decrement"
-                      >
-                        -
-                      </button>
-                      <span className="text-sm font-bold text-[#18282A] min-w-[20px]" data-testid="infants-count">
-                        {infants}
+                    <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-3 text-center">
+                      <span className="text-[11px] font-semibold text-[#74818A] block">Infants (0-3)</span>
+                      <span className="text-xs text-[#0E7A67] font-bold block mb-2">
+                        {unitInfantPrice === 0 ? "Free" : formatPrice(unitInfantPrice, currency)}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => setInfants((i) => i + 1)}
-                        className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
-                        data-testid="infants-increment"
-                      >
-                        +
-                      </button>
+                      <div className="flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setInfants((i) => Math.max(0, i - 1))}
+                          className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
+                          data-testid="infants-decrement"
+                        >
+                          -
+                        </button>
+                        <span className="text-sm font-bold text-[#18282A] min-w-[20px]" data-testid="infants-count">
+                          {infants}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setInfants((i) => i + 1)}
+                          className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
+                          data-testid="infants-increment"
+                        >
+                          +
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
+                )}
               </div>
             </div>
 
