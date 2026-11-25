@@ -461,33 +461,24 @@ export function CreateStandardTourView({
       <div className="mx-auto w-full max-w-[1500px] space-y-6">
         {/* Navigation Breadcrumb */}
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/dashboard/admin/tours/create"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#74818A] hover:text-[#176779] transition-colors"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Back to Tour Type Selection</span>
-            </Link>
-            <span className="text-slate-300">|</span>
-            <Link
-              href="/dashboard/admin/tours"
-              className="text-xs font-semibold text-[#74818A] hover:text-[#176779] transition-colors"
-            >
-              Tours Management
-            </Link>
-          </div>
+          <Link
+            href="/dashboard/admin/tours"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#74818A] hover:text-[#176779] transition-colors"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Back to Tours Management</span>
+          </Link>
 
           <span className="rounded-full bg-emerald-50 text-emerald-800 px-3 py-1 text-xs font-bold flex items-center gap-1.5">
             <Compass className="h-3.5 w-3.5" />
-            <span>Standard Tour Package Creator</span>
+            <span>{isEditMode ? "Standard Tour Package Editor" : "Standard Tour Package Creator"}</span>
           </span>
         </div>
 
         {/* Page Header */}
         <div className="border-b border-[#E5EAED] pb-3">
           <h1 className="font-outfit text-2xl sm:text-3xl font-bold tracking-tight text-[#18282A]">
-            Create Standard Tour Package
+            {isEditMode ? "Edit Standard Tour Package" : "Create Standard Tour Package"}
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-[#74818A]">
             Configure per-person pricing tiers (Adult, Child, Infant), itinerary stops, weekly schedules, and photo gallery.

@@ -1,12 +1,18 @@
 "use client";
 
 import * as React from "react";
-import { Plus, Trash2, Clock, MapPin, Car, HelpCircle } from "lucide-react";
+import { Plus, Trash2, Clock, MapPin, Car, HelpCircle, Search, Check, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { CustomSelect } from "@/components/ui/custom-select";
 import { Dialog } from "@/components/ui/dialog";
 import { formatPrice } from "@/lib/utils";
 import type { AquaThrillDepartureSessionItem, AquaThrillPickupZoneItem } from "./aquathrill-live-preview";
+import {
+  AQUATHRILL_PREDEFINED_ZONES,
+  type AquaThrillPredefinedZoneDef,
+} from "./aquathrill-predefined-zones";
 
 export interface AquaThrillSessionZoneSectionProps {
   sessions: AquaThrillDepartureSessionItem[];
@@ -15,189 +21,6 @@ export interface AquaThrillSessionZoneSectionProps {
   onZonesChange: (zones: AquaThrillPickupZoneItem[]) => void;
   currency: string;
 }
-
-const DEFAULT_SCHEDULE_PRESETS: Omit<AquaThrillPickupZoneItem, "id">[] = [
-  {
-    zoneName: "Maikhao, Nai Yang, Nai Thon",
-    morningPickupTime: "07:00",
-    afternoonPickupTime: "12:00",
-    morningPierArrival: "08:30 AM",
-    afternoonPierArrival: "12:30 PM",
-    surchargeAmount: 2000,
-    surchargeUnit: "PER_BOOKING",
-    hasPrivateTransfer: true,
-    privateTransferCharge: 1600,
-    currency: "THB",
-    isActive: true,
-    sortOrder: 0,
-    description: "Standard Van 2,000 THB; Private Car 1,600 THB",
-  },
-  {
-    zoneName: "Ao Por, Layan, Airport",
-    morningPickupTime: "07:15",
-    afternoonPickupTime: "12:15",
-    morningPierArrival: "08:30 AM",
-    afternoonPierArrival: "12:30 PM",
-    surchargeAmount: 2000,
-    surchargeUnit: "PER_BOOKING",
-    hasPrivateTransfer: true,
-    privateTransferCharge: 1600,
-    currency: "THB",
-    isActive: true,
-    sortOrder: 1,
-    description: "Standard Van 2,000 THB; Private Car 1,600 THB",
-  },
-  {
-    zoneName: "Laguna, Bangtao, Surin Beach",
-    morningPickupTime: "07:30",
-    afternoonPickupTime: "12:00",
-    morningPierArrival: "08:30 AM",
-    afternoonPierArrival: "12:30 PM",
-    surchargeAmount: 250,
-    surchargeUnit: "PER_PERSON",
-    hasPrivateTransfer: true,
-    privateTransferCharge: 1600,
-    currency: "THB",
-    isActive: true,
-    sortOrder: 2,
-    description: "250 THB / Person; Private Car 1,600 THB",
-  },
-  {
-    zoneName: "Kamala, Naka Lay",
-    morningPickupTime: "07:15",
-    afternoonPickupTime: "12:15",
-    morningPierArrival: "08:30 AM",
-    afternoonPierArrival: "12:30 PM",
-    surchargeAmount: 250,
-    surchargeUnit: "PER_PERSON",
-    hasPrivateTransfer: true,
-    privateTransferCharge: 1600,
-    currency: "THB",
-    isActive: true,
-    sortOrder: 3,
-    description: "250 THB / Person; Private Car 1,600 THB",
-  },
-  {
-    zoneName: "Cape Panwa, Ao Yon",
-    morningPickupTime: "07:30",
-    afternoonPickupTime: "12:30",
-    morningPierArrival: "08:30 AM",
-    afternoonPierArrival: "12:30 PM",
-    surchargeAmount: 250,
-    surchargeUnit: "PER_PERSON",
-    hasPrivateTransfer: true,
-    privateTransferCharge: 1600,
-    currency: "THB",
-    isActive: true,
-    sortOrder: 4,
-    description: "250 THB / Person; Private Car 1,600 THB",
-  },
-  {
-    zoneName: "Rawai, Nai Harn, Sai Yuan",
-    morningPickupTime: "07:30",
-    afternoonPickupTime: "12:30",
-    morningPierArrival: "08:30 AM",
-    afternoonPierArrival: "12:30 PM",
-    surchargeAmount: 250,
-    surchargeUnit: "PER_PERSON",
-    hasPrivateTransfer: true,
-    privateTransferCharge: 1600,
-    currency: "THB",
-    isActive: true,
-    sortOrder: 5,
-    description: "250 THB / Person; Private Car 1,600 THB",
-  },
-  {
-    zoneName: "Boat Lagoon, Leam Hin, Koh Kaew",
-    morningPickupTime: "08:30",
-    afternoonPickupTime: "13:30",
-    morningPierArrival: "08:30 AM",
-    afternoonPierArrival: "12:30 PM",
-    surchargeAmount: 0,
-    surchargeUnit: "PER_BOOKING",
-    hasPrivateTransfer: true,
-    privateTransferCharge: 1600,
-    currency: "THB",
-    isActive: true,
-    sortOrder: 6,
-    description: "Free Included Transfer; Private Car 1,600 THB",
-  },
-  {
-    zoneName: "Patong, Kalim, Tri Trang",
-    morningPickupTime: "07:30",
-    afternoonPickupTime: "12:30",
-    morningPierArrival: "08:30 AM",
-    afternoonPierArrival: "12:30 PM",
-    surchargeAmount: 0,
-    surchargeUnit: "PER_BOOKING",
-    hasPrivateTransfer: true,
-    privateTransferCharge: 1600,
-    currency: "THB",
-    isActive: true,
-    sortOrder: 7,
-    description: "Free Included Transfer; Private Car 1,600 THB",
-  },
-  {
-    zoneName: "Kata, Karon",
-    morningPickupTime: "07:15",
-    afternoonPickupTime: "12:15",
-    morningPierArrival: "08:30 AM",
-    afternoonPierArrival: "12:30 PM",
-    surchargeAmount: 0,
-    surchargeUnit: "PER_BOOKING",
-    hasPrivateTransfer: true,
-    privateTransferCharge: 1600,
-    currency: "THB",
-    isActive: true,
-    sortOrder: 8,
-    description: "Free Included Transfer; Private Car 1,600 THB",
-  },
-  {
-    zoneName: "Chalong",
-    morningPickupTime: "07:45",
-    afternoonPickupTime: "12:45",
-    morningPierArrival: "08:30 AM",
-    afternoonPierArrival: "12:30 PM",
-    surchargeAmount: 0,
-    surchargeUnit: "PER_BOOKING",
-    hasPrivateTransfer: true,
-    privateTransferCharge: 1600,
-    currency: "THB",
-    isActive: true,
-    sortOrder: 9,
-    description: "Free Included Transfer; Private Car 1,600 THB",
-  },
-  {
-    zoneName: "Phuket Town, Rassada",
-    morningPickupTime: "08:00",
-    afternoonPickupTime: "13:00",
-    morningPierArrival: "08:30 AM",
-    afternoonPierArrival: "12:30 PM",
-    surchargeAmount: 0,
-    surchargeUnit: "PER_BOOKING",
-    hasPrivateTransfer: true,
-    privateTransferCharge: 1600,
-    currency: "THB",
-    isActive: true,
-    sortOrder: 10,
-    description: "Free Included Transfer; Private Car 1,600 THB",
-  },
-  {
-    zoneName: "Siray Bay",
-    morningPickupTime: "08:00",
-    afternoonPickupTime: "13:00",
-    morningPierArrival: "08:30 AM",
-    afternoonPierArrival: "12:30 PM",
-    surchargeAmount: 0,
-    surchargeUnit: "PER_BOOKING",
-    hasPrivateTransfer: true,
-    privateTransferCharge: 1600,
-    currency: "THB",
-    isActive: true,
-    sortOrder: 11,
-    description: "Free Included Transfer; Private Car 1,600 THB",
-  },
-];
 
 export function AquaThrillSessionZoneSection({
   sessions,
@@ -219,6 +42,7 @@ export function AquaThrillSessionZoneSection({
   // Zone Modal State
   const [zoneModalOpen, setZoneModalOpen] = React.useState(false);
   const [editingZoneId, setEditingZoneId] = React.useState<string | null>(null);
+  const [zoneSearchQuery, setZoneSearchQuery] = React.useState("");
   const [zoneForm, setZoneForm] = React.useState<{
     zoneName: string;
     morningPickupTime: string;
@@ -308,17 +132,25 @@ export function AquaThrillSessionZoneSection({
   // --- Zone Handlers ---
   const handleOpenAddZone = () => {
     setEditingZoneId(null);
+    setZoneSearchQuery("");
+
+    // Find first zone from predefined list that is not yet added
+    const alreadyAddedNames = new Set(zones.map((z) => z.zoneName.toLowerCase().trim()));
+    const firstAvailable = AQUATHRILL_PREDEFINED_ZONES.find(
+      (pz) => !alreadyAddedNames.has(pz.zoneName.toLowerCase().trim())
+    ) || AQUATHRILL_PREDEFINED_ZONES[0];
+
     setZoneForm({
-      zoneName: "",
-      morningPickupTime: "07:30",
-      afternoonPickupTime: "12:30",
-      morningPierArrival: "08:30 AM",
-      afternoonPierArrival: "12:30 PM",
-      surchargeAmount: 0,
-      surchargeUnit: "PER_BOOKING",
-      hasPrivateTransfer: true,
-      privateTransferCharge: 1600,
-      description: "",
+      zoneName: firstAvailable.zoneName,
+      morningPickupTime: firstAvailable.morningPickupTime,
+      afternoonPickupTime: firstAvailable.afternoonPickupTime,
+      morningPierArrival: firstAvailable.morningPierArrival,
+      afternoonPierArrival: firstAvailable.afternoonPierArrival,
+      surchargeAmount: firstAvailable.surchargeAmount,
+      surchargeUnit: firstAvailable.surchargeUnit,
+      hasPrivateTransfer: firstAvailable.hasPrivateTransfer,
+      privateTransferCharge: firstAvailable.privateTransferCharge,
+      description: firstAvailable.description,
       isActive: true,
     });
     setZoneModalOpen(true);
@@ -326,6 +158,7 @@ export function AquaThrillSessionZoneSection({
 
   const handleOpenEditZone = (zone: AquaThrillPickupZoneItem) => {
     setEditingZoneId(zone.id);
+    setZoneSearchQuery("");
     setZoneForm({
       zoneName: zone.zoneName,
       morningPickupTime: zone.morningPickupTime || "07:30",
@@ -342,9 +175,40 @@ export function AquaThrillSessionZoneSection({
     setZoneModalOpen(true);
   };
 
+  const handleSelectPredefinedZone = (selectedName: string) => {
+    const predefined = AQUATHRILL_PREDEFINED_ZONES.find((pz) => pz.zoneName === selectedName);
+    if (!predefined) return;
+
+    setZoneForm((prev) => ({
+      ...prev,
+      zoneName: predefined.zoneName,
+      morningPickupTime: predefined.morningPickupTime,
+      afternoonPickupTime: predefined.afternoonPickupTime,
+      morningPierArrival: predefined.morningPierArrival,
+      afternoonPierArrival: predefined.afternoonPierArrival,
+      surchargeAmount: predefined.surchargeAmount,
+      surchargeUnit: predefined.surchargeUnit,
+      hasPrivateTransfer: predefined.hasPrivateTransfer,
+      privateTransferCharge: predefined.privateTransferCharge,
+      description: predefined.description,
+    }));
+  };
+
   const handleSaveZone = (e: React.FormEvent) => {
     e.preventDefault();
     if (!zoneForm.zoneName.trim()) return;
+
+    // Check duplicate zone if adding new zone, or changing name in edit mode
+    const isDuplicate = zones.some(
+      (z) =>
+        z.id !== editingZoneId &&
+        z.zoneName.toLowerCase().trim() === zoneForm.zoneName.toLowerCase().trim()
+    );
+
+    if (isDuplicate) {
+      alert(`The zone "${zoneForm.zoneName}" is already added to this tour.`);
+      return;
+    }
 
     if (editingZoneId) {
       onZonesChange(
@@ -395,9 +259,21 @@ export function AquaThrillSessionZoneSection({
   };
 
   const handleLoadScheduleDefaults = () => {
-    const loaded: AquaThrillPickupZoneItem[] = DEFAULT_SCHEDULE_PRESETS.map((preset, idx) => ({
-      ...preset,
+    const loaded: AquaThrillPickupZoneItem[] = AQUATHRILL_PREDEFINED_ZONES.map((preset, idx) => ({
       id: `zone-preset-${idx}-${Date.now()}`,
+      zoneName: preset.zoneName,
+      morningPickupTime: preset.morningPickupTime,
+      afternoonPickupTime: preset.afternoonPickupTime,
+      morningPierArrival: preset.morningPierArrival,
+      afternoonPierArrival: preset.afternoonPierArrival,
+      surchargeAmount: preset.surchargeAmount,
+      surchargeUnit: preset.surchargeUnit,
+      hasPrivateTransfer: preset.hasPrivateTransfer,
+      privateTransferCharge: preset.privateTransferCharge,
+      currency: currency || "THB",
+      isActive: true,
+      sortOrder: idx,
+      description: preset.description,
     }));
     onZonesChange(loaded);
   };
@@ -491,7 +367,7 @@ export function AquaThrillSessionZoneSection({
                 onClick={handleLoadScheduleDefaults}
                 className="text-xs border-[#E5EAED] text-[#176779]"
               >
-                Load Official Client Schedule (12 Zones)
+                Load Official Client Schedule (11 Zones)
               </Button>
             )}
             <Button
@@ -508,7 +384,7 @@ export function AquaThrillSessionZoneSection({
 
         {zones.length === 0 ? (
           <div className="rounded-xl border border-dashed border-[#DDE3E6] p-4 text-center text-xs text-[#74818A]">
-            No pickup zones configured. Click &quot;Load Official Client Schedule&quot; to auto-populate the client-verified reference schedule.
+            No pickup zones configured. Click &quot;Load Official Client Schedule&quot; or &quot;Add Zone&quot; to configure zones.
           </div>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-[#E5EAED]">
@@ -644,96 +520,202 @@ export function AquaThrillSessionZoneSection({
       <Dialog
         isOpen={zoneModalOpen}
         onClose={() => setZoneModalOpen(false)}
-        title={editingZoneId ? "Edit Pickup Zone" : "Add Pickup Zone"}
+        title={editingZoneId ? "Edit Pickup Zone" : "Select Pickup Area / Zone"}
         size="md"
       >
-        <form onSubmit={handleSaveZone} className="space-y-3 pt-2">
-          <div>
-            <label className="block text-xs font-semibold text-[#18282A] mb-1">Area / Zone Name *</label>
-            <Input
-              value={zoneForm.zoneName}
-              onChange={(e) => setZoneForm((prev) => ({ ...prev, zoneName: e.target.value }))}
-              placeholder="e.g. Patong, Kata, Rawai"
-              required
-              className="h-9 text-xs"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-[#18282A] mb-1">Morning Pickup Time</label>
-              <Input
-                value={zoneForm.morningPickupTime}
-                onChange={(e) => setZoneForm((prev) => ({ ...prev, morningPickupTime: e.target.value }))}
-                placeholder="07:30"
-                className="h-9 text-xs font-mono"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#18282A] mb-1">Afternoon Pickup Time</label>
-              <Input
-                value={zoneForm.afternoonPickupTime}
-                onChange={(e) => setZoneForm((prev) => ({ ...prev, afternoonPickupTime: e.target.value }))}
-                placeholder="12:30"
-                className="h-9 text-xs font-mono"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-[#18282A] mb-1">Standard Surcharge (THB)</label>
-              <Input
-                type="number"
-                min={0}
-                value={zoneForm.surchargeAmount}
-                onChange={(e) => setZoneForm((prev) => ({ ...prev, surchargeAmount: Number(e.target.value) }))}
-                className="h-9 text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#18282A] mb-1">Charge Unit</label>
-              <select
-                value={zoneForm.surchargeUnit}
-                onChange={(e) => setZoneForm((prev) => ({ ...prev, surchargeUnit: e.target.value as any }))}
-                className="w-full h-9 px-3 text-xs border border-[#E5EAED] rounded-xl bg-white focus:ring-1 focus:ring-[#176779]"
-              >
-                <option value="PER_BOOKING">Per Booking / Van</option>
-                <option value="PER_PERSON">Per Person</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="pt-2 border-t border-[#EEF2F3]">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={zoneForm.hasPrivateTransfer}
-                onChange={(e) => setZoneForm((prev) => ({ ...prev, hasPrivateTransfer: e.target.checked }))}
-                className="rounded text-[#176779] focus:ring-[#176779]"
-              />
-              <span className="text-xs font-semibold text-[#18282A]">Private Car Transfer Option Available</span>
+        <form onSubmit={handleSaveZone} className="space-y-4 pt-2">
+          {/* Predefined Zone Selection Dropdown */}
+          <div className="space-y-2">
+            <label className="block text-xs font-semibold text-[#18282A]">
+              Select Pickup Area / Zone *
             </label>
-            {zoneForm.hasPrivateTransfer && (
-              <div className="mt-2 pl-6">
-                <label className="block text-[11px] text-[#74818A] mb-1">Private Transfer Fee (THB)</label>
+
+            {/* Search filter for predefined zones */}
+            <div className="relative">
+              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#74818A]" />
+              <input
+                type="text"
+                value={zoneSearchQuery}
+                onChange={(e) => setZoneSearchQuery(e.target.value)}
+                placeholder="Search area (e.g. Patong, Kata, Maikhao)..."
+                className="w-full h-8 pl-8 pr-3 text-xs border border-[#E5EAED] rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#176779]"
+              />
+            </div>
+
+            {/* Dropdown select */}
+            <CustomSelect<string>
+              value={zoneForm.zoneName}
+              onChange={(val) => handleSelectPredefinedZone(val)}
+              searchable={true}
+              searchPlaceholder="Search pickup zone (Patong, Kata, Laguna...)"
+              options={AQUATHRILL_PREDEFINED_ZONES.map((pz) => {
+                const isAlreadyAdded = zones.some(
+                  (z) =>
+                    z.id !== editingZoneId &&
+                    z.zoneName.toLowerCase().trim() === pz.zoneName.toLowerCase().trim()
+                );
+                return {
+                  value: pz.zoneName,
+                  label: `${pz.zoneName} (${pz.chargeDisplay})${isAlreadyAdded ? " — [Added]" : ""}`,
+                  disabled: isAlreadyAdded,
+                };
+              })}
+              data-testid="select-pickup-zone-dropdown"
+            />
+            <p className="text-[11px] text-[#74818A]">
+              Selecting a predefined zone automatically fills pickup times, standard transfer charges, and private transfer rules.
+            </p>
+          </div>
+
+          {/* Auto-populated details card */}
+          <div className="rounded-xl border border-[#E5EAED] bg-[#F8FAFB] p-3.5 space-y-3">
+            <div className="flex items-center justify-between pb-2 border-b border-[#E5EAED]">
+              <span className="text-xs font-bold text-[#18282A] flex items-center gap-1.5">
+                <MapPin className="h-3.5 w-3.5 text-[#176779]" />
+                <span>{zoneForm.zoneName}</span>
+              </span>
+              <span
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                  zoneForm.surchargeAmount === 0
+                    ? "bg-emerald-100 text-emerald-800"
+                    : "bg-amber-100 text-amber-800"
+                }`}
+              >
+                {zoneForm.surchargeAmount === 0
+                  ? "Standard: FREE"
+                  : `Standard: +${formatPrice(zoneForm.surchargeAmount, currency)} ${
+                      zoneForm.surchargeUnit === "PER_PERSON" ? "/ Pax" : "/ Van"
+                    }`}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block text-[11px] font-medium text-[#74818A] mb-1">
+                  Morning Pickup Time
+                </label>
+                <Input
+                  value={zoneForm.morningPickupTime}
+                  onChange={(e) =>
+                    setZoneForm((prev) => ({ ...prev, morningPickupTime: e.target.value }))
+                  }
+                  placeholder="07:30"
+                  className="h-8 text-xs font-mono bg-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-[#74818A] mb-1">
+                  Afternoon Pickup Time
+                </label>
+                <Input
+                  value={zoneForm.afternoonPickupTime}
+                  onChange={(e) =>
+                    setZoneForm((prev) => ({ ...prev, afternoonPickupTime: e.target.value }))
+                  }
+                  placeholder="12:30"
+                  className="h-8 text-xs font-mono bg-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block text-[11px] font-medium text-[#74818A] mb-1">
+                  Standard Surcharge (THB)
+                </label>
                 <Input
                   type="number"
                   min={0}
-                  value={zoneForm.privateTransferCharge}
-                  onChange={(e) => setZoneForm((prev) => ({ ...prev, privateTransferCharge: Number(e.target.value) }))}
-                  className="h-8 text-xs w-48"
+                  value={zoneForm.surchargeAmount}
+                  onChange={(e) =>
+                    setZoneForm((prev) => ({ ...prev, surchargeAmount: Number(e.target.value) }))
+                  }
+                  className="h-8 text-xs bg-white font-semibold"
                 />
               </div>
-            )}
+              <div>
+                <label className="block text-[11px] font-medium text-[#74818A] mb-1">
+                  Charge Unit
+                </label>
+                <CustomSelect<"PER_BOOKING" | "PER_PERSON" | "PER_VEHICLE">
+                  value={zoneForm.surchargeUnit}
+                  onChange={(val) =>
+                    setZoneForm((prev) => ({ ...prev, surchargeUnit: val }))
+                  }
+                  options={[
+                    { value: "PER_BOOKING", label: "FREE / Per Booking" },
+                    { value: "PER_PERSON", label: "Per Person" },
+                    { value: "PER_VEHICLE", label: "Per Van" },
+                  ]}
+                  data-testid="select-surcharge-unit"
+                />
+              </div>
+            </div>
+
+            {/* Private Transfer Settings */}
+            <div className="pt-2 border-t border-[#E5EAED] space-y-2">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="hasPrivateTransfer"
+                  checked={zoneForm.hasPrivateTransfer}
+                  onCheckedChange={(checked) =>
+                    setZoneForm((prev) => ({ ...prev, hasPrivateTransfer: Boolean(checked) }))
+                  }
+                />
+                <label
+                  htmlFor="hasPrivateTransfer"
+                  className="text-xs font-semibold text-[#18282A] cursor-pointer"
+                >
+                  Private Transfer Option Available
+                </label>
+              </div>
+
+              {zoneForm.hasPrivateTransfer && (
+                <div className="flex items-center gap-3 pl-6">
+                  <div className="flex-1">
+                    <label className="block text-[10px] text-[#74818A] mb-0.5">
+                      Private Transfer Fee (THB)
+                    </label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={zoneForm.privateTransferCharge}
+                      onChange={(e) =>
+                        setZoneForm((prev) => ({
+                          ...prev,
+                          privateTransferCharge: Number(e.target.value),
+                        }))
+                      }
+                      className="h-8 text-xs bg-white"
+                    />
+                  </div>
+                  <div className="flex-1 pt-3 text-[11px] text-[#176779] font-medium">
+                    {zoneForm.privateTransferCharge === 2000
+                      ? "THB 2,000 / Van (Maikhao / Ao Por / Airport)"
+                      : "THB 1,600 / Car (Standard Areas)"}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-[#EEF2F3]">
-            <Button type="button" variant="outline" size="sm" onClick={() => setZoneModalOpen(false)} className="text-xs">
+          <div className="flex justify-end gap-2 pt-2 border-t border-[#EEF2F3]">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setZoneModalOpen(false)}
+              className="text-xs"
+            >
               Cancel
             </Button>
-            <Button type="submit" size="sm" className="bg-[#176779] text-white hover:bg-[#135564] text-xs font-semibold">
-              Save Zone
+            <Button
+              type="submit"
+              size="sm"
+              data-testid="save-pickup-zone-modal-btn"
+              className="bg-[#176779] text-white hover:bg-[#135564] text-xs font-semibold"
+            >
+              {editingZoneId ? "Update Zone" : "Add Zone"}
             </Button>
           </div>
         </form>

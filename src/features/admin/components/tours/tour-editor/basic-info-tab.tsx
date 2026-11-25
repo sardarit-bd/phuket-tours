@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { CustomSelect } from "@/components/ui/custom-select";
 
 export interface BasicInfoFormData {
@@ -216,13 +217,13 @@ export function BasicInfoTab({
             <p className="text-[11px] text-[#74818A] mb-1.5">
               Describe the tour experience, highlights and what guests can expect.
             </p>
-            <textarea
+            <Textarea
               id="tour-form-description"
               rows={4}
               value={data.description}
               onChange={(e) => onChange({ description: e.target.value })}
               placeholder="Describe the tour experience, highlights and what guests can expect..."
-              className="w-full rounded-xl border border-[#E5EAED] bg-white px-3.5 py-2.5 text-xs text-[#18282A] placeholder:text-[#A0AEC0] focus:border-[#176779] focus:outline-none focus:ring-1 focus:ring-[#176779] transition-all resize-y"
+              className="resize-y"
               data-testid="tour-form-description-input"
             />
           </div>

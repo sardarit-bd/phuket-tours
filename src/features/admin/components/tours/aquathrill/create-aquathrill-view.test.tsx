@@ -56,6 +56,17 @@ describe("AquaThrill Creation Multi-Step Wizard", () => {
     ]);
   });
 
+  it("navigates directly to Tours Management and does not link to Select Tour Type", () => {
+    render(<CreateAquathrillView />);
+
+    const backLink = screen.getByRole("link", { name: /Back to Tours Management/i });
+    expect(backLink).toBeInTheDocument();
+    expect(backLink).toHaveAttribute("href", "/dashboard/admin/tours");
+
+    expect(screen.queryByText(/Back to Tour Type Selection/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Back to Tour Type Selection/i })).not.toBeInTheDocument();
+  });
+
   it("renders Step 1 initially and hides other step forms", () => {
     render(<CreateAquathrillView />);
 

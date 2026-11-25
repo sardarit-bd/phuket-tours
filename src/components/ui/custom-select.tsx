@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Check } from "lucide-react";
+import { ChevronDown, Check, Search, X, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface SelectOption<T extends string | number = string | number> {
@@ -29,6 +29,12 @@ export interface CustomSelectProps<T extends string | number = string | number> 
   align?: "left" | "right";
   disabled?: boolean;
   usePortal?: boolean;
+  searchable?: boolean;
+  searchPlaceholder?: string;
+  clearable?: boolean;
+  onClear?: () => void;
+  isLoading?: boolean;
+  emptyMessage?: string;
   "aria-label"?: string;
   "aria-labelledby"?: string;
   "data-testid"?: string;
@@ -80,6 +86,12 @@ export function CustomSelect<T extends string | number = string | number>({
   align = "left",
   disabled = false,
   usePortal = false,
+  searchable = false,
+  searchPlaceholder = "Search...",
+  clearable = false,
+  onClear,
+  isLoading = false,
+  emptyMessage = "No options found",
   "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledBy,
   "data-testid": dataTestId,
@@ -92,6 +104,7 @@ export function CustomSelect<T extends string | number = string | number>({
   const currentValue = isControlled ? controlledValue : internalValue;
 
   const [isOpen, setIsOpen] = React.useState(false);
+  const [searchQuery, setSearchQuery] = React.useState("");
   const isClient = React.useSyncExternalStore(emptySubscribe, () => true, () => false);
   const [highlightedIndex, setHighlightedIndex] = React.useState(-1);
   const [openUpwards, setOpenUpwards] = React.useState(false);
@@ -104,6 +117,13 @@ export function CustomSelect<T extends string | number = string | number>({
   const containerRef = React.useRef<HTMLDivElement>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const menuRef = React.useRef<HTMLUListElement>(null);
+  const searchInputRef = React.useRef<HTMLInputElement>(null);
+
+  const filteredOptions = React.useMemo(() => {
+    if (!searchable || !searchQuery.trim()) return options;
+    const query = searchQuery.toLowerCase().trim();
+    return options.filter((opt) => opt.label.toLowerCase().includes(query));
+  }, [options, searchable, searchQuery]);
 
   const selectedOption = options.find((opt) => opt.value === currentValue);
 
@@ -140,12 +160,26 @@ export function CustomSelect<T extends string | number = string | number>({
     if (disabled) return;
     if (!isOpen) {
       updateDirection();
-      const currentIndex = options.findIndex((opt) => opt.value === currentValue);
+      setSearchQuery("");
+      const currentIndex = filteredOptions.findIndex((opt) => opt.value === currentValue);
       setHighlightedIndex(currentIndex >= 0 ? currentIndex : 0);
       setIsOpen(true);
+      if (searchable) {
+        setTimeout(() => searchInputRef.current?.focus(), 50);
+      }
     } else {
       setIsOpen(false);
     }
+  };
+
+  const handleClear = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (!isControlled) {
+      setInternalValue(undefined);
+    }
+    onChange?.(undefined as unknown as T);
+    onClear?.();
   };
 
   // Close when clicking outside
@@ -347,29 +381,46 @@ export function CustomSelect<T extends string | number = string | number>({
           triggerClassName
         )}
       >
-        <span className={cn("truncate", currentSize.text)}>
+        <span className={cn("truncate flex-1 text-left", currentSize.text)}>
           {selectedOption ? selectedOption.label : placeholder}
         </span>
-        <ChevronDown
-          className={cn(
-            "pointer-events-none absolute text-[#74818A] transition-transform duration-200",
-            currentSize.icon,
-            isOpen && "rotate-180 text-[#176779]"
+        <div className="flex items-center gap-1 shrink-0 ml-1.5">
+          {clearable && selectedOption && !disabled && (
+            <span
+              role="button"
+              tabIndex={0}
+              aria-label="Clear selection"
+              onClick={handleClear}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  handleClear(e as unknown as React.MouseEvent);
+                }
+              }}
+              className="p-0.5 rounded-full hover:bg-slate-100 text-[#74818A] hover:text-[#18282A] transition-colors"
+            >
+              <X className="h-3.5 w-3.5" />
+            </span>
           )}
-          aria-hidden="true"
-        />
+          {isLoading ? (
+            <Loader2 className="h-3.5 w-3.5 text-[#176779] animate-spin" />
+          ) : (
+            <ChevronDown
+              className={cn(
+                "pointer-events-none text-[#74818A] transition-transform duration-200",
+                currentSize.icon,
+                isOpen && "rotate-180 text-[#176779]"
+              )}
+              aria-hidden="true"
+            />
+          )}
+        </div>
       </button>
 
       {/* Dropdown Menu Listbox */}
       {isOpen &&
         (usePortal && isClient && typeof document !== "undefined" ? (
           createPortal(
-            <ul
-              ref={menuRef}
-              id={`${id}-menu`}
-              role="listbox"
-              tabIndex={-1}
-              aria-labelledby={ariaLabelledBy || id}
+            <div
               style={{
                 position: "fixed",
                 top: portalCoords.top,
@@ -378,118 +429,191 @@ export function CustomSelect<T extends string | number = string | number>({
                 zIndex: 9999,
               }}
               className={cn(
-                "z-50 min-w-full w-max max-w-[280px] max-h-60 overflow-y-auto rounded-xl border border-[#E5EAED] bg-white p-1 shadow-xl shadow-slate-900/10 focus:outline-none",
+                "z-50 min-w-full w-max max-w-[320px] rounded-xl border border-[#E5EAED] bg-white shadow-xl shadow-slate-900/10 focus:outline-none overflow-hidden",
                 menuClassName
               )}
             >
-              {options.map((opt, index) => {
-                const isSelected = opt.value === currentValue;
-                const isHighlighted = index === highlightedIndex;
-
-                return (
-                  <li
-                    key={String(opt.value)}
-                    id={`${id}-option-${index}`}
-                    role="option"
-                    aria-selected={isSelected}
-                    aria-disabled={opt.disabled}
-                    onClick={() => {
-                      if (!opt.disabled) {
-                        handleSelectOption(opt.value);
-                      }
-                    }}
-                    onMouseEnter={() => {
-                      if (!opt.disabled) {
-                        setHighlightedIndex(index);
-                      }
-                    }}
-                    className={cn(
-                      "group flex items-center justify-between gap-2.5 font-medium transition-colors cursor-pointer select-none outline-none",
-                      currentSize.option,
-                      opt.disabled && "opacity-40 cursor-not-allowed",
-                      isSelected
-                        ? "bg-[#E8F8F5] text-[#176779] font-semibold"
-                        : isHighlighted
-                        ? "bg-[#F8FAFB] text-[#18282A]"
-                        : "text-[#5C6C6E] hover:bg-[#F8FAFB] hover:text-[#18282A]"
-                    )}
-                  >
-                    <div className="flex items-center gap-2 truncate">
-                      {opt.icon && <span className="shrink-0">{opt.icon}</span>}
-                      <span className="truncate">{opt.label}</span>
-                    </div>
-                    {isSelected && (
-                      <Check
-                        className="h-3.5 w-3.5 text-[#176779] shrink-0 ml-1.5"
-                        aria-hidden="true"
-                      />
-                    )}
+              {searchable && (
+                <div className="p-2 border-b border-[#E5EAED] bg-slate-50/70">
+                  <div className="relative">
+                    <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#74818A]" />
+                    <input
+                      ref={searchInputRef}
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => {
+                        setSearchQuery(e.target.value);
+                        setHighlightedIndex(0);
+                      }}
+                      placeholder={searchPlaceholder}
+                      className="w-full h-8 pl-8 pr-3 text-xs border border-[#E5EAED] rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-[#176779]"
+                      onClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => {
+                        if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter") {
+                          handleKeyDown(e as unknown as React.KeyboardEvent<HTMLButtonElement>);
+                        }
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+              <ul
+                ref={menuRef}
+                id={`${id}-menu`}
+                role="listbox"
+                tabIndex={-1}
+                aria-labelledby={ariaLabelledBy || id}
+                className="max-h-60 overflow-y-auto p-1 focus:outline-none"
+              >
+                {filteredOptions.length === 0 ? (
+                  <li className="px-3 py-3 text-center text-xs text-[#74818A] italic">
+                    {emptyMessage}
                   </li>
-                );
-              })}
-            </ul>,
+                ) : (
+                  filteredOptions.map((opt, index) => {
+                    const isSelected = opt.value === currentValue;
+                    const isHighlighted = index === highlightedIndex;
+
+                    return (
+                      <li
+                        key={String(opt.value)}
+                        id={`${id}-option-${index}`}
+                        role="option"
+                        aria-selected={isSelected}
+                        aria-disabled={opt.disabled}
+                        onClick={() => {
+                          if (!opt.disabled) {
+                            handleSelectOption(opt.value);
+                          }
+                        }}
+                        onMouseEnter={() => {
+                          if (!opt.disabled) {
+                            setHighlightedIndex(index);
+                          }
+                        }}
+                        className={cn(
+                          "group flex items-center justify-between gap-2.5 font-medium transition-colors cursor-pointer select-none outline-none",
+                          currentSize.option,
+                          opt.disabled && "opacity-40 cursor-not-allowed",
+                          isSelected
+                            ? "bg-[#E8F8F5] text-[#176779] font-semibold"
+                            : isHighlighted
+                            ? "bg-[#F8FAFB] text-[#18282A]"
+                            : "text-[#5C6C6E] hover:bg-[#F8FAFB] hover:text-[#18282A]"
+                        )}
+                      >
+                        <div className="flex items-center gap-2 truncate">
+                          {opt.icon && <span className="shrink-0">{opt.icon}</span>}
+                          <span className="truncate">{opt.label}</span>
+                        </div>
+                        {isSelected && (
+                          <Check
+                            className="h-3.5 w-3.5 text-[#176779] shrink-0 ml-1.5"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </li>
+                    );
+                  })
+                )}
+              </ul>
+            </div>,
             document.body
           )
         ) : (
-          <ul
-            ref={menuRef}
-            id={`${id}-menu`}
-            role="listbox"
-            tabIndex={-1}
-            aria-labelledby={ariaLabelledBy || id}
+          <div
             className={cn(
-              "absolute z-50 min-w-full w-max max-w-[280px] max-h-60 overflow-y-auto rounded-xl border border-[#E5EAED] bg-white p-1 shadow-lg shadow-slate-900/10 focus:outline-none",
+              "absolute z-50 min-w-full w-max max-w-[320px] rounded-xl border border-[#E5EAED] bg-white shadow-lg shadow-slate-900/10 focus:outline-none overflow-hidden",
               openUpwards ? "bottom-full mb-1.5" : "top-full mt-1.5",
               align === "right" ? "right-0" : "left-0",
               menuClassName
             )}
           >
-            {options.map((opt, index) => {
-              const isSelected = opt.value === currentValue;
-              const isHighlighted = index === highlightedIndex;
-
-              return (
-                <li
-                  key={String(opt.value)}
-                  id={`${id}-option-${index}`}
-                  role="option"
-                  aria-selected={isSelected}
-                  aria-disabled={opt.disabled}
-                  onClick={() => {
-                    if (!opt.disabled) {
-                      handleSelectOption(opt.value);
-                    }
-                  }}
-                  onMouseEnter={() => {
-                    if (!opt.disabled) {
-                      setHighlightedIndex(index);
-                    }
-                  }}
-                  className={cn(
-                    "group flex items-center justify-between gap-2.5 font-medium transition-colors cursor-pointer select-none outline-none",
-                    currentSize.option,
-                    opt.disabled && "opacity-40 cursor-not-allowed",
-                    isSelected
-                      ? "bg-[#E8F8F5] text-[#176779] font-semibold"
-                      : isHighlighted
-                      ? "bg-[#F8FAFB] text-[#18282A]"
-                      : "text-[#5C6C6E] hover:bg-[#F8FAFB] hover:text-[#18282A]"
-                  )}
-                >
-                  <div className="flex items-center gap-2 truncate">
-                    {opt.icon && <span className="shrink-0">{opt.icon}</span>}
-                    <span className="truncate">{opt.label}</span>
-                  </div>
-                  {isSelected && (
-                    <Check
-                      className="h-3.5 w-3.5 text-[#176779] shrink-0 ml-1.5"
-                      aria-hidden="true"
-                    />
-                  )}
+            {searchable && (
+              <div className="p-2 border-b border-[#E5EAED] bg-slate-50/70">
+                <div className="relative">
+                  <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#74818A]" />
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setHighlightedIndex(0);
+                    }}
+                    placeholder={searchPlaceholder}
+                    className="w-full h-8 pl-8 pr-3 text-xs border border-[#E5EAED] rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-[#176779]"
+                    onClick={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => {
+                      if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter") {
+                        handleKeyDown(e as unknown as React.KeyboardEvent<HTMLButtonElement>);
+                      }
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+            <ul
+              ref={menuRef}
+              id={`${id}-menu`}
+              role="listbox"
+              tabIndex={-1}
+              aria-labelledby={ariaLabelledBy || id}
+              className="max-h-60 overflow-y-auto p-1 focus:outline-none"
+            >
+              {filteredOptions.length === 0 ? (
+                <li className="px-3 py-3 text-center text-xs text-[#74818A] italic">
+                  {emptyMessage}
                 </li>
-              );
-            })}
-          </ul>
+              ) : (
+                filteredOptions.map((opt, index) => {
+                  const isSelected = opt.value === currentValue;
+                  const isHighlighted = index === highlightedIndex;
+
+                  return (
+                    <li
+                      key={String(opt.value)}
+                      id={`${id}-option-${index}`}
+                      role="option"
+                      aria-selected={isSelected}
+                      aria-disabled={opt.disabled}
+                      onClick={() => {
+                        if (!opt.disabled) {
+                          handleSelectOption(opt.value);
+                        }
+                      }}
+                      onMouseEnter={() => {
+                        if (!opt.disabled) {
+                          setHighlightedIndex(index);
+                        }
+                      }}
+                      className={cn(
+                        "group flex items-center justify-between gap-2.5 font-medium transition-colors cursor-pointer select-none outline-none",
+                        currentSize.option,
+                        opt.disabled && "opacity-40 cursor-not-allowed",
+                        isSelected
+                          ? "bg-[#E8F8F5] text-[#176779] font-semibold"
+                          : isHighlighted
+                          ? "bg-[#F8FAFB] text-[#18282A]"
+                          : "text-[#5C6C6E] hover:bg-[#F8FAFB] hover:text-[#18282A]"
+                      )}
+                    >
+                      <div className="flex items-center gap-2 truncate">
+                        {opt.icon && <span className="shrink-0">{opt.icon}</span>}
+                        <span className="truncate">{opt.label}</span>
+                      </div>
+                      {isSelected && (
+                        <Check
+                          className="h-3.5 w-3.5 text-[#176779] shrink-0 ml-1.5"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </li>
+                  );
+                })
+              )}
+            </ul>
+          </div>
         ))}
     </div>
   );

@@ -170,72 +170,26 @@ export const INITIAL_AQUATHRILL_SESSIONS: AquaThrillDepartureSessionItem[] = [
   },
 ];
 
-export const INITIAL_AQUATHRILL_ZONES: AquaThrillPickupZoneItem[] = [
-  {
-    id: "zone-init-1",
-    zoneName: "Patong, Kalim, Tri Trang",
-    morningPickupTime: "07:30",
-    afternoonPickupTime: "12:30",
-    morningPierArrival: "08:30 AM",
-    afternoonPierArrival: "12:30 PM",
-    surchargeAmount: 0,
-    surchargeUnit: "PER_BOOKING",
-    hasPrivateTransfer: true,
-    privateTransferCharge: 1600,
+import { AQUATHRILL_PREDEFINED_ZONES } from "./aquathrill-predefined-zones";
+
+export const INITIAL_AQUATHRILL_ZONES: AquaThrillPickupZoneItem[] = AQUATHRILL_PREDEFINED_ZONES.map(
+  (zone, idx) => ({
+    id: `zone-init-${idx + 1}`,
+    zoneName: zone.zoneName,
+    morningPickupTime: zone.morningPickupTime,
+    afternoonPickupTime: zone.afternoonPickupTime,
+    morningPierArrival: zone.morningPierArrival,
+    afternoonPierArrival: zone.afternoonPierArrival,
+    surchargeAmount: zone.surchargeAmount,
+    surchargeUnit: zone.surchargeUnit,
+    hasPrivateTransfer: zone.hasPrivateTransfer,
+    privateTransferCharge: zone.privateTransferCharge,
     currency: "THB",
     isActive: true,
-    sortOrder: 0,
-    description: "Free round-trip transfer included",
-  },
-  {
-    id: "zone-init-2",
-    zoneName: "Kata, Karon",
-    morningPickupTime: "07:15",
-    afternoonPickupTime: "12:15",
-    morningPierArrival: "08:30 AM",
-    afternoonPierArrival: "12:30 PM",
-    surchargeAmount: 0,
-    surchargeUnit: "PER_BOOKING",
-    hasPrivateTransfer: true,
-    privateTransferCharge: 1600,
-    currency: "THB",
-    isActive: true,
-    sortOrder: 1,
-    description: "Free round-trip transfer included",
-  },
-  {
-    id: "zone-init-3",
-    zoneName: "Laguna, Bangtao, Surin Beach",
-    morningPickupTime: "07:30",
-    afternoonPickupTime: "12:00",
-    morningPierArrival: "08:30 AM",
-    afternoonPierArrival: "12:30 PM",
-    surchargeAmount: 250,
-    surchargeUnit: "PER_PERSON",
-    hasPrivateTransfer: true,
-    privateTransferCharge: 1600,
-    currency: "THB",
-    isActive: true,
-    sortOrder: 2,
-    description: "THB 250 / Person",
-  },
-  {
-    id: "zone-init-4",
-    zoneName: "Maikhao, Nai Yang, Nai Thon",
-    morningPickupTime: "07:00",
-    afternoonPickupTime: "12:00",
-    morningPierArrival: "08:30 AM",
-    afternoonPierArrival: "12:30 PM",
-    surchargeAmount: 2000,
-    surchargeUnit: "PER_BOOKING",
-    hasPrivateTransfer: true,
-    privateTransferCharge: 1600,
-    currency: "THB",
-    isActive: true,
-    sortOrder: 3,
-    description: "THB 2,000 / Van",
-  },
-];
+    sortOrder: idx,
+    description: zone.description,
+  })
+);
 
 export const INITIAL_AQUATHRILL_ITINERARY: TourItineraryItem[] = [
   {
@@ -701,7 +655,7 @@ export function CreateAquathrillView({ tourId, isEditMode = false }: CreateAquat
           <div className="flex items-center gap-2">
             <span className="rounded-full bg-[#E8F8F5] text-[#176779] px-2.5 py-0.5 text-xs font-bold flex items-center gap-1">
               <Ship className="h-3 w-3" />
-              <span>AquaThrill Speedboat Wizard</span>
+              <span>{isEditMode ? "AquaThrill Speedboat Editor" : "AquaThrill Speedboat Wizard"}</span>
             </span>
             {/* Mobile preview toggle button */}
             <Button
@@ -720,7 +674,7 @@ export function CreateAquathrillView({ tourId, isEditMode = false }: CreateAquat
         {/* Page Header */}
         <div className="border-b border-[#E5EAED] pb-3">
           <h1 className="font-outfit text-2xl sm:text-3xl font-bold tracking-tight text-[#18282A]">
-            Create AquaThrill Speedboat Tour
+            {isEditMode ? "Edit AquaThrill Speedboat Tour" : "Create AquaThrill Speedboat Tour"}
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-[#74818A]">
             Step-by-step creation wizard for speedboat packages, departure sessions, pickup zones, and rates.

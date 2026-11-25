@@ -4,6 +4,8 @@ import * as React from "react";
 import { Plus, Trash2, Ship, Clock, Users, DollarSign, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { CustomSelect } from "@/components/ui/custom-select";
 import { Dialog } from "@/components/ui/dialog";
 import { formatPrice } from "@/lib/utils";
 import type { AquaThrillBoatOptionItem } from "./aquathrill-live-preview";
@@ -341,16 +343,17 @@ export function AquaThrillBoatSection({
               <label className="block text-xs font-semibold text-[#18282A] mb-1">
                 Boat Size
               </label>
-              <select
+              <CustomSelect<string>
                 value={formData.boatSize}
-                onChange={(e) => setFormData((prev) => ({ ...prev, boatSize: e.target.value }))}
-                className="w-full h-9 px-3 text-xs border border-[#E5EAED] rounded-xl bg-white focus:ring-1 focus:ring-[#176779]"
-              >
-                <option value="12 Ft">12 Ft Speedboat</option>
-                <option value="14 Ft">14 Ft Speedboat</option>
-                <option value="17 Ft">17 Ft Speedboat</option>
-                <option value="Custom">Other / Custom</option>
-              </select>
+                onChange={(val) => setFormData((prev) => ({ ...prev, boatSize: val }))}
+                options={[
+                  { value: "12 Ft", label: "12 Ft Speedboat" },
+                  { value: "14 Ft", label: "14 Ft Speedboat" },
+                  { value: "17 Ft", label: "17 Ft Speedboat" },
+                  { value: "Custom", label: "Other / Custom" },
+                ]}
+                data-testid="select-boat-size"
+              />
             </div>
 
             <div>
@@ -441,12 +444,10 @@ export function AquaThrillBoatSection({
           </div>
 
           <div className="flex items-center gap-2 pt-2">
-            <input
-              type="checkbox"
+            <Checkbox
               id="boatIsActive"
               checked={formData.isActive}
-              onChange={(e) => setFormData((prev) => ({ ...prev, isActive: e.target.checked }))}
-              className="rounded text-[#176779] focus:ring-[#176779]"
+              onCheckedChange={(checked) => setFormData((prev) => ({ ...prev, isActive: Boolean(checked) }))}
             />
             <label htmlFor="boatIsActive" className="text-xs font-medium text-[#18282A] cursor-pointer">
               Active and bookable by customers

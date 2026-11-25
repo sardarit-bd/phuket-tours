@@ -471,26 +471,17 @@ export function CreateSireyElephantsView({
     <div className="min-h-screen bg-[#F8FAFB] py-4 sm:py-6 px-1 sm:px-2 lg:px-4" data-testid="create-sirey-elephants-page">
       <div className="mx-auto w-full max-w-[1500px] space-y-6">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Link
-              href={isEditMode ? "/dashboard/admin/tours" : "/dashboard/admin/tours/create"}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#74818A] hover:text-[#176779] transition-colors"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>{isEditMode ? "Back to Tours Management" : "Back to Tour Type Selection"}</span>
-            </Link>
-            <span className="text-slate-300">|</span>
-            <Link
-              href="/dashboard/admin/tours"
-              className="text-xs font-semibold text-[#74818A] hover:text-[#176779] transition-colors"
-            >
-              Tours Management
-            </Link>
-          </div>
+          <Link
+            href="/dashboard/admin/tours"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#74818A] hover:text-[#176779] transition-colors"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Back to Tours Management</span>
+          </Link>
 
           <span className="rounded-full bg-amber-50 text-amber-800 px-3 py-1 text-xs font-bold flex items-center gap-1.5">
             <HeartHandshake className="h-3.5 w-3.5" />
-            <span>{isEditMode ? "Edit Sirey Elephants Sanctuary" : "Sirey Elephants Sanctuary Creator"}</span>
+            <span>{isEditMode ? "Sirey Elephants Sanctuary Editor" : "Sirey Elephants Sanctuary Creator"}</span>
           </span>
         </div>
 

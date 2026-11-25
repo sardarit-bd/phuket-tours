@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Plus, Trash2, ArrowUp, ArrowDown, Clock, Compass } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import type { TourItineraryItem } from "../../../types/admin";
 
@@ -268,12 +269,11 @@ export function ItineraryTab({ itinerary, onChange }: ItineraryTabProps) {
             <label className="block text-[11px] font-semibold text-[#74818A] mb-1">
               Description
             </label>
-            <textarea
+            <Textarea
               rows={2}
               value={newDesc}
               onChange={(e) => setNewDesc(e.target.value)}
               placeholder="Describe what travelers will see, experience, or do at this stop..."
-              className="w-full rounded-xl border border-[#E5EAED] bg-white px-3 py-2 text-xs text-[#18282A] placeholder:text-[#A0AEC0] focus:border-[#176779] focus:outline-none"
               data-testid="new-itinerary-desc-input"
             />
           </div>
