@@ -18,12 +18,19 @@ import type { PricingFormData } from "../tour-editor/pricing-tab";
 import type { AvailabilityFormData } from "../tour-editor/availability-tab";
 import type { MediaFormData } from "../tour-editor/media-tab";
 import type { TourItineraryItem } from "../../../types/admin";
-import type { JetskiVariantItem } from "./create-jetski-view";
+import type { JetskiModelItem } from "./jetski-model-section";
+import type {
+  AquaThrillDepartureSessionItem,
+  AquaThrillPickupZoneItem,
+} from "../aquathrill/aquathrill-live-preview";
+import { formatPrice } from "@/lib/utils";
 
 export interface JetskiLivePreviewProps {
   basicInfo: BasicInfoFormData;
   pricing: PricingFormData;
-  jetskis: JetskiVariantItem[];
+  jetskis: JetskiModelItem[];
+  sessions?: AquaThrillDepartureSessionItem[];
+  zones?: AquaThrillPickupZoneItem[];
   itinerary: TourItineraryItem[];
   availability: AvailabilityFormData;
   media: MediaFormData;
@@ -33,13 +40,19 @@ export function JetskiLivePreview({
   basicInfo,
   pricing,
   jetskis,
+  sessions = [],
+  zones = [],
   itinerary,
   availability,
   media,
 }: JetskiLivePreviewProps) {
   const activeJetskis = jetskis.filter((j) => j.isActive);
   const coverPhoto = media.featuredImage || media.images[0] || null;
-  const lowestPrice = activeJetskis.length > 0 ? Math.min(...activeJetskis.map((j) => j.sellingPrice)) : pricing.basePrice;
+  const currency = pricing.currency || "THB";
+  const lowestPrice =
+    activeJetskis.length > 0
+      ? Math.min(...activeJetskis.map((j) => j.sellingPrice))
+      : pricing.basePrice;
 
   return (
     <div
@@ -111,7 +124,7 @@ export function JetskiLivePreview({
             </span>
             <div className="flex items-baseline gap-1 mt-0.5">
               <span className="font-outfit text-2xl font-bold text-[#18282A]">
-                {pricing.currency || "THB"} {lowestPrice.toLocaleString()}
+                {formatPrice(lowestPrice, currency)}
               </span>
               <span className="text-xs text-[#74818A]">/ jet ski</span>
             </div>
@@ -138,10 +151,10 @@ export function JetskiLivePreview({
                 >
                   <div>
                     <span className="font-semibold text-[#18282A] block">{j.name}</span>
-                    <span className="text-[10px] text-[#74818A]">{j.model} • Max {j.maxRiders} Rider{j.maxRiders > 1 ? "s" : ""}</span>
+                    <span className="text-[10px] text-[#74818A]">{j.model} • Max {j.maxCapacity} Rider{j.maxCapacity > 1 ? "s" : ""}</span>
                   </div>
                   <span className="font-bold text-[#176779]">
-                    {pricing.currency || "THB"} {j.sellingPrice.toLocaleString()}
+                    {formatPrice(j.sellingPrice, currency)}
                   </span>
                 </div>
               ))}
@@ -149,24 +162,34 @@ export function JetskiLivePreview({
           </div>
         )}
 
-        <div className="rounded-xl border border-[#EEF2F4] bg-[#F8FAFB] p-3 text-xs space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[#74818A] flex items-center gap-1.5">
-              <Calendar className="h-3.5 w-3.5 text-[#176779]" /> Daily Safari Waves:
-            </span>
-            <span className="font-semibold text-[#18282A]">
-              {(availability.scheduleDetails.timeSlots || ["09:00 AM", "01:30 PM"]).join(", ")}
-            </span>
+        {/* Departure Sessions */}
+        {sessions.length > 0 && (
+          <div className="rounded-xl border border-[#EEF2F4] bg-[#F8FAFB] p-3 text-xs space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[#74818A] flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5 text-[#176779]" /> Departure Sessions:
+              </span>
+              <span className="font-semibold text-[#18282A]">
+                {sessions.map((s) => s.departureTime).join(", ")}
+              </span>
+            </div>
           </div>
-          <div className="flex items-center justify-between">
-            <span className="text-[#74818A] flex items-center gap-1.5">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#176779]" /> Safety Escort:
-            </span>
-            <span className="font-semibold text-[#18282A]">
-              Marshal Boat &amp; Guide Included
-            </span>
+        )}
+
+        {/* What's Included Preview */}
+        {pricing.included.length > 0 && (
+          <div className="pt-2 border-t border-[#EEF2F4]">
+            <span className="text-[11px] font-bold text-[#18282A] block mb-1.5">What&apos;s Included</span>
+            <div className="space-y-1">
+              {pricing.included.slice(0, 3).map((inc, idx) => (
+                <div key={idx} className="flex items-center gap-1.5 text-[11px] text-[#5C6C6E]">
+                  <CheckCircle2 className="h-3 w-3 text-[#0E7A67] shrink-0" />
+                  <span className="truncate">{inc}</span>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

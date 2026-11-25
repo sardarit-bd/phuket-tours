@@ -752,116 +752,130 @@ function CheckoutContent() {
         <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
           {/* Left Column: Form Sections */}
           <div className="space-y-6 lg:col-span-7">
-            {/* Speedboat Variant & Charter Duration (AquaThrill / Package Tours) */}
-            {isPackageTour && tour?.packages && tour.packages.length > 0 && (
-              <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs" data-testid="package-selection-card">
-                <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
-                  <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
-                    <Anchor className="h-4 w-4 text-[#176779]" />
-                    <span>Speedboat Variant &amp; Charter Duration</span>
-                  </h2>
-                  <span className="text-[11px] font-semibold text-[#176779] bg-[#E8F8F5] px-2 py-0.5 rounded-full">
-                    Private Boat
-                  </span>
-                </div>
-                <p className="mt-2 text-xs text-[#74818A]">
-                  Select your preferred private speedboat size and charter duration. Price is per boat up to maximum passenger capacity.
-                </p>
+            {/* Speedboat / Jet Ski Variant & Charter Duration (Package Tours) */}
+            {isPackageTour && tour?.packages && tour.packages.length > 0 && (() => {
+              const isJetski =
+                tour.title?.toLowerCase().includes("jet ski") ||
+                tour.title?.toLowerCase().includes("jetski") ||
+                tour.categoryName?.toLowerCase().includes("jet ski") ||
+                tour.categoryName?.toLowerCase().includes("jetski");
 
-                <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {tour.packages.map((pkg) => {
-                    const isSelected = selectedPackage?.id === pkg.id;
-                    return (
-                      <div
-                        key={pkg.id}
-                        onClick={() => setSelectedPackageId(pkg.id)}
-                        className={`rounded-xl border p-4 cursor-pointer transition-all ${
-                          isSelected
-                            ? "border-[#176779] bg-[#E8F8F5]/30 ring-1 ring-[#176779]"
-                            : "border-[#E5EAED] bg-white hover:border-slate-300"
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <span className="text-xs font-bold text-[#18282A] block">{pkg.name}</span>
-                            <span className="text-[11px] text-[#74818A] flex items-center gap-2 mt-1">
-                              <span>Duration: {pkg.durationMinutes} min</span>
-                              <span>•</span>
-                              <span>Max {pkg.maxCapacity} Pax</span>
+              return (
+                <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs" data-testid="package-selection-card">
+                  <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
+                    <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
+                      <Anchor className="h-4 w-4 text-[#176779]" />
+                      <span>{isJetski ? "Jet Ski Model & Safari Package" : "Speedboat Variant & Charter Duration"}</span>
+                    </h2>
+                    <span className="text-[11px] font-semibold text-[#176779] bg-[#E8F8F5] px-2 py-0.5 rounded-full">
+                      {isJetski ? "Per Jet Ski" : "Private Boat"}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs text-[#74818A]">
+                    {isJetski
+                      ? "Select your preferred Jet Ski model and safari duration. Price is per vehicle (up to 2 riders per ski)."
+                      : "Select your preferred private speedboat size and charter duration. Price is per boat up to maximum passenger capacity."}
+                  </p>
+
+                  <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {tour.packages.map((pkg) => {
+                      const isSelected = selectedPackage?.id === pkg.id;
+                      return (
+                        <div
+                          key={pkg.id}
+                          onClick={() => setSelectedPackageId(pkg.id)}
+                          className={`rounded-xl border p-4 cursor-pointer transition-all ${
+                            isSelected
+                              ? "border-[#176779] bg-[#E8F8F5]/30 ring-1 ring-[#176779]"
+                              : "border-[#E5EAED] bg-white hover:border-slate-300"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <span className="text-xs font-bold text-[#18282A] block">{pkg.name}</span>
+                              <span className="text-[11px] text-[#74818A] flex items-center gap-2 mt-1">
+                                <span>Duration: {pkg.durationMinutes} min</span>
+                                <span>•</span>
+                                <span>Max {pkg.maxCapacity} {isJetski ? "Riders" : "Pax"}</span>
+                              </span>
+                            </div>
+                            <span className="text-xs font-bold text-[#176779]">
+                              {formatPrice(pkg.sellingPrice, pkg.currency || currency)}
                             </span>
                           </div>
-                          <span className="text-xs font-bold text-[#176779]">
-                            {formatPrice(pkg.sellingPrice, pkg.currency || currency)}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Passenger / Rider Count Selection for Selected Package */}
+                  <div className="mt-4 pt-4 border-t border-[#EEF2F3]">
+                    <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div>
+                          <span className="text-sm font-semibold text-[#18282A] block">
+                            {isJetski ? "Number of Riders" : "Number of Passengers"}
+                          </span>
+                          <span className="text-xs text-[#74818A] block mt-0.5">
+                            Maximum {maxPax} {isJetski ? "riders for this jet ski" : "passengers for this boat"}
+                            {selectedPackage ? ` (${selectedPackage.name})` : ""}
                           </span>
                         </div>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAdults((a) => Math.max(minPax, a - 1));
+                              if (formErrors.passengers) {
+                                setFormErrors((prev) => ({ ...prev, passengers: undefined }));
+                              }
+                            }}
+                            disabled={adults <= minPax}
+                            className="h-9 w-9 rounded-xl border border-[#E5EAED] bg-white font-bold text-sm text-[#18282A] hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center transition-colors shadow-2xs"
+                            data-testid="passengers-decrement"
+                            aria-label="Decrease passenger count"
+                          >
+                            -
+                          </button>
+                          <span
+                            className="text-base font-bold text-[#18282A] min-w-[32px] text-center"
+                            data-testid="passengers-count"
+                          >
+                            {adults}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAdults((a) => Math.min(maxPax, a + 1));
+                              if (formErrors.passengers) {
+                                setFormErrors((prev) => ({ ...prev, passengers: undefined }));
+                              }
+                            }}
+                            disabled={adults >= maxPax}
+                            className="h-9 w-9 rounded-xl border border-[#E5EAED] bg-white font-bold text-sm text-[#18282A] hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center transition-colors shadow-2xs"
+                            data-testid="passengers-increment"
+                            aria-label="Increase passenger count"
+                          >
+                            +
+                          </button>
+                        </div>
                       </div>
-                    );
-                  })}
-                </div>
-
-                {/* Passenger Count Selection for Selected Speedboat */}
-                <div className="mt-4 pt-4 border-t border-[#EEF2F3]">
-                  <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                      <div>
-                        <span className="text-sm font-semibold text-[#18282A] block">
-                          Number of Passengers
+                      {formErrors.passengers && (
+                        <p className="mt-2 text-[11px] font-medium text-rose-600">{formErrors.passengers}</p>
+                      )}
+                      <p className="text-[11px] text-[#0E7A67] font-medium mt-3 pt-2.5 border-t border-[#EEF2F3] flex items-center gap-1.5">
+                        <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          {isJetski
+                            ? "Vehicle-based rate includes the full jet ski for your party. Rider count is for safety and weight capacity."
+                            : "Private charter pricing includes the entire boat for your party. Passenger count is for safety and vessel capacity."}
                         </span>
-                        <span className="text-xs text-[#74818A] block mt-0.5">
-                          Maximum {maxPax} passengers for this boat
-                          {selectedPackage ? ` (${selectedPackage.name})` : ""}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAdults((a) => Math.max(minPax, a - 1));
-                            if (formErrors.passengers) {
-                              setFormErrors((prev) => ({ ...prev, passengers: undefined }));
-                            }
-                          }}
-                          disabled={adults <= minPax}
-                          className="h-9 w-9 rounded-xl border border-[#E5EAED] bg-white font-bold text-sm text-[#18282A] hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center transition-colors shadow-2xs"
-                          data-testid="passengers-decrement"
-                          aria-label="Decrease passenger count"
-                        >
-                          -
-                        </button>
-                        <span
-                          className="text-base font-bold text-[#18282A] min-w-[32px] text-center"
-                          data-testid="passengers-count"
-                        >
-                          {adults}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAdults((a) => Math.min(maxPax, a + 1));
-                            if (formErrors.passengers) {
-                              setFormErrors((prev) => ({ ...prev, passengers: undefined }));
-                            }
-                          }}
-                          disabled={adults >= maxPax}
-                          className="h-9 w-9 rounded-xl border border-[#E5EAED] bg-white font-bold text-sm text-[#18282A] hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center transition-colors shadow-2xs"
-                          data-testid="passengers-increment"
-                          aria-label="Increase passenger count"
-                        >
-                          +
-                        </button>
-                      </div>
+                      </p>
                     </div>
-                    {formErrors.passengers && (
-                      <p className="mt-2 text-[11px] font-medium text-rose-600">{formErrors.passengers}</p>
-                    )}
-                    <p className="text-[11px] text-[#0E7A67] font-medium mt-3 pt-2.5 border-t border-[#EEF2F3] flex items-center gap-1.5">
-                      <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                      <span>Private charter pricing includes the entire boat for your party. Passenger count is for safety and vessel capacity.</span>
-                    </p>
                   </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {/* Departure Session & Hotel Pickup Transfer */}
             {((tour?.timeSlots && tour.timeSlots.length > 0) || (tour?.pickupZones && tour.pickupZones.length > 0)) && (

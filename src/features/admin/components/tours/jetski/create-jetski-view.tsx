@@ -8,17 +8,15 @@ import {
   Waves,
   Info,
   DollarSign,
-  Clock,
+  Compass,
   Calendar,
   Image as ImageIcon,
   CheckCircle2,
   AlertCircle,
-  Plus,
-  Trash2,
-  ShieldCheck,
+  Clock,
+  Gauge,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ErrorAlert } from "@/components/ui/alert";
 import {
   useCreateAdminServiceMutation,
@@ -32,19 +30,15 @@ import { AvailabilityTab, type AvailabilityFormData } from "../tour-editor/avail
 import { MediaTab, type MediaFormData } from "../tour-editor/media-tab";
 import { WizardStepper, type WizardStepDef } from "../aquathrill/wizard-stepper";
 import { WizardNavigationFooter } from "../aquathrill/wizard-navigation-footer";
+import { JetskiModelSection, type JetskiModelItem } from "./jetski-model-section";
 import { JetskiLivePreview } from "./jetski-live-preview";
+import { JetskiReviewStep } from "./jetski-review-step";
+import { AquaThrillSessionZoneSection } from "../aquathrill/aquathrill-session-zone-section";
+import type {
+  AquaThrillDepartureSessionItem,
+  AquaThrillPickupZoneItem,
+} from "../aquathrill/aquathrill-live-preview";
 import type { TourItineraryItem } from "@/features/admin/types/admin";
-
-export interface JetskiVariantItem {
-  id: string;
-  name: string;
-  model: string;
-  durationMinutes: number;
-  maxRiders: number; // 1 or 2
-  sellingPrice: number;
-  netPrice: number;
-  isActive: boolean;
-}
 
 export const JETSKI_WIZARD_STEPS: WizardStepDef[] = [
   {
@@ -52,45 +46,52 @@ export const JETSKI_WIZARD_STEPS: WizardStepDef[] = [
     id: "info",
     title: "Tour Information",
     shortTitle: "Information",
-    description: "Safari title, base & briefing point",
+    description: "Safari title, operator, duration & departure",
   },
   {
     number: 2,
     id: "jetskis",
-    title: "Jetski Options & Fleet",
-    shortTitle: "Jetskis",
-    description: "Seadoo/Yamaha models & safari rates",
+    title: "Jet Ski Models & Packages",
+    shortTitle: "Jet Skis",
+    description: "Engine specs, seats & per-jetski rates",
   },
   {
     number: 3,
     id: "pricing",
     title: "Pricing & Inclusions",
-    shortTitle: "Pricing",
-    description: "Safety gear, fuel, marshal & insurance",
+    shortTitle: "Inclusions",
+    description: "Safety gear, fuel, highlights & taxes",
   },
   {
     number: 4,
-    id: "itinerary",
-    title: "Safari Course Itinerary",
-    shortTitle: "Course",
-    description: "Island stops & open-water route",
+    id: "departure",
+    title: "Departure & Pickup",
+    shortTitle: "Pickup",
+    description: "Morning/Afternoon waves & transfer zones",
   },
   {
     number: 5,
-    id: "availability",
-    title: "Availability & Departures",
-    shortTitle: "Schedule",
-    description: "Tide windows & operating hours",
+    id: "itinerary",
+    title: "Tour Itinerary",
+    shortTitle: "Itinerary",
+    description: "Chronological safari stops & route timing",
   },
   {
     number: 6,
-    id: "photos",
-    title: "Tour Photos",
-    shortTitle: "Photos",
-    description: "Jetski fleet & scenic action photos",
+    id: "availability",
+    title: "Availability & Dates",
+    shortTitle: "Availability",
+    description: "Operating days, hours & capacity limits",
   },
   {
     number: 7,
+    id: "photos",
+    title: "Photos & Gallery",
+    shortTitle: "Photos",
+    description: "Cover image & action gallery",
+  },
+  {
+    number: 8,
     id: "review",
     title: "Review & Publish",
     shortTitle: "Review",
@@ -98,9 +99,9 @@ export const JETSKI_WIZARD_STEPS: WizardStepDef[] = [
   },
 ];
 
-const INITIAL_JETSKI_BASIC: BasicInfoFormData = {
-  name: "Phuket Coastal Jetski Safari Adventure",
-  slug: "phuket-coastal-jetski-safari-adventure",
+export const INITIAL_JETSKI_BASIC: BasicInfoFormData = {
+  name: "Phuket Coastal Jet Ski Safari Adventure",
+  slug: "phuket-coastal-jet-ski-safari-adventure",
   subtitle: "Guided High-Speed Island Hopping by Modern Jet Ski",
   description:
     "Experience the thrilling rush of piloting your own Yamaha or Sea-Doo jet ski across the crystal-clear waters of Phuket. Visit secluded beaches, tropical islands, and mangrove channels with an experienced safety marshal guide.",
@@ -118,47 +119,58 @@ const INITIAL_JETSKI_BASIC: BasicInfoFormData = {
   badge: "Popular",
 };
 
-const INITIAL_JETSKI_VARIANTS: JetskiVariantItem[] = [
+export const INITIAL_JETSKI_MODELS: JetskiModelItem[] = [
   {
     id: "jetski-1",
-    name: "Single Rider Jet Ski (1 Person)",
-    model: "Yamaha VX Cruiser / Sea-Doo GTI 130",
+    name: "Yamaha 1100 Single/Double Cruiser",
+    model: "Yamaha VX 1100",
+    engineSpecs: "1,049cc 3-cylinder TR-1 High Output",
+    seats: 2,
+    maxCapacity: 2,
+    weightLimitKg: 180,
     durationMinutes: 180,
-    maxRiders: 1,
     sellingPrice: 5900,
     netPrice: 4800,
+    description: "Agile, nimble and fuel-efficient. Perfect for solo riders or lightweight couples.",
     isActive: true,
   },
   {
     id: "jetski-2",
-    name: "Double Rider Jet Ski (2 Persons / 1 Ski)",
-    model: "Yamaha VX Cruiser HO / Sea-Doo GTX",
+    name: "Sea-Doo 1630 High Performance Safari",
+    model: "Sea-Doo GTX 1630",
+    engineSpecs: "1,630cc Rotax ACE 170HP Engine",
+    seats: 2,
+    maxCapacity: 2,
+    weightLimitKg: 220,
     durationMinutes: 180,
-    maxRiders: 2,
     sellingPrice: 6900,
     netPrice: 5600,
+    description: "Premium stability with spacious touring seat, deep V-hull and high cruising speed.",
     isActive: true,
   },
   {
     id: "jetski-3",
-    name: "Full-Day Extended Island Safari (2 Persons)",
-    model: "Yamaha FX SVHO Supercharged",
-    durationMinutes: 300,
-    maxRiders: 2,
-    sellingPrice: 10500,
-    netPrice: 8500,
+    name: "Yamaha 1800 Supercharged Power Ski",
+    model: "Yamaha FX SVHO 1800",
+    engineSpecs: "1,812cc Super Vortex High Output Supercharged",
+    seats: 2,
+    maxCapacity: 2,
+    weightLimitKg: 240,
+    durationMinutes: 240,
+    sellingPrice: 8900,
+    netPrice: 7200,
+    description: "Maximum acceleration and luxury comfort for long-range coastal exploration.",
     isActive: true,
   },
 ];
 
-const INITIAL_JETSKI_PRICING: PricingFormData = {
+export const INITIAL_JETSKI_PRICING: PricingFormData = {
   currency: "THB",
   basePrice: 5900,
   discountedPrice: null,
   taxRate: 7,
   pricingTiers: [
-    { tierName: "Single Rider Jetski", price: 5900, description: "Solo driver on 1 jetski" },
-    { tierName: "Double Rider Jetski", price: 6900, description: "1 driver + 1 passenger sharing 1 jetski" },
+    { tierName: "Single / Double Jet Ski", price: 5900, description: "Up to 2 riders per ski" },
   ],
   highlights: [
     "Pilot your own high-powered modern jet ski across scenic island channels",
@@ -170,7 +182,7 @@ const INITIAL_JETSKI_PRICING: PricingFormData = {
     "Jet ski usage with full tank of fuel",
     "Certified professional lead guide and rescue marshal",
     "USCG approved life jacket & dry bag for valuables",
-    "Hotel pickup & drop-off van transfer in designated areas",
+    "Round-trip hotel pickup & drop-off van transfer in designated areas",
     "Bottled drinking water and fresh fruit refreshments",
     "Comprehensive watersports accident insurance",
   ],
@@ -181,7 +193,59 @@ const INITIAL_JETSKI_PRICING: PricingFormData = {
   ],
 };
 
-const INITIAL_JETSKI_AVAILABILITY: AvailabilityFormData = {
+export const INITIAL_JETSKI_SESSIONS: AquaThrillDepartureSessionItem[] = [
+  {
+    id: "session-morning",
+    name: "Morning Safari Session",
+    departureTime: "09:00",
+    capacity: 12,
+    isActive: true,
+    sortOrder: 0,
+  },
+  {
+    id: "session-afternoon",
+    name: "Afternoon Sunset Safari",
+    departureTime: "13:30",
+    capacity: 12,
+    isActive: true,
+    sortOrder: 1,
+  },
+];
+
+export const INITIAL_JETSKI_ITINERARY: TourItineraryItem[] = [
+  {
+    day: 1,
+    time: "08:00 - 08:45",
+    title: "Hotel Pickup & Transfer to Marina",
+    description: "Minivan transfer from your resort lobby to Yamu Marina / Ao Por Pier.",
+  },
+  {
+    day: 1,
+    time: "09:00 - 09:30",
+    title: "Registration & Comprehensive Safety Briefing",
+    description: "Safety marshal explains jet ski controls, kill switch lanyard, convoy rules, and assigns life jackets.",
+  },
+  {
+    day: 1,
+    time: "09:30 - 11:00",
+    title: "Open Water Cruising & Island Hopping",
+    description: "High-speed ride across the channel visiting secluded bays, limestone karsts, and mangrove passages.",
+  },
+  {
+    day: 1,
+    time: "11:00 - 12:00",
+    title: "Beach Landing, Swimming & Snorkeling",
+    description: "Anchor jet skis in turquoise lagoon for swimming, snorkeling, and fresh fruit refreshments on the beach.",
+  },
+  {
+    day: 1,
+    time: "12:00 - 12:30",
+    title: "Return Cruise to Pier & Hotel Drop-off",
+    description: "Scenic return journey to pier base, post-tour wash up, and comfortable transfer back to your hotel.",
+  },
+];
+
+export const INITIAL_JETSKI_AVAILABILITY: AvailabilityFormData = {
   scheduleDetails: {
     isDaily: true,
     daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
@@ -192,7 +256,7 @@ const INITIAL_JETSKI_AVAILABILITY: AvailabilityFormData = {
   specificDates: [],
 };
 
-const INITIAL_JETSKI_MEDIA: MediaFormData = {
+export const INITIAL_JETSKI_MEDIA: MediaFormData = {
   featuredImage: undefined,
   images: [],
 };
@@ -214,9 +278,11 @@ export function CreateJetskiView({ tourId, isEditMode = false }: CreateJetskiVie
   const [completedSteps, setCompletedSteps] = React.useState<number[]>([]);
 
   const [basicInfo, setBasicInfo] = React.useState<BasicInfoFormData>(INITIAL_JETSKI_BASIC);
-  const [jetskis, setJetskis] = React.useState<JetskiVariantItem[]>(INITIAL_JETSKI_VARIANTS);
+  const [jetskis, setJetskis] = React.useState<JetskiModelItem[]>(INITIAL_JETSKI_MODELS);
   const [pricing, setPricing] = React.useState<PricingFormData>(INITIAL_JETSKI_PRICING);
-  const [itinerary, setItinerary] = React.useState<TourItineraryItem[]>([]);
+  const [sessions, setSessions] = React.useState<AquaThrillDepartureSessionItem[]>(INITIAL_JETSKI_SESSIONS);
+  const [zones, setZones] = React.useState<AquaThrillPickupZoneItem[]>([]);
+  const [itinerary, setItinerary] = React.useState<TourItineraryItem[]>(INITIAL_JETSKI_ITINERARY);
   const [availability, setAvailability] = React.useState<AvailabilityFormData>(INITIAL_JETSKI_AVAILABILITY);
   const [media, setMedia] = React.useState<MediaFormData>(INITIAL_JETSKI_MEDIA);
 
@@ -226,6 +292,7 @@ export function CreateJetskiView({ tourId, isEditMode = false }: CreateJetskiVie
   const [createService] = useCreateAdminServiceMutation();
   const [updateService] = useUpdateAdminServiceMutation();
 
+  // Load existing data in edit mode
   React.useEffect(() => {
     if (isEditMode && tourDetailResponse?.data) {
       const tour = tourDetailResponse.data;
@@ -252,31 +319,79 @@ export function CreateJetskiView({ tourId, isEditMode = false }: CreateJetskiVie
 
       if (tour.packages && tour.packages.length > 0) {
         setJetskis(
-          tour.packages.map((pkg: any) => ({
-            id: pkg.id,
-            name: pkg.name,
-            model: pkg.description || pkg.boatSize || "Yamaha Waverunner",
-            durationMinutes: pkg.durationMinutes || 180,
-            maxRiders: pkg.maxCapacity || 1,
-            sellingPrice: pkg.sellingPrice || 0,
-            netPrice: pkg.netPrice || 0,
-            isActive: pkg.isActive ?? true,
+          tour.packages.map((p: any) => ({
+            id: p.id,
+            name: p.name,
+            model: p.boatSize || p.description || p.name,
+            engineSpecs: p.description || "",
+            seats: p.maxCapacity || 2,
+            maxCapacity: p.maxCapacity || 2,
+            durationMinutes: p.durationMinutes,
+            sellingPrice: typeof p.sellingPrice === "number" ? p.sellingPrice : Number(p.sellingPrice) || 0,
+            netPrice: typeof p.netPrice === "number" ? p.netPrice : Number(p.netPrice) || 0,
+            description: p.description || "",
+            isActive: p.isActive,
           }))
         );
       }
 
-      setPricing((prev) => ({
-        ...prev,
-        currency: tour.pricingSummary?.currency || "THB",
-        basePrice: tour.pricingSummary?.basePrice || prev.basePrice,
-        discountedPrice: tour.pricingSummary?.discountedPrice ?? null,
-        taxRate: tour.pricingSummary?.taxRate ?? 7,
-        highlights: meta.highlights || prev.highlights,
-        included: meta.included || prev.included,
-        excluded: meta.excluded || prev.excluded,
-      }));
+      if (tour.timeSlots && tour.timeSlots.length > 0) {
+        setSessions(
+          tour.timeSlots.map((s: any, idx: number) => ({
+            id: s.id,
+            name: s.name,
+            departureTime: s.departureTime,
+            capacity: s.capacity,
+            isActive: s.isActive ?? true,
+            sortOrder: s.sortOrder ?? idx,
+          }))
+        );
+      }
 
-      if (meta.itinerary) setItinerary(meta.itinerary);
+      if (tour.pickupZones && tour.pickupZones.length > 0) {
+        setZones(
+          tour.pickupZones.map((z: any, idx: number) => ({
+            id: z.id,
+            zoneName: z.zoneName,
+            description: z.description || "",
+            morningPickupTime: z.morningPickupTime || "07:30",
+            afternoonPickupTime: z.afternoonPickupTime || "12:30",
+            hasPrivateTransfer: z.hasPrivateTransfer ?? true,
+            privateTransferCharge: z.privateTransferCharge ? Number(z.privateTransferCharge) : 1600,
+            morningPierArrival: z.morningPierArrival || "08:30 AM",
+            afternoonPierArrival: z.afternoonPierArrival || "12:30 PM",
+            surchargeAmount: Number(z.surchargeAmount) || 0,
+            surchargeUnit: z.surchargeUnit || "PER_BOOKING",
+            currency: z.currency || "THB",
+            isActive: z.isActive ?? true,
+            sortOrder: z.sortOrder ?? idx,
+          }))
+        );
+      }
+
+      const tourPricing = tour.pricing?.[0];
+      setPricing({
+        currency: tourPricing?.currency || meta.currency || "THB",
+        basePrice: tourPricing ? Number(tourPricing.basePrice) : 5900,
+        discountedPrice: tourPricing?.discountedPrice ? Number(tourPricing.discountedPrice) : null,
+        taxRate: tourPricing ? Number(tourPricing.taxRate) : 7,
+        pricingTiers: meta.pricingTiers || [],
+        highlights: meta.highlights || [],
+        included: meta.included || [],
+        excluded: meta.excluded || [],
+      });
+
+      if (meta.itinerary && Array.isArray(meta.itinerary)) {
+        setItinerary(meta.itinerary);
+      }
+
+      if (meta.scheduleDetails) {
+        setAvailability((prev) => ({
+          ...prev,
+          scheduleDetails: meta.scheduleDetails,
+        }));
+      }
+
       if (meta.featuredImage || meta.images) {
         setMedia({
           featuredImage: meta.featuredImage || undefined,
@@ -286,98 +401,98 @@ export function CreateJetskiView({ tourId, isEditMode = false }: CreateJetskiVie
     }
   }, [isEditMode, tourDetailResponse]);
 
-  const validateStep = (stepNumber: number): { isValid: boolean; reason?: string } => {
-    switch (stepNumber) {
-      case 1: {
-        if (!basicInfo.name || basicInfo.name.trim().length < 3) {
-          return { isValid: false, reason: "Jetski tour title is required (min 3 chars)." };
-        }
-        if (!basicInfo.destination) {
-          return { isValid: false, reason: "Destination is required." };
-        }
+  // Validation rules per step
+  const validateStep = (step: number): { isValid: boolean; reason?: string } => {
+    switch (step) {
+      case 1:
+        if (!basicInfo.name.trim()) return { isValid: false, reason: "Tour Name is required." };
+        if (!basicInfo.destination.trim()) return { isValid: false, reason: "Destination is required." };
+        if (!basicInfo.duration.trim()) return { isValid: false, reason: "Tour Duration is required." };
         return { isValid: true };
-      }
       case 2: {
         const active = jetskis.filter((j) => j.isActive);
-        if (active.length === 0) {
-          return { isValid: false, reason: "At least one active jetski package option is required." };
-        }
-        const invalid = active.find((j) => !j.name.trim() || j.sellingPrice <= 0);
-        if (invalid) {
-          return { isValid: false, reason: "All jetski options must have a valid title and selling price (> 0)." };
-        }
+        if (active.length === 0) return { isValid: false, reason: "Add at least one active Jet Ski model." };
+        const invalid = active.find((j) => !j.name.trim() || j.sellingPrice <= 0 || j.maxCapacity < 1);
+        if (invalid) return { isValid: false, reason: "All active models must have a name, selling price, and capacity." };
         return { isValid: true };
       }
       case 3:
+        if (pricing.basePrice <= 0 && jetskis.length === 0) return { isValid: false, reason: "Base selling price must be greater than 0." };
+        return { isValid: true };
       case 4:
+        if (sessions.filter((s) => s.isActive).length === 0) return { isValid: false, reason: "Configure at least one active departure session." };
         return { isValid: true };
-      case 5: {
-        if (!availability.capacity || availability.capacity < 1) {
-          return { isValid: false, reason: "Max jetski fleet capacity must be at least 1." };
-        }
+      case 5:
         return { isValid: true };
-      }
       case 6:
+        if (!availability.capacity || availability.capacity < 1) return { isValid: false, reason: "Standard capacity must be at least 1." };
         return { isValid: true };
-      case 7: {
-        for (let s = 1; s <= 6; s++) {
-          const res = validateStep(s);
-          if (!res.isValid) return res;
-        }
+      case 7:
         return { isValid: true };
-      }
+      case 8:
+        return { isValid: true };
       default:
         return { isValid: true };
     }
   };
 
-  const currentStepValidation = React.useMemo(() => {
-    return validateStep(currentStep);
-  }, [currentStep, basicInfo, jetskis, pricing, itinerary, availability, media]);
+  const currentStepValidation = validateStep(currentStep);
 
-  const canNavigateToStep = (targetStep: number): boolean => {
-    if (targetStep <= currentStep) return true;
-    for (let s = 1; s < targetStep; s++) {
+  const canNavigateToStep = (step: number): boolean => {
+    if (step <= highestStepReached) return true;
+    for (let s = 1; s < step; s++) {
       if (!validateStep(s).isValid) return false;
     }
     return true;
   };
 
   const handleNext = () => {
-    const val = validateStep(currentStep);
-    if (!val.isValid) return;
-    setCompletedSteps((prev) => (prev.includes(currentStep) ? prev : [...prev, currentStep]));
-    const next = Math.min(JETSKI_WIZARD_STEPS.length, currentStep + 1);
+    if (!currentStepValidation.isValid) return;
+    setCompletedSteps((prev) => Array.from(new Set([...prev, currentStep])));
+    const next = currentStep + 1;
     setCurrentStep(next);
     setHighestStepReached((prev) => Math.max(prev, next));
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handlePrevious = () => {
-    setCurrentStep((prev) => Math.max(1, prev - 1));
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (currentStep > 1) {
+      setCurrentStep(currentStep - 1);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const collectValidationIssues = (): { step: number; stepTitle: string; message: string }[] => {
+    const issues: { step: number; stepTitle: string; message: string }[] = [];
+    for (let s = 1; s <= 7; s++) {
+      const v = validateStep(s);
+      if (!v.isValid && v.reason) {
+        const stepDef = JETSKI_WIZARD_STEPS.find((item) => item.number === s);
+        issues.push({
+          step: s,
+          stepTitle: stepDef ? stepDef.shortTitle : `Step ${s}`,
+          message: v.reason,
+        });
+      }
+    }
+    return issues;
   };
 
   const handleSave = async (targetStatus: "DRAFT" | "PUBLISHED") => {
-    if (targetStatus === "PUBLISHED") {
-      const finalCheck = validateStep(7);
-      if (!finalCheck.isValid) {
-        setSubmitError(finalCheck.reason || "Please resolve required fields before publishing.");
-        return;
-      }
-    } else {
-      if (!basicInfo.name || basicInfo.name.trim().length < 3) {
-        setSubmitError("Please enter a title to save draft.");
-        return;
-      }
+    const issues = collectValidationIssues();
+    if (targetStatus === "PUBLISHED" && issues.length > 0) {
+      setSubmitError(`Cannot publish tour: ${issues[0].message} (Step ${issues[0].step})`);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
     }
 
     setIsSubmitting(true);
     setSubmitError(null);
 
     try {
-      const effectiveSlug = basicInfo.slug.trim() || slugify(basicInfo.name.trim());
-      const lowestPrice = jetskis.length > 0 ? Math.min(...jetskis.map((j) => j.sellingPrice)) : pricing.basePrice;
+      const effectiveSlug = basicInfo.slug.trim() || slugify(basicInfo.name);
+      const activeJetskis = jetskis.filter((j) => j.isActive);
+      const lowestPrice = activeJetskis.length > 0 ? Math.min(...activeJetskis.map((j) => j.sellingPrice)) : pricing.basePrice;
 
       const metadata = {
         slug: effectiveSlug,
@@ -403,7 +518,7 @@ export function CreateJetskiView({ tourId, isEditMode = false }: CreateJetskiVie
         excluded: pricing.excluded,
         pricingTiers: pricing.pricingTiers,
         scheduleDetails: availability.scheduleDetails,
-        operator: "Sunrise Jetski Safari",
+        operator: basicInfo.providerName || "Sunrise Jetski Safari",
         editorType: "JETSKI",
       };
 
@@ -429,25 +544,39 @@ export function CreateJetskiView({ tourId, isEditMode = false }: CreateJetskiVie
         })),
         packages: jetskis.map((j, idx) => ({
           name: j.name,
-          description: j.model,
+          description: j.engineSpecs ? `${j.model} • ${j.engineSpecs}` : j.model,
           boatSize: j.model,
           durationMinutes: j.durationMinutes,
           minPax: 1,
-          maxCapacity: j.maxRiders,
+          maxCapacity: j.maxCapacity,
           sellingPrice: j.sellingPrice,
           netPrice: j.netPrice,
           currency: pricing.currency || "THB",
           isActive: j.isActive,
           sortOrder: idx,
         })),
-        timeSlots: (availability.scheduleDetails.timeSlots || ["09:00 AM", "01:30 PM"]).map((time, idx) => ({
-          name: `Safari Session ${idx + 1}`,
-          departureTime: time,
-          capacity: availability.capacity,
-          isActive: true,
+        timeSlots: sessions.map((s, idx) => ({
+          name: s.name,
+          departureTime: s.departureTime,
+          capacity: s.capacity ? Number(s.capacity) : availability.capacity,
+          isActive: s.isActive,
           sortOrder: idx,
         })),
-        pickupZones: [],
+        pickupZones: zones.map((z, idx) => ({
+          zoneName: z.zoneName,
+          description: z.description,
+          morningPickupTime: z.morningPickupTime,
+          afternoonPickupTime: z.afternoonPickupTime,
+          hasPrivateTransfer: z.hasPrivateTransfer,
+          privateTransferCharge: z.privateTransferCharge,
+          morningPierArrival: z.morningPierArrival,
+          afternoonPierArrival: z.afternoonPierArrival,
+          surchargeAmount: z.surchargeAmount,
+          surchargeUnit: z.surchargeUnit,
+          currency: pricing.currency || "THB",
+          isActive: z.isActive,
+          sortOrder: idx,
+        })),
       };
 
       if (persistedId) {
@@ -491,10 +620,11 @@ export function CreateJetskiView({ tourId, isEditMode = false }: CreateJetskiVie
             {isEditMode ? "Edit Jetski Safari Package" : "Create Jetski Safari Package"}
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-[#74818A]">
-            Configure jet ski models, rider capacities (single/double), guided safari routes, safety inclusions, and pricing.
+            Configure jet ski models (Yamaha, Sea-Doo), engine specs, passenger capacity (1-2 riders), guided safari routes, safety inclusions, and pricing.
           </p>
         </div>
 
+        {/* Wizard Stepper Bar */}
         <div className="sticky top-16 z-20 -mx-1 sm:-mx-2 lg:-mx-4 px-1 sm:px-2 lg:px-4 py-2 bg-[#F8FAFB]/95 backdrop-blur-xs">
           <WizardStepper
             currentStep={currentStep}
@@ -515,14 +645,15 @@ export function CreateJetskiView({ tourId, isEditMode = false }: CreateJetskiVie
           <ErrorAlert title="Unable to Save Jetski Package" description={submitError} />
         )}
 
-        {/* Main Two-Column Layout */}
+        {/* Two-Column Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start">
           <div className="lg:col-span-7 xl:col-span-7 space-y-6">
+            {/* Step 1: Tour Information */}
             {currentStep === 1 && (
-              <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-4">
+              <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-4" data-testid="wizard-step-1-content">
                 <div className="flex items-center gap-2 border-b border-[#EEF2F3] pb-3">
                   <Info className="h-4 w-4 text-[#176779]" />
-                  <h2 className="font-outfit text-base font-bold text-[#18282A]">1. Jetski Safari Information</h2>
+                  <h2 className="font-outfit text-base font-bold text-[#18282A]">1. Tour Information</h2>
                 </div>
                 <BasicInfoTab
                   data={basicInfo}
@@ -533,136 +664,24 @@ export function CreateJetskiView({ tourId, isEditMode = false }: CreateJetskiVie
               </div>
             )}
 
+            {/* Step 2: Jet Ski Models & Packages */}
             {currentStep === 2 && (
-              <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-4">
-                <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
-                  <div className="flex items-center gap-2">
-                    <Waves className="h-4 w-4 text-[#176779]" />
-                    <h2 className="font-outfit text-base font-bold text-[#18282A]">
-                      2. Jetski Fleet Options &amp; Rates
-                    </h2>
-                  </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      const newId = `jetski-${Date.now()}`;
-                      setJetskis((prev) => [
-                        ...prev,
-                        {
-                          id: newId,
-                          name: "Custom Jet Ski Option",
-                          model: "Yamaha Waverunner",
-                          durationMinutes: 120,
-                          maxRiders: 2,
-                          sellingPrice: 4500,
-                          netPrice: 3600,
-                          isActive: true,
-                        },
-                      ]);
-                    }}
-                    className="text-xs h-8 text-[#176779] border-[#176779]/30 hover:bg-[#E8F8F5]"
-                  >
-                    <Plus className="h-3 w-3 mr-1" /> Add Jetski Option
-                  </Button>
+              <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-4" data-testid="wizard-step-2-content">
+                <div className="flex items-center gap-2 border-b border-[#EEF2F3] pb-3">
+                  <Waves className="h-4 w-4 text-[#176779]" />
+                  <h2 className="font-outfit text-base font-bold text-[#18282A]">2. Jet Ski Models &amp; Packages</h2>
                 </div>
-
-                <div className="space-y-3">
-                  {jetskis.map((j, idx) => (
-                    <div
-                      key={j.id}
-                      className="p-4 rounded-xl border border-[#E5EAED] bg-[#F8FAFB] space-y-3"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-xs text-[#18282A]">Option #{idx + 1}</span>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setJetskis((prev) => prev.filter((item) => item.id !== j.id))}
-                          className="text-xs text-rose-600 hover:bg-rose-50 h-7 px-2"
-                        >
-                          <Trash2 className="h-3 w-3 mr-1" /> Remove
-                        </Button>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label className="text-[11px] font-semibold text-[#74818A] block mb-1">
-                            Package Option Name
-                          </label>
-                          <Input
-                            value={j.name}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setJetskis((prev) =>
-                                prev.map((item) => (item.id === j.id ? { ...item, name: val } : item))
-                              );
-                            }}
-                            placeholder="e.g. Single Rider Jet Ski"
-                            className="h-8 text-xs bg-white"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[11px] font-semibold text-[#74818A] block mb-1">
-                            Jet Ski Model / Specs
-                          </label>
-                          <Input
-                            value={j.model}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setJetskis((prev) =>
-                                prev.map((item) => (item.id === j.id ? { ...item, model: val } : item))
-                              );
-                            }}
-                            placeholder="e.g. Yamaha VX Cruiser 1050cc"
-                            className="h-8 text-xs bg-white"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[11px] font-semibold text-[#74818A] block mb-1">
-                            Selling Price (THB)
-                          </label>
-                          <Input
-                            type="number"
-                            value={j.sellingPrice}
-                            onChange={(e) => {
-                              const val = Number(e.target.value);
-                              setJetskis((prev) =>
-                                prev.map((item) => (item.id === j.id ? { ...item, sellingPrice: val } : item))
-                              );
-                            }}
-                            className="h-8 text-xs bg-white"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[11px] font-semibold text-[#74818A] block mb-1">
-                            Rider Capacity (Max Riders per Ski)
-                          </label>
-                          <Input
-                            type="number"
-                            min={1}
-                            max={3}
-                            value={j.maxRiders}
-                            onChange={(e) => {
-                              const val = Number(e.target.value);
-                              setJetskis((prev) =>
-                                prev.map((item) => (item.id === j.id ? { ...item, maxRiders: val } : item))
-                              );
-                            }}
-                            className="h-8 text-xs bg-white"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <JetskiModelSection
+                  jetskis={jetskis}
+                  onChange={setJetskis}
+                  currency={pricing.currency || "THB"}
+                />
               </div>
             )}
 
+            {/* Step 3: Pricing & Inclusions */}
             {currentStep === 3 && (
-              <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-4">
+              <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-4" data-testid="wizard-step-3-content">
                 <div className="flex items-center gap-2 border-b border-[#EEF2F3] pb-3">
                   <DollarSign className="h-4 w-4 text-[#176779]" />
                   <h2 className="font-outfit text-base font-bold text-[#18282A]">3. Pricing, Fuel &amp; Inclusions</h2>
@@ -675,21 +694,40 @@ export function CreateJetskiView({ tourId, isEditMode = false }: CreateJetskiVie
               </div>
             )}
 
+            {/* Step 4: Departure Sessions & Pickup */}
             {currentStep === 4 && (
-              <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-4">
+              <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-4" data-testid="wizard-step-4-content">
+                <div className="flex items-center gap-2 border-b border-[#EEF2F3] pb-3">
+                  <Compass className="h-4 w-4 text-[#176779]" />
+                  <h2 className="font-outfit text-base font-bold text-[#18282A]">4. Departure Sessions &amp; Pickup</h2>
+                </div>
+                <AquaThrillSessionZoneSection
+                  sessions={sessions}
+                  onSessionsChange={setSessions}
+                  zones={zones}
+                  onZonesChange={setZones}
+                  currency={pricing.currency || "THB"}
+                />
+              </div>
+            )}
+
+            {/* Step 5: Tour Itinerary */}
+            {currentStep === 5 && (
+              <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-4" data-testid="wizard-step-5-content">
                 <div className="flex items-center gap-2 border-b border-[#EEF2F3] pb-3">
                   <Clock className="h-4 w-4 text-[#176779]" />
-                  <h2 className="font-outfit text-base font-bold text-[#18282A]">4. Safari Course &amp; Island Stops</h2>
+                  <h2 className="font-outfit text-base font-bold text-[#18282A]">5. Tour Itinerary &amp; Course Stops</h2>
                 </div>
                 <ItineraryTab itinerary={itinerary} onChange={setItinerary} />
               </div>
             )}
 
-            {currentStep === 5 && (
-              <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-4">
+            {/* Step 6: Availability & Dates */}
+            {currentStep === 6 && (
+              <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-4" data-testid="wizard-step-6-content">
                 <div className="flex items-center gap-2 border-b border-[#EEF2F3] pb-3">
                   <Calendar className="h-4 w-4 text-[#176779]" />
-                  <h2 className="font-outfit text-base font-bold text-[#18282A]">5. Availability &amp; Departure Waves</h2>
+                  <h2 className="font-outfit text-base font-bold text-[#18282A]">6. Availability &amp; Capacity Overrides</h2>
                 </div>
                 <AvailabilityTab
                   data={availability}
@@ -698,11 +736,12 @@ export function CreateJetskiView({ tourId, isEditMode = false }: CreateJetskiVie
               </div>
             )}
 
-            {currentStep === 6 && (
-              <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-4">
+            {/* Step 7: Photos & Gallery */}
+            {currentStep === 7 && (
+              <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-4" data-testid="wizard-step-7-content">
                 <div className="flex items-center gap-2 border-b border-[#EEF2F3] pb-3">
                   <ImageIcon className="h-4 w-4 text-[#176779]" />
-                  <h2 className="font-outfit text-base font-bold text-[#18282A]">6. Photos &amp; Action Gallery</h2>
+                  <h2 className="font-outfit text-base font-bold text-[#18282A]">7. Tour Photos &amp; Action Gallery</h2>
                 </div>
                 <MediaTab
                   data={media}
@@ -711,25 +750,23 @@ export function CreateJetskiView({ tourId, isEditMode = false }: CreateJetskiVie
               </div>
             )}
 
-            {currentStep === 7 && (
-              <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-4" data-testid="jetski-review-step">
-                <div className="flex items-center gap-2 border-b border-[#EEF2F3] pb-3">
-                  <CheckCircle2 className="h-4 w-4 text-[#176779]" />
-                  <h2 className="font-outfit text-base font-bold text-[#18282A]">7. Review &amp; Summary</h2>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                  <div className="bg-[#F8FAFB] p-4 rounded-xl space-y-1">
-                    <span className="text-[#74818A] block">Jetski Safari Title</span>
-                    <span className="font-bold text-[#18282A] text-sm">{basicInfo.name}</span>
-                    <span className="text-[#74818A] block">{basicInfo.destination} • {basicInfo.departurePoint}</span>
-                  </div>
-                  <div className="bg-[#F8FAFB] p-4 rounded-xl space-y-1">
-                    <span className="text-[#74818A] block">Jetski Options Configured</span>
-                    <span className="font-bold text-[#176779] text-sm">{jetskis.length} Jet Ski Packages</span>
-                    <span className="text-[#74818A] block">Starting at THB {Math.min(...jetskis.map((j) => j.sellingPrice)).toLocaleString()} / ski</span>
-                  </div>
-                </div>
-              </div>
+            {/* Step 8: Review & Publish */}
+            {currentStep === 8 && (
+              <JetskiReviewStep
+                basicInfo={basicInfo}
+                pricing={pricing}
+                jetskis={jetskis}
+                sessions={sessions}
+                zones={zones}
+                itinerary={itinerary}
+                availability={availability}
+                media={media}
+                onGoToStep={(stepNumber) => {
+                  setCurrentStep(stepNumber);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                validationIssues={collectValidationIssues()}
+              />
             )}
 
             <WizardNavigationFooter
@@ -746,12 +783,14 @@ export function CreateJetskiView({ tourId, isEditMode = false }: CreateJetskiVie
             />
           </div>
 
-          {/* Right Column: Live Customer Preview */}
+          {/* Right Column: Real-time Live Preview */}
           <div className="hidden lg:block lg:col-span-5 xl:col-span-5 sticky top-36">
             <JetskiLivePreview
               basicInfo={basicInfo}
               pricing={pricing}
               jetskis={jetskis}
+              sessions={sessions}
+              zones={zones}
               itinerary={itinerary}
               availability={availability}
               media={media}
