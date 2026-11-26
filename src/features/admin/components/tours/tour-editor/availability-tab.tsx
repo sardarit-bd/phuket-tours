@@ -4,6 +4,7 @@ import * as React from "react";
 import { Clock, Users, Plus, Check } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { CustomDatePicker } from "@/components/ui/custom-date-picker";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { SelectedDateList } from "./selected-date-list";
@@ -201,18 +202,24 @@ export function AvailabilityTab({ data, onChange }: AvailabilityTabProps) {
               Specify standard operating days and regular departure times.
             </p>
           </div>
-          <label className="flex items-center gap-2 cursor-pointer select-none">
-            <input
-              type="checkbox"
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="is-daily-toggle-id"
               checked={Boolean(data.scheduleDetails.isDaily)}
-              onChange={handleToggleDaily}
-              className="h-4 w-4 rounded accent-[#176779] cursor-pointer"
+              onCheckedChange={(checked) => {
+                if (checked !== Boolean(data.scheduleDetails.isDaily)) {
+                  handleToggleDaily();
+                }
+              }}
               data-testid="is-daily-toggle"
             />
-            <span className="text-xs font-semibold text-[#18282A]">
+            <label
+              htmlFor="is-daily-toggle-id"
+              className="text-xs font-semibold text-[#18282A] cursor-pointer select-none"
+            >
               Operates Daily (7 Days/Week)
-            </span>
-          </label>
+            </label>
+          </div>
         </div>
 
         {/* Operating days pills */}

@@ -176,4 +176,253 @@ describe("CheckoutPage", () => {
     expect(screen.getByRole("img", { name: "Omise" })).toBeInTheDocument();
     expect(screen.getByText(/Encrypted card processing powered by/i)).toBeInTheDocument();
   });
+
+  it("does not render Bank Transfer or Cash payment options to customers", async () => {
+    const store = createMockStore({
+      id: "cust-1",
+      email: "traveler@example.com",
+      name: "John Traveler",
+      role: "customer",
+    });
+
+    render(
+      <Provider store={store}>
+        <CheckoutPage />
+      </Provider>
+    );
+
+    await screen.findByText("Phi Phi Island Luxury Day Tour");
+
+    expect(screen.queryByTestId("payment-method-bank")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("payment-method-cash")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Direct Bank Transfer/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Cash at Pier/i)).not.toBeInTheDocument();
+  });
+
+  it("enforces mandatory hotel name and room number fields and rejects submission if empty", async () => {
+    const store = createMockStore({
+      id: "cust-1",
+      email: "traveler@example.com",
+      name: "John Traveler",
+      role: "customer",
+    });
+
+    // Provide a tour with pickup zones to trigger hotel info fields
+    useGetTourByIdQuery.mockReturnValue({
+      data: {
+        ...mockTour,
+        pickupZones: [
+          {
+            id: "z1",
+            zoneName: "Patong Beach",
+            surchargeAmount: 0,
+            surchargeUnit: "PER_BOOKING",
+            currency: "USD",
+            morningPickupTime: "07:45",
+            afternoonPickupTime: "12:30",
+            isActive: true,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    });
+
+    render(
+      <Provider store={store}>
+        <CheckoutPage />
+      </Provider>
+    );
+
+    await screen.findByText("Phi Phi Island Luxury Day Tour");
+
+    // Preload phone number for user so only hotel name & room number remain empty
+    const phoneInput = screen.getByTestId("checkout-phone-input");
+    fireEvent.change(phoneInput, { target: { value: "+66 81 234 5678" } });
+
+    // Click submit button without filling hotel information
+    const submitBtn = screen.getByTestId("checkout-submit-btn");
+    fireEvent.click(submitBtn);
+
+    // Validation error should show
+    expect(await screen.findByText(/Hotel Name is required for pickup coordination/i)).toBeInTheDocument();
+    expect(screen.getByText(/Room Number is required for tour driver pickup/i)).toBeInTheDocument();
+    expect(screen.getByTestId("checkout-error-alert")).toHaveTextContent(/Please complete all mandatory fields/i);
+
+    // Enter hotel name & room number
+    const hotelInput = screen.getByTestId("checkout-hotel-name-input");
+    const roomInput = screen.getByTestId("checkout-room-number-input");
+    fireEvent.change(hotelInput, { target: { value: "Grand Mercure Patong" } });
+    fireEvent.change(roomInput, { target: { value: "402" } });
+
+    // Errors clear
+    expect(screen.queryByText(/Hotel Name is required/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Room Number is required/i)).not.toBeInTheDocument();
+  });
+
+  it("updates pickup time and pier arrival cutoff dynamically when departure session changes", async () => {
+    const store = createMockStore({
+      id: "cust-1",
+      email: "traveler@example.com",
+      name: "John Traveler",
+      role: "customer",
+    });
+
+    useGetTourByIdQuery.mockReturnValue({
+      data: {
+        ...mockTour,
+        timeSlots: [
+          { id: "ts-morning", name: "Morning Session", departureTime: "09:00", isActive: true },
+          { id: "ts-afternoon", name: "Afternoon Session", departureTime: "13:30", isActive: true },
+        ],
+        pickupZones: [
+          {
+            id: "z1",
+            zoneName: "Maikhao, Nai Yang, Nai Thon",
+            surchargeAmount: 2000,
+            surchargeUnit: "PER_VEHICLE",
+            currency: "THB",
+            morningPickupTime: "07:00",
+            afternoonPickupTime: "12:00",
+            morningPierArrival: "08:30 AM",
+            afternoonPierArrival: "12:30 PM",
+            isActive: true,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    });
+
+    render(
+      <Provider store={store}>
+        <CheckoutPage />
+      </Provider>
+    );
+
+    await screen.findByText("Phi Phi Island Luxury Day Tour");
+
+    // Morning session is selected by default -> 07:00 and 08:30 AM
+    expect(screen.getAllByText("07:00").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("08:30 AM")).toBeInTheDocument();
+
+    // Click afternoon session
+    const afternoonSession = screen.getByText("Afternoon Session");
+    fireEvent.click(afternoonSession);
+
+    // Pickup time should update to 12:00 and arrival cutoff to 12:30 PM
+    expect(screen.getAllByText("12:00").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("12:30 PM")).toBeInTheDocument();
+  });
+
+  it("renders single passenger counter within speedboat package card and constrains to capacity", async () => {
+    const store = createMockStore({
+      id: "cust-1",
+      email: "traveler@example.com",
+      name: "John Traveler",
+      role: "customer",
+    });
+
+    useGetTourByIdQuery.mockReturnValue({
+      data: {
+        ...mockTour,
+        pricingType: "PER_PACKAGE",
+        packages: [
+          {
+            id: "pkg-speedboat-1",
+            name: "AquaThrill 35ft Speedboat",
+            sellingPrice: 25000,
+            currency: "THB",
+            minPax: 2,
+            maxCapacity: 6,
+            isActive: true,
+          },
+          {
+            id: "pkg-speedboat-2",
+            name: "AquaThrill 45ft Speedboat",
+            sellingPrice: 40000,
+            currency: "THB",
+            minPax: 4,
+            maxCapacity: 12,
+            isActive: true,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    });
+
+    render(
+      <Provider store={store}>
+        <CheckoutPage />
+      </Provider>
+    );
+
+    await screen.findByText("Phi Phi Island Luxury Day Tour");
+
+    // Passenger counter should be located inside package card
+    const packageCard = screen.getByTestId("package-selection-card");
+    expect(packageCard).toContainElement(screen.getByText("Number of Passengers"));
+    expect(screen.getByText(/Maximum 6 passengers for this boat/i)).toBeInTheDocument();
+    
+    // Travel Date card does not have duplicate passenger counter or Adults/Children/Infants
+    expect(screen.queryByText("Adults (12+)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Children (4-11)")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Number of Passengers").length).toBe(1);
+
+    const countDisplay = screen.getByTestId("passengers-count");
+    const decrementBtn = screen.getByTestId("passengers-decrement");
+    const incrementBtn = screen.getByTestId("passengers-increment");
+
+    // Starts clamped to minPax (2)
+    expect(countDisplay).toHaveTextContent("2");
+    expect(decrementBtn).toBeDisabled();
+
+    // Increment to 3
+    fireEvent.click(incrementBtn);
+    expect(countDisplay).toHaveTextContent("3");
+    expect(decrementBtn).not.toBeDisabled();
+
+    // Switch to larger package (minPax: 4, maxCapacity: 12)
+    const secondPackage = screen.getByText("AquaThrill 45ft Speedboat");
+    fireEvent.click(secondPackage);
+
+    // Revalidated and clamped to new minPax (4)
+    expect(countDisplay).toHaveTextContent("4");
+    expect(screen.getByText(/Maximum 12 passengers for this boat/i)).toBeInTheDocument();
+  });
+
+  it("renders SingleDatePicker for travel date selection", async () => {
+    const store = createMockStore({
+      id: "cust-1",
+      email: "traveler@example.com",
+      name: "John Traveler",
+      role: "customer",
+    });
+
+    render(
+      <Provider store={store}>
+        <CheckoutPage />
+      </Provider>
+    );
+
+    await screen.findByText("Phi Phi Island Luxury Day Tour");
+
+    // SingleDatePicker trigger button exists
+    const datePickerTrigger = screen.getByTestId("checkout-date-input");
+    expect(datePickerTrigger).toBeInTheDocument();
+  });
+});
+
+describe("CheckoutPage Route Guard - Affiliate Exclusivity", () => {
+  it("redirects regular unauthenticated visitors to sign in", () => {
+    // When unauthenticated and no valid referral
+    const store = createMockStore(null, true);
+
+
+    render(<Provider store={store}><CheckoutPage /></Provider>);
+    expect(mockReplace).toHaveBeenCalledWith(
+      expect.stringContaining("/sign-in?redirect=")
+    );
+  });
 });

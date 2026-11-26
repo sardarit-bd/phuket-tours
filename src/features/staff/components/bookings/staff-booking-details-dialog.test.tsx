@@ -27,6 +27,7 @@ vi.mock("@/features/admin/api/admin-api", async (importOriginal) => {
     }),
     useAmendStaffBookingMutation: vi.fn().mockReturnValue([vi.fn(), { isLoading: false }]),
     useCancelStaffBookingMutation: vi.fn().mockReturnValue([vi.fn(), { isLoading: false }]),
+    useGenerateStaffPaymentLinkMutation: vi.fn().mockReturnValue([vi.fn(), { isLoading: false }]),
   };
 });
 

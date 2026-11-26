@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter, usePathname } from "next/navigation";
 import { formatErrorMessage } from "@/features/auth/utils/error-mapper";
 import { ErrorAlert, SuccessAlert, WarningAlert } from "@/components/ui/alert";
 import {
@@ -22,6 +23,10 @@ import { BulkConfirmDialog } from "./bulk-confirm-dialog";
 import { TourDetailsDialog } from "./tour-details-dialog";
 import { AddTourDialog } from "./add-tour-dialog";
 import { DeleteTourDialog } from "./delete-tour-dialog";
+import {
+  TourTypeSelectorModal,
+  type TourCreationType,
+} from "./tour-type-selector-modal";
 import { usePermissions } from "../../hooks/use-permissions";
 import type {
   AdminServiceRecord,
@@ -36,8 +41,11 @@ interface ActionFeedback {
 }
 
 export function AdminToursView() {
-  // Permission-gated actions (admin always bypasses; staff need explicit grants)
-  const { isAdmin, hasPermission } = usePermissions();
+  const router = useRouter();
+  const pathname = usePathname() || "";
+  const { hasPermission, isAdmin } = usePermissions();
+  const isStaffPortal = pathname.startsWith("/dashboard/staff");
+  const toursBasePath = isStaffPortal ? "/dashboard/staff/tours" : "/dashboard/admin/tours";
   const canCreateTour = isAdmin || hasPermission("tours.create");
   const canEditTour = isAdmin || hasPermission("tours.edit");
   const canDeleteTour = isAdmin; // Strictly Admin-only action per requirements
@@ -74,14 +82,17 @@ export function AdminToursView() {
   // 3. Modals and feedback state
   const [activeTourForDetails, setActiveTourForDetails] =
     React.useState<AdminServiceRecord | null>(null);
+  const [isTypeSelectorOpen, setIsTypeSelectorOpen] = React.useState<boolean>(false);
   const [addTourModal, setAddTourModal] = React.useState<{
     isOpen: boolean;
     mode: "create" | "edit";
     tourName?: string;
     tour?: AdminServiceRecord | null;
+    editorType?: TourCreationType;
   }>({
     isOpen: false,
     mode: "create",
+    editorType: "TOUR_PACKAGE",
   });
   const [bulkConfirmModal, setBulkConfirmModal] = React.useState<{
     isOpen: boolean;
@@ -310,6 +321,30 @@ export function AdminToursView() {
     }
   };
 
+  // Helper to route to the correct dedicated edit page based on operator or editorType
+  const handleNavigateToEdit = React.useCallback(
+    (tour: AdminServiceRecord) => {
+      const meta = (tour.metadata || {}) as Record<string, unknown>;
+      const editorType = String(meta.editorType || "").toUpperCase();
+      const operator = String(meta.operator || tour.providerName || "").toUpperCase();
+
+      if (editorType === "AQUATHRILL" || operator.includes("AQUATHRILL")) {
+        router.push(`${toursBasePath}/edit-aquathrill/${tour.id}`);
+      } else if (editorType === "JETSKI" || operator.includes("JETSKI") || operator.includes("SUNRISE")) {
+        router.push(`${toursBasePath}/edit-jetski/${tour.id}`);
+      } else if (
+        editorType === "SIREY_ELEPHANTS" ||
+        operator.includes("ELEPHANT") ||
+        operator.includes("SIREY")
+      ) {
+        router.push(`${toursBasePath}/edit-sirey-elephants/${tour.id}`);
+      } else {
+        router.push(`${toursBasePath}/edit-standard/${tour.id}`);
+      }
+    },
+    [router, toursBasePath]
+  );
+
   const isFiltered = Boolean(search.trim() || status !== "ALL");
 
   return (
@@ -318,9 +353,7 @@ export function AdminToursView() {
       <ToursHeader
         totalCount={summaryCounts.total}
         isLoading={isTotalLoading}
-        onAddNewTour={() =>
-          setAddTourModal({ isOpen: true, mode: "create" })
-        }
+        onAddNewTour={() => setIsTypeSelectorOpen(true)}
         canCreate={canCreateTour}
       />
 
@@ -401,7 +434,7 @@ export function AdminToursView() {
             onResetFilters={handleResetFilters}
             onAddNewTour={
               canCreateTour
-                ? () => setAddTourModal({ isOpen: true, mode: "create" })
+                ? () => setIsTypeSelectorOpen(true)
                 : undefined
             }
           />
@@ -414,14 +447,7 @@ export function AdminToursView() {
                   selectedIds={selectedIds}
                   onToggleSelect={handleToggleSelect}
                   onViewDetails={(tour) => setActiveTourForDetails(tour)}
-                  onEditTour={(tour) =>
-                    setAddTourModal({
-                      isOpen: true,
-                      mode: "edit",
-                      tourName: tour.name,
-                      tour,
-                    })
-                  }
+                  onEditTour={handleNavigateToEdit}
                   onDeleteTour={(tour) => setTourForDelete(tour)}
                   onStatusChange={handleSingleStatusChange}
                   isUpdatingStatusId={isStatusUpdating ? activeTourForDetails?.id ?? null : null}
@@ -436,14 +462,7 @@ export function AdminToursView() {
                 onToggleSelect={handleToggleSelect}
                 onToggleSelectAll={handleToggleSelectAll}
                 onViewDetails={(tour) => setActiveTourForDetails(tour)}
-                onEditTour={(tour) =>
-                  setAddTourModal({
-                    isOpen: true,
-                    mode: "edit",
-                    tourName: tour.name,
-                    tour,
-                  })
-                }
+                onEditTour={handleNavigateToEdit}
                 onDeleteTour={(tour) => setTourForDelete(tour)}
                 onStatusChange={handleSingleStatusChange}
                 isStatusUpdating={isStatusUpdating}
@@ -495,17 +514,32 @@ export function AdminToursView() {
         isOpen={Boolean(activeTourForDetails)}
         onClose={() => setActiveTourForDetails(null)}
         tour={activeTourForDetails}
-        onEdit={
-          canEditTour
-            ? (tour) =>
-                setAddTourModal({
-                  isOpen: true,
-                  mode: "edit",
-                  tourName: tour.name,
-                  tour,
-                })
-            : undefined
-        }
+        onEdit={canEditTour ? handleNavigateToEdit : undefined}
+      />
+
+      <TourTypeSelectorModal
+        isOpen={isTypeSelectorOpen}
+        onClose={() => setIsTypeSelectorOpen(false)}
+        onSelectType={(selectedType) => {
+          setIsTypeSelectorOpen(false);
+          switch (selectedType) {
+            case "TOUR_PACKAGE":
+              router.push(`${toursBasePath}/create-standard`);
+              break;
+            case "AQUATHRILL":
+              router.push(`${toursBasePath}/create-aquathrill`);
+              break;
+            case "JETSKI":
+              router.push(`${toursBasePath}/create-jetski`);
+              break;
+            case "SIREY_ELEPHANTS":
+              router.push(`${toursBasePath}/create-sirey-elephants`);
+              break;
+            default:
+              router.push(`${toursBasePath}/create-standard`);
+              break;
+          }
+        }}
       />
 
       <AddTourDialog
@@ -516,6 +550,7 @@ export function AdminToursView() {
         mode={addTourModal.mode}
         tourName={addTourModal.tourName}
         tour={addTourModal.tour}
+        editorType={addTourModal.editorType}
         onSuccess={(savedTour) => {
           refetchList();
           setFeedback({

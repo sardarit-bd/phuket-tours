@@ -11,20 +11,30 @@ import {
   TourGrid,
   TourPagination,
 } from "./index";
+import { TourHero } from "./tour-hero";
 import { ErrorAlert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useTourFilters } from "../hooks/use-tour-filters";
 import { useGetToursQuery } from "../api/tours-api";
-import { FilterGroup } from "../types/tour";
+import { FilterGroup, FilterOption } from "../types/tour";
 
 /**
- * Derives destination filter options from the loaded tour data.
+ * Derives destination filter options from the backend facets or loaded tour data.
  * Returns a FilterGroup with destination options and their counts.
  */
 function useDestinationFilterGroup(
-  tours: import("../types/tour").Tour[]
+  tours: import("../types/tour").Tour[],
+  facets?: FilterOption[]
 ): FilterGroup | null {
   return React.useMemo(() => {
+    if (facets && facets.length > 0) {
+      return {
+        id: "destination",
+        title: "Destination",
+        options: facets,
+      };
+    }
+
     if (tours.length === 0) return null;
 
     const destCounts: Record<string, { count: number; label: string }> = {};
@@ -52,24 +62,28 @@ function useDestinationFilterGroup(
       title: "Destination",
       options,
     };
-  }, [tours]);
+  }, [tours, facets]);
 }
 
 /**
- * Derives the maximum price from the loaded tour data
+ * Derives the maximum price from the backend priceRange or loaded tour data
  * so the price slider can adapt to real prices.
  */
 function useMaxPriceFromData(
-  tours: import("../types/tour").Tour[]
+  tours: import("../types/tour").Tour[],
+  priceRange?: { min: number; max: number }
 ): number {
   return React.useMemo(() => {
+    if (priceRange?.max && priceRange.max > 0) {
+      return Math.ceil(priceRange.max / 50) * 50;
+    }
     if (tours.length === 0) return 500; // fallback
     const maxPrice = Math.max(
       ...tours.map((t) => t.price.amount)
     );
     // Round up to nearest 50 for a clean slider
     return Math.ceil(maxPrice / 50) * 50;
-  }, [tours]);
+  }, [tours, priceRange]);
 }
 
 export function ToursPageContent() {
@@ -109,112 +123,118 @@ export function ToursPageContent() {
   const currentPage = data?.page ?? filters.page;
   const totalPages = data?.totalPages ?? 1;
   const limit = data?.limit ?? filters.limit;
+  const totalPublishedCount = data?.totalPublishedCount ?? total;
 
-  // Dynamic destination filter group from real data
-  const destinationGroup = useDestinationFilterGroup(tours);
+  // Dynamic destination filter group from backend facets or real data
+  const destinationGroup = useDestinationFilterGroup(tours, data?.destinationFacets);
 
-  // Dynamic max price from real data
-  const dynamicMaxPrice = useMaxPriceFromData(tours);
+  // Dynamic max price from backend price range or real data
+  const dynamicMaxPrice = useMaxPriceFromData(tours, data?.priceRange);
 
   return (
-    <div className="py-8 sm:py-10 lg:py-12 bg-white">
-      <Container className="max-w-[1320px] lg:px-0">
-        <div className="flex flex-col lg:flex-row lg:items-start gap-8 xl:gap-10">
-          {/* Desktop Left Sidebar: Filter Groups */}
-          <div className="hidden lg:block w-[260px] xl:w-[280px] shrink-0 sticky top-24">
-            <TourFiltersSidebar
-              filters={filters}
-              toggleDestination={toggleDestination}
-              toggleTourType={toggleTourType}
-              toggleDuration={toggleDuration}
-              setPriceRange={setPriceRange}
-              clearAllFilters={clearAllFilters}
-              destinationGroup={destinationGroup}
-              dynamicMaxPrice={dynamicMaxPrice}
-            />
-          </div>
+    <>
+      {/* Dynamic Hero Section */}
+      <TourHero totalCount={totalPublishedCount} />
 
-          {/* Right Main Content Area */}
-          <main
-            id="tours-results-section"
-            className="flex-1 min-w-0 space-y-5 sm:space-y-6"
-          >
-            {/* Search Bar with Debounce & Clear */}
-            <TourSearchBar
-              value={filters.search}
-              onChange={setSearch}
-            />
+      <div className="py-8 sm:py-10 lg:py-12 bg-white">
+        <Container className="max-w-[1320px] lg:px-0">
+          <div className="flex flex-col lg:flex-row lg:items-start gap-8 xl:gap-10">
+            {/* Desktop Left Sidebar: Filter Groups */}
+            <div className="hidden lg:block w-[260px] xl:w-[280px] shrink-0 sticky top-24">
+              <TourFiltersSidebar
+                filters={filters}
+                toggleDestination={toggleDestination}
+                toggleTourType={toggleTourType}
+                toggleDuration={toggleDuration}
+                setPriceRange={setPriceRange}
+                clearAllFilters={clearAllFilters}
+                destinationGroup={destinationGroup}
+                dynamicMaxPrice={dynamicMaxPrice}
+              />
+            </div>
 
-            {/* Tour Category Navigation */}
-            <TourCategoryTabs
-              selectedCategory={filters.category}
-              onSelectCategory={setCategory}
-            />
+            {/* Right Main Content Area */}
+            <main
+              id="tours-results-section"
+              className="flex-1 min-w-0 space-y-5 sm:space-y-6"
+            >
+              {/* Search Bar with Debounce & Clear */}
+              <TourSearchBar
+                value={filters.search}
+                onChange={setSearch}
+              />
 
-            {/* Results Count, Range & Sort Dropdown */}
-            <TourResultsHeader
-              count={total}
-              page={currentPage}
-              limit={limit}
-              sortBy={filters.sortBy}
-              onSortChange={setSortBy}
-              mobileFilterSlot={
-                <TourMobileFilterDrawer
-                  filters={filters}
-                  activeFilterCount={activeFilterCount}
-                  toggleDestination={toggleDestination}
-                  toggleTourType={toggleTourType}
-                  toggleDuration={toggleDuration}
-                  setPriceRange={setPriceRange}
-                  clearAllFilters={clearAllFilters}
-                  totalFound={total}
-                  destinationGroup={destinationGroup}
-                  dynamicMaxPrice={dynamicMaxPrice}
-                />
-              }
-            />
+              {/* Tour Category Navigation */}
+              <TourCategoryTabs
+                selectedCategory={filters.category}
+                onSelectCategory={setCategory}
+              />
 
-            {/* Error State */}
-            {isError && (
-              <ErrorAlert
-                className="p-6"
-                title="Unable to load tours"
-                description="We couldn't reach the tours directory. Please check your internet connection and try again."
-                action={
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => refetch()}
-                    className="rounded-full bg-primary hover:bg-primary-dark text-white text-xs px-5 font-semibold"
-                  >
-                    Retry Loading
-                  </Button>
+              {/* Results Count, Range & Sort Dropdown */}
+              <TourResultsHeader
+                count={total}
+                page={currentPage}
+                limit={limit}
+                sortBy={filters.sortBy}
+                onSortChange={setSortBy}
+                mobileFilterSlot={
+                  <TourMobileFilterDrawer
+                    filters={filters}
+                    activeFilterCount={activeFilterCount}
+                    toggleDestination={toggleDestination}
+                    toggleTourType={toggleTourType}
+                    toggleDuration={toggleDuration}
+                    setPriceRange={setPriceRange}
+                    clearAllFilters={clearAllFilters}
+                    totalFound={total}
+                    destinationGroup={destinationGroup}
+                    dynamicMaxPrice={dynamicMaxPrice}
+                  />
                 }
               />
-            )}
 
-            {/* Tour Cards Grid (Renders only active paginated page: 12 cards) */}
-            {!isError && (
-              <TourGrid
-                tours={tours}
-                isLoading={isLoading}
-                onResetFilters={resetEverything}
-                favorites={favorites}
-                onToggleFavorite={toggleFavorite}
-              />
-            )}
+              {/* Error State */}
+              {isError && (
+                <ErrorAlert
+                  className="p-6"
+                  title="Unable to load tours"
+                  description="We couldn't reach the tours directory. Please check your internet connection and try again."
+                  action={
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => refetch()}
+                      className="rounded-full bg-primary hover:bg-primary-dark text-white text-xs px-5 font-semibold"
+                    >
+                      Retry Loading
+                    </Button>
+                  }
+                />
+              )}
 
-            {/* Accessible Pagination Navigation */}
-            {!isError && (
-              <TourPagination
-                currentPage={currentPage}
-                totalPages={totalPages}
-                onPageChange={setPage}
-              />
-            )}
-          </main>
-        </div>
-      </Container>
-    </div>
+              {/* Tour Cards Grid (Renders only active paginated page: 12 cards) */}
+              {!isError && (
+                <TourGrid
+                  tours={tours}
+                  isLoading={isLoading}
+                  onResetFilters={resetEverything}
+                  favorites={favorites}
+                  onToggleFavorite={toggleFavorite}
+                />
+              )}
+
+              {/* Accessible Pagination Navigation */}
+              {!isError && (
+                <TourPagination
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  onPageChange={setPage}
+                />
+              )}
+            </main>
+          </div>
+        </Container>
+      </div>
+    </>
   );
 }

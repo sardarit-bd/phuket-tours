@@ -13,6 +13,8 @@ import {
   AlertCircle,
   ShieldCheck,
   Ban,
+  Pencil,
+  CreditCard,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { OperationalBookingRecord } from "../../types/admin-bookings";
@@ -21,6 +23,8 @@ export interface BookingActionsMenuProps {
   booking: OperationalBookingRecord;
   onViewDetails: (booking: OperationalBookingRecord) => void;
   onViewHistory?: (booking: OperationalBookingRecord) => void;
+  onEditBooking?: (booking: OperationalBookingRecord) => void;
+  onGeneratePaymentLink?: (booking: OperationalBookingRecord) => void;
   onAssignStaff?: (booking: OperationalBookingRecord) => void;
   onUpdateFulfillment?: (booking: OperationalBookingRecord) => void;
   onReviewBooking?: (booking: OperationalBookingRecord) => void;
@@ -35,6 +39,8 @@ export function BookingActionsMenu({
   booking,
   onViewDetails,
   onViewHistory,
+  onEditBooking,
+  onGeneratePaymentLink,
   onAssignStaff,
   onUpdateFulfillment,
   onReviewBooking,
@@ -76,6 +82,16 @@ export function BookingActionsMenu({
       booking.discountRequests?.some((dr) => dr.status === "REJECTED" || dr.rejectionReason) ||
       booking.internalNotes?.toLowerCase().includes("reject")
     );
+
+  // Financial status for payment link visibility
+  // Server-authoritative rule: A booking is considered fully paid if paymentStatus === "PAID" or remaining balance <= 0
+  const isPaid = booking.paymentStatus === "PAID";
+  const finalPrice = Number(booking.finalPrice ?? booking.basePrice ?? 0);
+  const totalVerifiedPaid = (booking.payments || [])
+    .filter((p: any) => p.status === "VERIFIED")
+    .reduce((sum: number, p: any) => sum + Number(p.amount), 0);
+  const outstandingBalance = isPaid ? 0 : Math.max(0, finalPrice - totalVerifiedPaid);
+  const canGeneratePaymentLink = !isCancelled && !isPaid && outstandingBalance > 0;
 
   const updatePosition = React.useCallback(() => {
     if (!buttonRef.current || typeof window === "undefined") return;
@@ -205,6 +221,32 @@ export function BookingActionsMenu({
             <span>View Booking Details</span>
           </button>
 
+          {onEditBooking && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleAction(() => onEditBooking(booking))}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#18282A] hover:bg-[#F5F8F9] transition-colors cursor-pointer"
+              data-testid={`action-edit-booking-${booking.id}`}
+            >
+              <Pencil className="h-4 w-4 text-[#176779]" />
+              <span>Edit Booking</span>
+            </button>
+          )}
+
+          {onGeneratePaymentLink && canGeneratePaymentLink && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleAction(() => onGeneratePaymentLink(booking))}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#176779] hover:bg-[#E8F8F5] transition-colors cursor-pointer"
+              data-testid={`action-generate-payment-link-${booking.id}`}
+            >
+              <CreditCard className="h-4 w-4 text-[#176779]" />
+              <span>Generate Payment Link</span>
+            </button>
+          )}
+
           {onViewHistory && (
             <button
               type="button"
@@ -236,6 +278,32 @@ export function BookingActionsMenu({
             <Eye className="h-4 w-4 text-[#74818A]" />
             <span>View Booking Details</span>
           </button>
+
+          {onEditBooking && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleAction(() => onEditBooking(booking))}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#18282A] hover:bg-[#F5F8F9] transition-colors cursor-pointer"
+              data-testid={`action-edit-booking-${booking.id}`}
+            >
+              <Pencil className="h-4 w-4 text-[#176779]" />
+              <span>Edit Booking</span>
+            </button>
+          )}
+
+          {onGeneratePaymentLink && canGeneratePaymentLink && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleAction(() => onGeneratePaymentLink(booking))}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#176779] hover:bg-[#E8F8F5] transition-colors cursor-pointer"
+              data-testid={`action-generate-payment-link-${booking.id}`}
+            >
+              <CreditCard className="h-4 w-4 text-[#176779]" />
+              <span>Generate Payment Link</span>
+            </button>
+          )}
 
           {onConfirmBooking && (
             <button
@@ -295,6 +363,32 @@ export function BookingActionsMenu({
             <span>View Booking Details</span>
           </button>
 
+          {onEditBooking && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleAction(() => onEditBooking(booking))}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#18282A] hover:bg-[#F5F8F9] transition-colors cursor-pointer"
+              data-testid={`action-edit-booking-${booking.id}`}
+            >
+              <Pencil className="h-4 w-4 text-[#176779]" />
+              <span>Edit Booking</span>
+            </button>
+          )}
+
+          {onGeneratePaymentLink && canGeneratePaymentLink && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleAction(() => onGeneratePaymentLink(booking))}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#176779] hover:bg-[#E8F8F5] transition-colors cursor-pointer"
+              data-testid={`action-generate-payment-link-${booking.id}`}
+            >
+              <CreditCard className="h-4 w-4 text-[#176779]" />
+              <span>Generate Payment Link</span>
+            </button>
+          )}
+
           {onUpdateFulfillment && (
             <button
               type="button"
@@ -353,6 +447,32 @@ export function BookingActionsMenu({
             <span>View Booking Details</span>
           </button>
 
+          {onEditBooking && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleAction(() => onEditBooking(booking))}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#18282A] hover:bg-[#F5F8F9] transition-colors cursor-pointer"
+              data-testid={`action-edit-booking-${booking.id}`}
+            >
+              <Pencil className="h-4 w-4 text-[#176779]" />
+              <span>Edit Booking</span>
+            </button>
+          )}
+
+          {onGeneratePaymentLink && canGeneratePaymentLink && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleAction(() => onGeneratePaymentLink(booking))}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#176779] hover:bg-[#E8F8F5] transition-colors cursor-pointer"
+              data-testid={`action-generate-payment-link-${booking.id}`}
+            >
+              <CreditCard className="h-4 w-4 text-[#176779]" />
+              <span>Generate Payment Link</span>
+            </button>
+          )}
+
           {onUpdateFulfillment && (
             <button
               type="button"
@@ -398,6 +518,32 @@ export function BookingActionsMenu({
             <span>View Booking Details</span>
           </button>
 
+          {onEditBooking && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleAction(() => onEditBooking(booking))}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#18282A] hover:bg-[#F5F8F9] transition-colors cursor-pointer"
+              data-testid={`action-edit-booking-${booking.id}`}
+            >
+              <Pencil className="h-4 w-4 text-[#176779]" />
+              <span>Edit Booking</span>
+            </button>
+          )}
+
+          {onGeneratePaymentLink && canGeneratePaymentLink && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleAction(() => onGeneratePaymentLink(booking))}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#176779] hover:bg-[#E8F8F5] transition-colors cursor-pointer"
+              data-testid={`action-generate-payment-link-${booking.id}`}
+            >
+              <CreditCard className="h-4 w-4 text-[#176779]" />
+              <span>Generate Payment Link</span>
+            </button>
+          )}
+
           {onViewHistory && (
             <button
               type="button"
@@ -429,6 +575,19 @@ export function BookingActionsMenu({
             <Eye className="h-4 w-4 text-[#74818A]" />
             <span>View Booking Details</span>
           </button>
+
+          {onEditBooking && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleAction(() => onEditBooking(booking))}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#18282A] hover:bg-[#F5F8F9] transition-colors cursor-pointer"
+              data-testid={`action-edit-booking-${booking.id}`}
+            >
+              <Pencil className="h-4 w-4 text-[#176779]" />
+              <span>Edit Booking</span>
+            </button>
+          )}
 
           {isRejected && onViewRejectionReason && (
             <button

@@ -83,7 +83,7 @@ export function DashboardShell({
           />
 
           {/* Main Content Area: full available workspace width with consistent 24px desktop padding */}
-          <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-6">
+          <main className="flex-1 min-w-0 p-4 sm:p-5 lg:p-6">
             <div
               className="w-full max-w-none"
               data-testid="dashboard-content-container"

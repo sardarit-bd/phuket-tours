@@ -35,7 +35,11 @@ import {
   User,
 } from "lucide-react";
 
-export function StaffBookingsView() {
+interface StaffBookingsViewProps {
+  scope?: "my" | "all";
+}
+
+export function StaffBookingsView({ scope = "my" }: StaffBookingsViewProps = {}) {
   const { hasPermission, isAdmin } = usePermissions();
   const canCreateBooking = isAdmin || hasPermission("bookings.create");
 
@@ -68,6 +72,7 @@ export function StaffBookingsView() {
   } = useGetStaffCreatedBookingsQuery({
     page,
     limit,
+    scope,
     status: statusFilter !== "ALL" ? statusFilter : undefined,
     search: search.trim() || undefined,
   });
@@ -137,10 +142,12 @@ export function StaffBookingsView() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[#18282A]">
-            Bookings Management
+            {scope === "all" ? "All Bookings" : "My Bookings"}
           </h1>
           <p className="text-xs text-[#74818A] mt-1">
-            Manage and track all your bookings.
+            {scope === "all"
+              ? "Comprehensive overview of all bookings in the system."
+              : "Manage and track bookings you created or are assigned to."}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -215,10 +222,10 @@ export function StaffBookingsView() {
       </div>
 
       {/* 3. Filter Bar & Search */}
-      <div className="rounded-2xl border border-[#E5EAED] bg-white p-3.5 shadow-sm space-y-3">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#E5EAED] bg-white p-3.5 sm:p-4 shadow-2xs">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
           {/* Status Filter Tabs */}
-          <div className="inline-flex rounded-xl bg-[#F5F8F9] p-1 text-xs overflow-x-auto">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 sm:mx-0 sm:px-0 scrollbar-thin">
             {[
               { id: "ALL", label: "All" },
               { id: "CONFIRMED", label: "Confirmed" },
@@ -232,10 +239,10 @@ export function StaffBookingsView() {
                   setStatusFilter(tab.id);
                   setPage(1);
                 }}
-                className={`rounded-lg px-3.5 py-1.5 font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`inline-flex items-center rounded-xl px-3.5 py-1.5 font-outfit text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                   statusFilter === tab.id
-                    ? "bg-white text-[#176779] shadow-sm"
-                    : "text-[#74818A] hover:text-[#18282A]"
+                    ? "bg-[#176779] text-white shadow-xs"
+                    : "bg-slate-100/80 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900"
                 }`}
                 data-testid={`staff-filter-${tab.id.toLowerCase()}`}
               >
@@ -245,21 +252,21 @@ export function StaffBookingsView() {
           </div>
 
           {/* Search Box */}
-          <div className="relative min-w-[280px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#96A4AB]" />
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#74818A]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search reference, customer, or tour..."
-              className="w-full rounded-xl border border-[#E5EAED] bg-[#FAFCFC] pl-9 pr-3 py-1.5 text-xs text-[#18282A] placeholder-[#96A4AB] focus:border-[#176779] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#176779]/20"
+              className="h-9.5 w-full rounded-xl border border-[#E5EAED] bg-[#FAFCFC] pl-10 pr-3.5 font-outfit text-xs text-[#18282A] placeholder-[#74818A] transition-all focus:border-[#176779] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#176779]/15"
               data-testid="staff-bookings-search"
             />
           </div>
         </div>
 
         {linkError && (
-          <div className="text-xs text-rose-600 bg-rose-50 border border-rose-200 p-2.5 rounded-lg flex items-center gap-2">
+          <div className="text-xs text-rose-600 bg-rose-50 border border-rose-200 p-2.5 rounded-xl flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{linkError}</span>
           </div>
@@ -319,23 +326,21 @@ export function StaffBookingsView() {
                   const discountReq = b.discountRequests?.[0];
                   const hasPaymentLinkCopied = copiedId === `link-${b.id}`;
 
-                  // Payment Link gating: Enabled when CONFIRMED and UNPAID
-                  const isBookingPaid = b.paymentStatus === "PAID";
-                  const isBookingAwaitingApproval =
-                    b.status === "AWAITING_APPROVAL" ||
-                    b.requiresApproval ||
-                    (discountReq && discountReq.status === "PENDING") ||
-                    b.status === "PENDING";
-                  const canGenerateLink =
-                    !isBookingPaid &&
-                    !isBookingAwaitingApproval &&
-                    (b.status === "CONFIRMED" || b.status === "IN_PROGRESS");
+                  // Payment Link gating: Server-authoritative balance rule
+                  const totalPrice = Number(b.finalPrice ?? b.basePrice ?? 0);
+                  const totalPaid = (b.payments || [])
+                    .filter((p: any) => p.status === "VERIFIED")
+                    .reduce((sum: number, p: any) => sum + Number(p.amount || 0), 0);
+                  const outstandingBalance = Math.max(0, Math.round((totalPrice - totalPaid) * 100) / 100);
+                  const isBookingPaid = b.paymentStatus === "PAID" || (totalPrice > 0 && outstandingBalance <= 0);
+                  const isCancelled = b.status === "CANCELLED" || b.status === "FAILED";
+                  const canGenerateLink = !isBookingPaid && !isCancelled && outstandingBalance > 0;
 
                   const payLinkTooltip = isBookingPaid
                     ? "Payment has already been completed."
-                    : isBookingAwaitingApproval
-                    ? "Waiting for Admin approval."
-                    : "Generate and copy secure Stripe / PayPal checkout link";
+                    : isCancelled
+                    ? "Cannot generate payment link for cancelled booking."
+                    : `Generate payment link for ${formatReportMoney(outstandingBalance, b.currency)}`;
 
                   return (
                     <tr

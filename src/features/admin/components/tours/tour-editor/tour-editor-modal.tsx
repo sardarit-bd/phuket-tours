@@ -7,6 +7,7 @@ import {
   Compass,
   Calendar,
   Image as ImageIcon,
+  Boxes,
   Check,
   Loader2,
 } from "lucide-react";
@@ -19,6 +20,7 @@ import { PricingTab, type PricingFormData } from "./pricing-tab";
 import { ItineraryTab } from "./itinerary-tab";
 import { AvailabilityTab, type AvailabilityFormData } from "./availability-tab";
 import { MediaTab, type MediaFormData } from "./media-tab";
+import { PackagesConfigTab } from "./packages-config-tab";
 import {
   useCreateAdminServiceMutation,
   useUpdateAdminServiceMutation,
@@ -35,15 +37,18 @@ import type {
   TourItineraryItem,
 } from "../../../types/admin";
 
+export type TourEditorType = "TOUR_PACKAGE" | "AQUATHRILL" | "JETSKI" | "SIREY_ELEPHANTS";
+
 export interface TourEditorModalProps {
   isOpen: boolean;
   onClose: () => void;
   mode?: "create" | "edit";
   tour?: AdminServiceRecord | null;
+  editorType?: TourEditorType;
   onSuccess?: (savedTour: AdminServiceRecord) => void;
 }
 
-type TabType = "basic" | "pricing" | "itinerary" | "availability" | "media";
+type TabType = "basic" | "pricing" | "packages" | "itinerary" | "availability" | "media";
 
 const INITIAL_BASIC_INFO: BasicInfoFormData = {
   name: "",
@@ -225,6 +230,7 @@ interface TourEditorFormContentProps {
   mode: "create" | "edit";
   tour?: AdminServiceRecord | null;
   detail?: AdminServiceDetail | null;
+  editorType?: TourEditorType;
   onClose: () => void;
   onSuccess?: (savedTour: AdminServiceRecord) => void;
 }
@@ -233,10 +239,22 @@ function TourEditorFormContent({
   mode,
   tour,
   detail,
+  editorType = "TOUR_PACKAGE",
   onClose,
   onSuccess,
 }: TourEditorFormContentProps) {
   const isEdit = mode === "edit";
+
+  // Determine effective editor type (if editing, infer from provider or metadata if available)
+  const effectiveType: TourEditorType = isEdit
+    ? detail?.providerName?.toLowerCase().includes("aquathrill") || detail?.name.toLowerCase().includes("aquathrill")
+      ? "AQUATHRILL"
+      : detail?.providerName?.toLowerCase().includes("jetski") || detail?.name.toLowerCase().includes("jetski")
+      ? "JETSKI"
+      : detail?.providerName?.toLowerCase().includes("elephant") || detail?.name.toLowerCase().includes("elephant")
+      ? "SIREY_ELEPHANTS"
+      : "TOUR_PACKAGE"
+    : editorType;
   const [activeTab, setActiveTab] = React.useState<TabType>("basic");
   const tabListRef = React.useRef<HTMLDivElement>(null);
 
@@ -249,11 +267,42 @@ function TourEditorFormContent({
   }, [activeTab]);
 
   // Form States initialized synchronously from detail or defaults
-  const [basicInfo, setBasicInfo] = React.useState<BasicInfoFormData>(() =>
-    computeInitialBasicInfo(detail)
-  );
+  const [basicInfo, setBasicInfo] = React.useState<BasicInfoFormData>(() => {
+    const initial = computeInitialBasicInfo(detail);
+    if (!isEdit) {
+      if (effectiveType === "AQUATHRILL") {
+        initial.name = "";
+        initial.destination = "Chalong Bay / Promthep Cape";
+        initial.departurePoint = "Chalong Pier, Phuket";
+        initial.duration = "1–4 Hours";
+        initial.durationCategory = "half-day";
+        initial.tourType = "private-boat";
+        initial.providerName = "AquaThrill";
+      } else if (effectiveType === "JETSKI") {
+        initial.name = "";
+        initial.destination = "Phuket Watersports Bay";
+        initial.departurePoint = "Ao Por Grand Marina";
+        initial.duration = "3 Hours";
+        initial.durationCategory = "half-day";
+        initial.tourType = "adventure";
+        initial.providerName = "Sunrise Jets";
+      } else if (effectiveType === "SIREY_ELEPHANTS") {
+        initial.name = "";
+        initial.destination = "Koh Sirey Sanctuary";
+        initial.departurePoint = "Sirey Beach Road";
+        initial.duration = "Half Day (4 Hours)";
+        initial.durationCategory = "half-day";
+        initial.tourType = "eco-tours";
+        initial.providerName = "Sirey Elephants";
+      }
+    }
+    return initial;
+  });
   const [pricing, setPricing] = React.useState<PricingFormData>(() =>
     computeInitialPricing(detail)
+  );
+  const [pricingType, setPricingType] = React.useState<"PER_PERSON" | "PER_PACKAGE">(
+    () => detail?.pricingType || (effectiveType === "AQUATHRILL" || effectiveType === "JETSKI" ? "PER_PACKAGE" : "PER_PERSON")
   );
   const [itinerary, setItinerary] = React.useState<TourItineraryItem[]>(() =>
     computeInitialItinerary(detail)
@@ -287,19 +336,33 @@ function TourEditorFormContent({
     basicInfo.name.trim().length >= 3 && basicInfo.destination && basicInfo.duration
   );
   const isPricingComplete = Boolean(pricing.basePrice > 0);
+  const isPackagesComplete = true;
   const isItineraryComplete = Boolean(itinerary.length > 0);
   const isAvailabilityComplete = Boolean(
     availability.scheduleDetails.daysOfWeek && availability.scheduleDetails.daysOfWeek.length > 0
   );
   const isMediaComplete = Boolean(media.featuredImage || media.images.length > 0);
 
-  const TABS: { id: TabType; label: string; icon: React.ReactNode; isComplete: boolean }[] = [
+  // Operator configurations (AquaThrill-specific variants, sessions, pickup schedules)
+  // appear only for AquaThrill (or operators configured for package variants)
+  const isOperatorPackageTour = effectiveType === "AQUATHRILL" || effectiveType === "JETSKI";
+
+  const allTabs: { id: TabType; label: string; icon: React.ReactNode; isComplete: boolean; isHidden?: boolean }[] = [
     { id: "basic", label: "1. Tour Information", icon: <Info className="h-4 w-4" />, isComplete: isBasicComplete },
-    { id: "pricing", label: "2. Pricing & Options", icon: <DollarSign className="h-4 w-4" />, isComplete: isPricingComplete },
-    { id: "itinerary", label: "3. Tour Itinerary", icon: <Compass className="h-4 w-4" />, isComplete: isItineraryComplete },
-    { id: "availability", label: "4. Availability & Dates", icon: <Calendar className="h-4 w-4" />, isComplete: isAvailabilityComplete },
-    { id: "media", label: "5. Tour Photos", icon: <ImageIcon className="h-4 w-4" />, isComplete: isMediaComplete },
+    {
+      id: "packages",
+      label: effectiveType === "AQUATHRILL" ? "2. Speedboats & Booking" : "2. Packages & Booking",
+      icon: <Boxes className="h-4 w-4" />,
+      isComplete: isPackagesComplete,
+      isHidden: !isOperatorPackageTour,
+    },
+    { id: "pricing", label: isOperatorPackageTour ? "3. Standard Pricing" : "2. Pricing & Options", icon: <DollarSign className="h-4 w-4" />, isComplete: isPricingComplete },
+    { id: "itinerary", label: isOperatorPackageTour ? "4. Tour Itinerary" : "3. Tour Itinerary", icon: <Compass className="h-4 w-4" />, isComplete: isItineraryComplete },
+    { id: "availability", label: isOperatorPackageTour ? "5. Availability & Dates" : "4. Availability & Dates", icon: <Calendar className="h-4 w-4" />, isComplete: isAvailabilityComplete },
+    { id: "media", label: isOperatorPackageTour ? "6. Tour Photos" : "5. Tour Photos", icon: <ImageIcon className="h-4 w-4" />, isComplete: isMediaComplete },
   ];
+
+  const TABS = allTabs.filter((t) => !t.isHidden);
 
   // Validation
   const validateForm = (): boolean => {
@@ -350,8 +413,8 @@ function TourEditorFormContent({
   };
 
   // Submit Handler
-  const handleSave = async (targetStatus?: AdminServiceStatus) => {
-    if (!validateForm()) return;
+  const handleSave = async (targetStatus?: AdminServiceStatus, stayOpen = false): Promise<string | null> => {
+    if (!validateForm()) return null;
 
     setIsSubmitting(true);
     setSubmitError(null);
@@ -406,6 +469,7 @@ function TourEditorFormContent({
           serviceId: activeTourId,
           name: basicInfo.name.trim(),
           description: basicInfo.description.trim() || undefined,
+          pricingType: pricingType,
           providerName: basicInfo.providerName.trim() || undefined,
           providerId: basicInfo.providerId.trim() || undefined,
           metadata: metadata as Record<string, unknown>,
@@ -417,6 +481,7 @@ function TourEditorFormContent({
           name: basicInfo.name.trim(),
           description: basicInfo.description.trim() || undefined,
           type: "TOUR",
+          pricingType: pricingType,
           providerName: basicInfo.providerName.trim() || undefined,
           providerId: basicInfo.providerId.trim() || undefined,
           metadata: metadata as Record<string, unknown>,
@@ -481,7 +546,10 @@ function TourEditorFormContent({
       if (onSuccess && savedRecord) {
         onSuccess(savedRecord);
       }
-      onClose();
+      if (!stayOpen) {
+        onClose();
+      }
+      return activeTourId;
     } catch (err: unknown) {
       const sanitized = formatErrorMessage(err, {
         context: "admin",
@@ -498,6 +566,7 @@ function TourEditorFormContent({
       }
 
       setSubmitError(contextualMsg);
+      return null;
     } finally {
       setIsSubmitting(false);
       setSubmitStep(null);
@@ -595,6 +664,19 @@ function TourEditorFormContent({
           />
         )}
 
+        {activeTab === "packages" && (
+          <PackagesConfigTab
+            serviceId={persistedTourId}
+            pricingType={pricingType}
+            onPricingTypeChange={(type) => setPricingType(type)}
+            operatorName={basicInfo.providerName || "AquaThrill"}
+            onSaveDraft={async () => {
+              await handleSave("DRAFT", true);
+            }}
+            isSavingDraft={isSubmitting}
+          />
+        )}
+
         {activeTab === "itinerary" && (
           <ItineraryTab
             itinerary={itinerary}
@@ -673,6 +755,7 @@ export function TourEditorModal({
   onClose,
   mode = "create",
   tour,
+  editorType = "TOUR_PACKAGE",
   onSuccess,
 }: TourEditorModalProps) {
   const isEdit = mode === "edit";
@@ -686,16 +769,32 @@ export function TourEditorModal({
 
   if (!isOpen) return null;
 
+  const modalTitle = isEdit
+    ? `Edit Tour: ${tour?.name || "Package"}`
+    : editorType === "AQUATHRILL"
+    ? "Create AquaThrill Speedboat Tour"
+    : editorType === "JETSKI"
+    ? "Create Jetski Package"
+    : editorType === "SIREY_ELEPHANTS"
+    ? "Create Sirey Elephants Package"
+    : "Create New Tour Package";
+
+  const modalDescription = isEdit
+    ? "Update tour information, pricing, itinerary, dates, and photos."
+    : editorType === "AQUATHRILL"
+    ? "Configure AquaThrill speedboat charter variants (12/14/17 Ft), sessions, and pickup transfer schedules."
+    : editorType === "JETSKI"
+    ? "Configure Jetski tour packages, routes, watersports pricing, and availability."
+    : editorType === "SIREY_ELEPHANTS"
+    ? "Configure ethical elephant sanctuary programs, visiting sessions, and package rates."
+    : "Fill out the details below to create and publish a new tour package.";
+
   return (
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={isEdit ? `Edit Tour: ${tour?.name || "Package"}` : "Create New Tour Package"}
-      description={
-        isEdit
-          ? "Update tour information, pricing, itinerary, dates, and photos."
-          : "Fill out the details below to create and publish a new tour package."
-      }
+      title={modalTitle}
+      description={modalDescription}
       size="2xl"
       noBodyWrapper={true}
       className="h-[calc(100dvh-32px)] max-h-[calc(100dvh-32px)] flex flex-col"
@@ -707,10 +806,11 @@ export function TourEditorModal({
         </div>
       ) : (
         <TourEditorFormContent
-          key={isEdit ? `${tour?.id || "edit"}-${serviceDetailResponse?.data?.id || "loading"}` : "create"}
+          key={isEdit ? `${tour?.id || "edit"}-${serviceDetailResponse?.data?.id || "loading"}` : `create-${editorType}`}
           mode={mode}
           tour={tour}
           detail={isEdit ? serviceDetailResponse?.data : null}
+          editorType={editorType}
           onClose={onClose}
           onSuccess={onSuccess}
         />

@@ -169,28 +169,78 @@ export function AffiliateProfileSettingsView({ mode = "profile" }: { mode?: "pro
 
   const [websiteUrl, setWebsiteUrl] = React.useState("");
   const [promotionChannels, setPromotionChannels] = React.useState("");
-  const [payoutMethod, setPayoutMethod] = React.useState("");
-  const [accountInfo, setAccountInfo] = React.useState("");
+  
+  // Bank Details
+  const [bankName, setBankName] = React.useState("");
+  const [accountHolderName, setAccountHolderName] = React.useState("");
+  const [accountNumber, setAccountNumber] = React.useState("");
+  const [branchName, setBranchName] = React.useState("");
+  const [swiftBic, setSwiftBic] = React.useState("");
+  const [isEditingAccount, setIsEditingAccount] = React.useState(false);
+
   const [saved, setSaved] = React.useState(false);
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (!profile) return;
     setWebsiteUrl(profile.websiteUrl ?? "");
     setPromotionChannels(profile.promotionChannels ?? "");
-    setPayoutMethod(profile.payoutMethod ?? "");
-    setAccountInfo(String((profile.payoutDetails as { accountInfo?: string } | null)?.accountInfo ?? ""));
+    
+    const existingBank = profile.payoutDetails?.bankDetails;
+    if (existingBank) {
+      setBankName(existingBank.bankName ?? "");
+      setAccountHolderName(existingBank.accountHolderName ?? "");
+      setAccountNumber(existingBank.accountNumber ?? "");
+      setBranchName(existingBank.branchName ?? "");
+      setSwiftBic(existingBank.swiftBic ?? "");
+      setIsEditingAccount(false);
+    } else {
+      setIsEditingAccount(true);
+    }
   }, [profile]);
+
+  const existingBank = profile?.payoutDetails?.bankDetails;
+  const hasExistingBank = Boolean(existingBank && existingBank.bankName && existingBank.accountNumber);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaved(false);
-    await updateProfile({
-      websiteUrl,
-      promotionChannels,
-      payoutMethod,
-      payoutDetails: { accountInfo },
-    });
-    setSaved(true);
+    setErrorMsg(null);
+
+    if (mode === "payment" || bankName || accountHolderName || accountNumber) {
+      if (!bankName.trim()) {
+        setErrorMsg("Bank Name is required.");
+        return;
+      }
+      if (!accountHolderName.trim()) {
+        setErrorMsg("Account Holder Name is required.");
+        return;
+      }
+      if (!accountNumber.trim() || accountNumber.trim().length < 5) {
+        setErrorMsg("A valid Account Number (at least 5 characters) is required.");
+        return;
+      }
+    }
+
+    try {
+      await updateProfile({
+        websiteUrl,
+        promotionChannels,
+        payoutMethod: "Bank Transfer",
+        bankDetails: {
+          bankName: bankName.trim(),
+          accountHolderName: accountHolderName.trim(),
+          accountNumber: accountNumber.trim(),
+          branchName: branchName.trim() || null,
+          swiftBic: swiftBic.trim() || null,
+        },
+      }).unwrap();
+      setSaved(true);
+      setIsEditingAccount(false);
+    } catch (err: unknown) {
+      const msg = (err as { data?: { message?: string } })?.data?.message || "Failed to save settings.";
+      setErrorMsg(msg);
+    }
   };
 
   if (isLoading) return <div className="p-6 text-sm text-muted-foreground">Loading settings...</div>;
@@ -198,7 +248,12 @@ export function AffiliateProfileSettingsView({ mode = "profile" }: { mode?: "pro
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{mode === "payment" ? "Payment Details" : "Affiliate Profile & Settings"}</CardTitle>
+        <CardTitle>{mode === "payment" ? "Bank Details & Payout Settings" : "Affiliate Profile & Settings"}</CardTitle>
+        <p className="text-sm text-muted-foreground">
+          {mode === "payment"
+            ? "Manage the bank account details used for all manual commission payout transfers."
+            : "Update your public promotional channels and payout bank details."}
+        </p>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSave} className="space-y-4 max-w-lg">
@@ -206,25 +261,96 @@ export function AffiliateProfileSettingsView({ mode = "profile" }: { mode?: "pro
             <>
               <div>
                 <label className="text-sm font-medium">Website URL</label>
-                <Input value={websiteUrl} onChange={(e) => setWebsiteUrl(e.target.value)} />
+                <Input
+                  value={websiteUrl}
+                  onChange={(e) => setWebsiteUrl(e.target.value)}
+                  placeholder="https://yourwebsite.com"
+                />
               </div>
               <div>
                 <label className="text-sm font-medium">Promotion Channels</label>
-                <Input value={promotionChannels} onChange={(e) => setPromotionChannels(e.target.value)} />
+                <Input
+                  value={promotionChannels}
+                  onChange={(e) => setPromotionChannels(e.target.value)}
+                  placeholder="Social media, blog, YouTube, travel agency..."
+                />
               </div>
+              <div className="pt-2 border-t font-semibold text-sm">Bank Account Details (For Payouts)</div>
             </>
           )}
+
           <div>
-            <label className="text-sm font-medium">Payout Method</label>
-            <Input value={payoutMethod} onChange={(e) => setPayoutMethod(e.target.value)} placeholder="Bank Transfer / Wise / PayPal" />
+            <label className="text-sm font-medium">Bank Name *</label>
+            <Input
+              value={bankName}
+              onChange={(e) => setBankName(e.target.value)}
+              placeholder="e.g. Kasikornbank, Bangkok Bank, SCB"
+              required
+            />
           </div>
+
           <div>
-            <label className="text-sm font-medium">Account / Beneficiary Details</label>
-            <Input value={accountInfo} onChange={(e) => setAccountInfo(e.target.value)} placeholder="Account number / PayPal email / IBAN" />
+            <label className="text-sm font-medium">Account Holder Name *</label>
+            <Input
+              value={accountHolderName}
+              onChange={(e) => setAccountHolderName(e.target.value)}
+              placeholder="e.g. Somchai Prasert"
+              required
+            />
           </div>
-          {saved && <p className="text-sm text-teal-700">Changes saved.</p>}
-          <Button type="submit" disabled={isSaving}>
-            {isSaving ? "Saving..." : "Save Changes"}
+
+          <div>
+            <div className="flex items-center justify-between">
+              <label className="text-sm font-medium">Account Number *</label>
+              {hasExistingBank && !isEditingAccount && (
+                <button
+                  type="button"
+                  onClick={() => setIsEditingAccount(true)}
+                  className="text-xs text-[#176779] hover:underline"
+                >
+                  Edit Number
+                </button>
+              )}
+            </div>
+            {hasExistingBank && !isEditingAccount ? (
+              <div className="flex items-center justify-between rounded-md border bg-muted/40 px-3 py-2 text-sm font-mono">
+                <span>{existingBank?.accountNumberMasked || `•••• •••• •••• ${accountNumber.slice(-4)}`}</span>
+                <span className="text-xs text-muted-foreground">Saved</span>
+              </div>
+            ) : (
+              <Input
+                value={accountNumber}
+                onChange={(e) => setAccountNumber(e.target.value)}
+                placeholder="e.g. 1234567890"
+                required
+              />
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="text-sm font-medium">Branch Name (Optional)</label>
+              <Input
+                value={branchName}
+                onChange={(e) => setBranchName(e.target.value)}
+                placeholder="e.g. Patong Branch"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium">SWIFT / BIC (Optional)</label>
+              <Input
+                value={swiftBic}
+                onChange={(e) => setSwiftBic(e.target.value)}
+                placeholder="e.g. KASITHBK"
+              />
+            </div>
+          </div>
+
+          {errorMsg && <p className="text-sm text-red-600 font-medium">{errorMsg}</p>}
+          {saved && <p className="text-sm text-teal-700 font-medium">Bank details saved successfully.</p>}
+
+          <Button type="submit" disabled={isSaving} className="bg-[#176779] hover:bg-[#135564] text-white">
+            {isSaving ? "Saving..." : "Save Bank Details"}
           </Button>
         </form>
       </CardContent>

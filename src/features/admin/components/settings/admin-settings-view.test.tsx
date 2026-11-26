@@ -17,14 +17,25 @@ const MOCK_SETTINGS_OVERVIEW: SystemSettingsOverview = {
     isCustomized: true,
   },
   payment: {
-    activeProvider: "stripe",
-    providerName: "Stripe",
+    activeProvider: "omise",
+    providerName: "Omise Card Payment",
     enabled: true,
     environment: "sandbox",
-    publishableKey: "pk_test_1234567890",
+    publishableKey: "pkey_test_1234567890",
     hasSecretKey: true,
     maskedSecretKey: "••••••••••••3210",
     merchantId: "acct_test123",
+    omise: {
+      enabled: true,
+      environment: "sandbox",
+      publicKey: "pkey_test_1234567890",
+      hasSecretKey: true,
+      maskedSecretKey: "••••••••••••3210",
+      hasWebhookSecret: true,
+      maskedWebhookSecret: "••••••••••••whsec",
+      configured: true,
+      source: "database",
+    },
     stripe: {
       enabled: true,
       environment: "sandbox",
@@ -179,31 +190,20 @@ describe("AdminSettingsView Integration", () => {
     expect(customSelectButtons.length).toBeGreaterThan(0);
   });
 
-  it("switches to Payment Gateway tab, renders Stripe and PayPal provider selector cards, and displays masked secret key safely", () => {
+  it("switches to Payment Gateway tab, renders Omise Card Payment section and displays masked secret key safely", () => {
     render(<AdminSettingsView />);
 
     fireEvent.click(screen.getByRole("button", { name: /Payment Gateway/i }));
 
-    expect(screen.getByText("Stripe Gateway Configuration")).toBeInTheDocument();
-    expect(screen.getByText("Stripe")).toBeInTheDocument();
-    expect(screen.getByText("PayPal")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("pk_test_1234567890")).toBeInTheDocument();
+    expect(screen.getByText("Omise Gateway Configuration")).toBeInTheDocument();
+    expect(screen.getByText("Omise Card Payment")).toBeInTheDocument();
+    expect(screen.queryByText("Stripe Gateway Configuration")).not.toBeInTheDocument();
+    expect(screen.queryByText("PayPal Gateway Configuration")).not.toBeInTheDocument();
+    expect(screen.getByDisplayValue("pkey_test_1234567890")).toBeInTheDocument();
 
     // Masked value should be visible
     expect(screen.getByText("••••••••••••3210")).toBeInTheDocument();
     expect(screen.getByText(/Key Saved & Active/i)).toBeInTheDocument();
-  });
-
-  it("switches to PayPal provider in Payment Gateway tab and displays PayPal fields", () => {
-    render(<AdminSettingsView />);
-
-    fireEvent.click(screen.getByRole("button", { name: /Payment Gateway/i }));
-
-    // Click PayPal provider card
-    fireEvent.click(screen.getByRole("button", { name: /PayPal/i }));
-
-    expect(screen.getByText("PayPal Gateway Configuration")).toBeInTheDocument();
-    expect(screen.getByPlaceholderText(/PayPal REST Client ID/i)).toBeInTheDocument();
   });
 
   it("switches to Webhook Configuration tab and allows copying endpoint URL", () => {

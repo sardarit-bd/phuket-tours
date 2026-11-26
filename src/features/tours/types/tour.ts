@@ -60,6 +60,46 @@ export interface TourScheduleDetails {
 export type TourBadgeType = "Popular" | "Bestseller" | "New";
 export type TourBadgeVariant = "popular" | "bestseller" | "new";
 
+export interface TourPackageItem {
+  id: string;
+  name: string;
+  description?: string | null;
+  durationMinutes: number;
+  boatSize?: string | null;
+  minPax: number;
+  maxCapacity: number;
+  sellingPrice: number;
+  currency: string;
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export interface TourTimeSlotItem {
+  id: string;
+  name: string;
+  departureTime: string;
+  capacity?: number | null;
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export interface TourPickupZoneItem {
+  id: string;
+  zoneName: string;
+  description?: string | null;
+  morningPickupTime?: string | null;
+  afternoonPickupTime?: string | null;
+  hasPrivateTransfer?: boolean;
+  privateTransferCharge?: number | null;
+  morningPierArrival?: string | null;
+  afternoonPierArrival?: string | null;
+  surchargeAmount: number;
+  surchargeUnit: "PER_BOOKING" | "PER_VEHICLE" | "PER_PERSON";
+  currency: string;
+  isActive: boolean;
+  sortOrder: number;
+}
+
 export interface Tour {
   id: string;
   slug: string;
@@ -75,6 +115,10 @@ export interface Tour {
   destination: string; // e.g., "Phi Phi Islands", "Similan Islands", "Phuket"
   destinationCategory: string; // e.g., "phuket", "phi-phi-islands", "similan-islands", "james-bond-island", "krabi"
   tourType: string; // e.g., "island-tours", "adventure", "water-activities", "cultural-sightseeing", "shows-entertainment"
+  pricingType?: "PER_PERSON" | "PER_PACKAGE";
+  packages?: TourPackageItem[];
+  timeSlots?: TourTimeSlotItem[];
+  pickupZones?: TourPickupZoneItem[];
   groupSize?: string;
   languages?: string[];
   badge?: TourBadgeType;
@@ -151,12 +195,18 @@ export interface ToursResponse {
   page: number;
   limit: number;
   totalPages: number;
+  totalPublishedCount?: number;
+  destinationFacets?: FilterOption[];
+  priceRange?: {
+    min: number;
+    max: number;
+  };
 }
 
 /**
  * Backend response shape from GET /services (public).
  * The backend wraps data in a standard envelope: { success, message, data }
- * where data contains { items, pagination }.
+ * where data contains { items, pagination, totalPublishedCount, destinations, priceRange }.
  */
 export interface ServicePricingSummary {
   currency: string;
@@ -197,12 +247,26 @@ export interface ServicePagination {
   totalPages: number;
 }
 
+export interface DestinationFacetItem {
+  id: string;
+  label: string;
+  count: number;
+}
+
+export interface ServicePriceRangeResponse {
+  min: number;
+  max: number;
+}
+
 export interface ServicesApiResponse {
   success: boolean;
   message?: string;
   data: {
     items: ServiceRecord[];
     pagination: ServicePagination;
+    totalPublishedCount?: number;
+    destinations?: DestinationFacetItem[];
+    priceRange?: ServicePriceRangeResponse;
   };
 }
 
@@ -214,9 +278,12 @@ export interface GetServicesParams {
   page?: number;
   limit?: number;
   search?: string;
+  destination?: string;
+  destinations?: string;
   minPrice?: number;
   maxPrice?: number;
-  sortBy?: TourSortOption;
+  sortBy?: string;
+  sortOrder?: "asc" | "desc";
 }
 
 /**
@@ -262,6 +329,9 @@ export interface ServiceMediaRecord {
 export interface ServiceDetail extends ServiceRecord {
   availability: ServiceAvailabilityRecord[];
   pricing: ServicePricingRecord[];
+  packages?: TourPackageItem[];
+  timeSlots?: TourTimeSlotItem[];
+  pickupZones?: TourPickupZoneItem[];
   media?: ServiceMediaRecord[];
 }
 

@@ -8,8 +8,13 @@ import {
   Languages,
   Building2,
   Sparkles,
+  Ship,
+  Waves,
+  HeartHandshake,
+  CheckCircle2,
 } from "lucide-react";
 import type { Tour } from "@/features/tours/types/tour";
+import { formatPrice } from "@/lib/utils";
 
 /**
  * Overview tab: compact tour description, key facts, and highlights.
@@ -127,6 +132,118 @@ export function OverviewSection({ tour }: { tour: Tour }) {
           </ul>
         </section>
       )}
+
+      {/* Package Fleet, Sanctuary Programs & Vehicle Options */}
+      {tour.packages && tour.packages.length > 0 && (() => {
+        const isJetski =
+          tour.title?.toLowerCase().includes("jet ski") ||
+          tour.title?.toLowerCase().includes("jetski") ||
+          tour.categoryName?.toLowerCase().includes("jet ski") ||
+          tour.categoryName?.toLowerCase().includes("jetski");
+
+        const isElephant =
+          tour.title?.toLowerCase().includes("elephant") ||
+          tour.title?.toLowerCase().includes("sirey") ||
+          tour.categoryName?.toLowerCase().includes("elephant");
+
+        return (
+          <section data-testid="speedboat-fleet-section">
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-2 font-outfit text-lg font-bold text-[#18282A]">
+                {isElephant ? (
+                  <HeartHandshake className="h-4 w-4 text-[#176779]" />
+                ) : isJetski ? (
+                  <Waves className="h-4 w-4 text-[#176779]" />
+                ) : (
+                  <Ship className="h-4 w-4 text-[#176779]" />
+                )}
+                {isElephant
+                  ? "Sanctuary Programs & Experiences"
+                  : isJetski
+                  ? "Jet Ski Models & Safari Packages"
+                  : "Speedboat Fleet & Charter Packages"}
+              </h2>
+              <span className="text-xs font-semibold text-[#176779] bg-[#E8F8F5] px-2.5 py-1 rounded-full">
+                {isElephant ? "Per Person Rate" : isJetski ? "Per Jet Ski Rate" : "Private Charter"}
+              </span>
+            </div>
+            <p className="mt-1.5 text-xs text-[#74818A]">
+              {isElephant
+                ? "Ethical non-riding sanctuary programs. Select between feeding care or the complete beach bathing experience."
+                : isJetski
+                ? "Pricing is charged per jet ski vehicle (1 or 2 riders per ski). Select the model and engine power that suits your adventure."
+                : "Pricing is charged per boat charter package (not per person). Choose the speedboat size and duration that suits your group."}
+            </p>
+
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {tour.packages.map((pkg) => {
+                const formattedPrice = (() => {
+                  try {
+                    return formatPrice(pkg.sellingPrice, pkg.currency || tour.price.currency || "THB");
+                  } catch {
+                    return `${pkg.currency || "THB"} ${pkg.sellingPrice.toLocaleString()}`;
+                  }
+                })();
+
+                return (
+                  <div
+                    key={pkg.id}
+                    className="rounded-2xl border border-[#E5EAED] bg-white p-4.5 shadow-2xs hover:shadow-xs transition-shadow flex flex-col justify-between"
+                    data-testid={`fleet-package-${pkg.id}`}
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="font-outfit text-sm font-bold text-[#18282A]">
+                          {pkg.name}
+                        </h3>
+                        {pkg.boatSize && (
+                          <span className="shrink-0 text-[10px] font-bold text-[#176779] bg-[#EBF7F5] px-2 py-0.5 rounded-md border border-[#CDEAE5]">
+                            {pkg.boatSize}
+                          </span>
+                        )}
+                      </div>
+
+                      {pkg.description && (
+                        <p className="mt-1.5 text-xs text-[#74818A] line-clamp-2">
+                          {pkg.description}
+                        </p>
+                      )}
+
+                      <div className="mt-3 space-y-1.5 border-t border-[#EEF2F3] pt-2.5 text-xs text-[#5C6C6E]">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[#74818A] flex items-center gap-1.5">
+                            <Clock className="h-3 w-3 text-[#176779]" /> Duration:
+                          </span>
+                          <span className="font-semibold text-[#18282A]">
+                            {pkg.durationMinutes} Minutes
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[#74818A] flex items-center gap-1.5">
+                            <Users className="h-3 w-3 text-[#176779]" /> Capacity:
+                          </span>
+                          <span className="font-semibold text-[#18282A]">
+                            Max {pkg.maxCapacity} {isElephant ? "Guests" : isJetski ? (pkg.maxCapacity > 1 ? "Riders" : "Rider") : "Guests"}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 pt-3 border-t border-[#EEF2F3] flex items-baseline justify-between">
+                      <span className="text-[11px] text-[#74818A]">
+                        {isElephant ? "Adult Rate:" : isJetski ? "Per Jet Ski:" : "Total Charter:"}
+                      </span>
+                      <span className="font-outfit text-base font-bold text-[#176779]">
+                        {formattedPrice}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
     </div>
   );
 }

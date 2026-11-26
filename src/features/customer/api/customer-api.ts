@@ -201,3 +201,44 @@ export const {
   useCreateCustomerOmiseChargeMutation,
   useVerifyOmisePaymentMutation,
 } = customerApi;
+
+export const {
+  useClaimGuestBookingMutation,
+  useGetUnclaimedGuestBookingsQuery,
+  useClaimAllGuestBookingsMutation,
+} = customerApi.injectEndpoints({
+  endpoints: (builder) => ({
+    claimGuestBooking: builder.mutation<
+      { success: boolean; message: string; data: { bookingId: string } },
+      { token: string }
+    >({
+      query: (body) => ({
+        url: "/customer/bookings/claim",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["CustomerBookings"],
+    }),
+    getUnclaimedGuestBookings: builder.query<
+      { success: boolean; message: string; data: any[] },
+      void
+    >({
+      query: () => ({
+        url: "/customer/bookings/unclaimed",
+        method: "GET",
+      }),
+      providesTags: ["CustomerBookings"],
+    }),
+    claimAllGuestBookings: builder.mutation<
+      { success: boolean; message: string; data: { claimedCount: number; bookingIds: string[] } },
+      void
+    >({
+      query: () => ({
+        url: "/customer/bookings/claim-all",
+        method: "POST",
+      }),
+      invalidatesTags: ["CustomerBookings"],
+    }),
+  }),
+  overrideExisting: false,
+});

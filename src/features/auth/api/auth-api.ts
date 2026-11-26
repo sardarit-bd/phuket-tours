@@ -170,3 +170,22 @@ export const {
 } = authApi;
 
 export * from "../types/auth";
+
+export const {
+  useVerifyEmailMutation,
+} = authApi.injectEndpoints({
+  endpoints: (builder) => ({
+    verifyEmail: builder.mutation<
+      { success: boolean; message: string; data?: { success: boolean; email: string; claimedCount: number } },
+      { token: string }
+    >({
+      query: (body) => ({
+        url: "/auth/verify-email",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["CustomerBookings"],
+    }),
+  }),
+  overrideExisting: false,
+});

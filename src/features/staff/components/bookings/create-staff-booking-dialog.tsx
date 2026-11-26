@@ -372,9 +372,9 @@ export function CreateStaffBookingDialog({
         guestSummary: guestSummaryText,
         finalPrice: booking.finalPrice,
         currency: booking.currency || currency,
-        status: booking.status || "PENDING",
+        status: booking.status || "CONFIRMED",
         paymentStatus: booking.paymentStatus || "UNPAID",
-        requiresApproval: isDiscountEnabled,
+        requiresApproval: false,
         requestedDiscountAmount: isDiscountEnabled ? discountPreview.discountAmount : undefined,
         proposedFinalPrice: isDiscountEnabled ? discountPreview.proposedFinalPrice : undefined,
       };

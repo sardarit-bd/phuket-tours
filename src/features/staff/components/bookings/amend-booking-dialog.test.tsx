@@ -9,6 +9,8 @@ vi.mock("@/features/admin/api/admin-api", async (importOriginal) => {
   return {
     ...actual,
     useAmendStaffBookingMutation: vi.fn(),
+    useGetAdminServiceByIdQuery: vi.fn(() => ({ data: undefined, isLoading: false })),
+    useGenerateStaffPaymentLinkMutation: vi.fn(() => [vi.fn(), { isLoading: false }]),
   };
 });
 
@@ -224,7 +226,12 @@ describe("AmendBookingDialog Component", () => {
         },
       });
       expect(mockOnSuccess).toHaveBeenCalled();
-      expect(mockOnClose).toHaveBeenCalled();
+      expect(screen.getByTestId("amend-success-payment-view")).toBeInTheDocument();
+      expect(screen.getByTestId("amend-additional-due-amount")).toBeInTheDocument();
     });
+
+    // Close success view
+    fireEvent.click(screen.getByTestId("amend-success-close-btn"));
+    expect(mockOnClose).toHaveBeenCalled();
   });
 });

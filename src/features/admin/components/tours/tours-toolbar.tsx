@@ -102,9 +102,9 @@ export function ToursToolbar({
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-[#E5EAED] bg-white p-3.5 sm:p-4 shadow-2xs">
       {/* Top Row: Search Input & Primary Filters */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
         {/* Search Input with Debounce & Clear */}
-        <div className="relative flex-1 min-w-[240px]">
+        <div className="relative flex-1 min-w-[200px]">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#74818A]" />
           <input
             type="text"
@@ -112,7 +112,7 @@ export function ToursToolbar({
             onChange={(e) => setLocalSearch(e.target.value)}
             placeholder="Search tours by name, destination, provider, description..."
             data-testid="tours-search-input"
-            className="w-full rounded-xl border border-[#E5EAED] bg-[#F8FAFB] py-2 pl-9.5 pr-9 text-xs sm:text-sm text-[#18282A] placeholder:text-[#9AA6AC] transition-all focus:border-[#176779] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#176779]/15"
+            className="h-9.5 w-full rounded-xl border border-[#E5EAED] bg-[#FAFCFC] pl-10 pr-9 font-outfit text-xs text-[#18282A] placeholder:text-[#74818A] transition-all focus:border-[#176779] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#176779]/15"
           />
           {localSearch && (
             <button
@@ -128,7 +128,7 @@ export function ToursToolbar({
         </div>
 
         {/* Filter & Sort Controls */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
           {/* Status Filter */}
           <div className="min-w-[130px]">
             <CustomDropdown
@@ -137,7 +137,7 @@ export function ToursToolbar({
               value={status}
               onChange={(val) => onStatusChange(val as AdminServiceStatus | "ALL")}
               placeholder="Status"
-              triggerClassName="h-9 text-xs font-medium rounded-xl border-[#E5EAED] bg-white hover:bg-[#F8FAFB]"
+              triggerClassName="h-9.5 text-xs font-medium rounded-xl border-[#E5EAED] bg-[#FAFCFC] hover:bg-white"
               align="left"
               aria-label="Filter by tour status"
             />
@@ -151,7 +151,7 @@ export function ToursToolbar({
               value={sortBy}
               onChange={(val) => onSortByChange(val as AdminServiceSortField)}
               placeholder="Sort by"
-              triggerClassName="h-9 text-xs font-medium rounded-xl border-[#E5EAED] bg-white hover:bg-[#F8FAFB]"
+              triggerClassName="h-9.5 text-xs font-medium rounded-xl border-[#E5EAED] bg-[#FAFCFC] hover:bg-white"
               align="left"
               aria-label="Sort tours by field"
             />
@@ -164,7 +164,7 @@ export function ToursToolbar({
             data-testid="sort-order-toggle-button"
             aria-label={`Toggle sort order (currently ${sortOrder.toUpperCase()})`}
             title={`Sort ${sortOrder === "asc" ? "Ascending" : "Descending"}`}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E5EAED] bg-white text-[#74818A] hover:bg-[#F8FAFB] hover:text-[#18282A] transition-colors cursor-pointer"
+            className="inline-flex h-9.5 w-9.5 items-center justify-center rounded-xl border border-[#E5EAED] bg-[#FAFCFC] text-[#526066] hover:bg-white hover:text-[#18282A] transition-colors cursor-pointer"
           >
             {sortOrder === "asc" ? (
               <ArrowUp className="h-4 w-4 stroke-[2.5] text-[#176779]" />
@@ -181,7 +181,7 @@ export function ToursToolbar({
               value={String(pageSize)}
               onChange={(val) => onPageSizeChange(Number(val))}
               placeholder="Page size"
-              triggerClassName="h-9 text-xs font-medium rounded-xl border-[#E5EAED] bg-white hover:bg-[#F8FAFB]"
+              triggerClassName="h-9.5 text-xs font-medium rounded-xl border-[#E5EAED] bg-[#FAFCFC] hover:bg-white"
               align="right"
               aria-label="Select items per page"
             />
@@ -190,7 +190,7 @@ export function ToursToolbar({
           {/* View Mode Toggle */}
           {onViewModeChange && (
             <div
-              className="inline-flex h-9 items-center rounded-xl border border-[#E5EAED] bg-[#F8FAFB] p-0.5"
+              className="inline-flex h-9.5 items-center rounded-xl border border-[#E5EAED] bg-[#FAFCFC] p-0.5"
               role="group"
               aria-label="View mode"
             >
@@ -202,7 +202,7 @@ export function ToursToolbar({
                 data-testid="tours-view-toggle-table"
                 className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors cursor-pointer ${
                   viewMode === "table"
-                    ? "bg-white text-[#176779] shadow-2xs"
+                    ? "bg-white text-[#176779] shadow-2xs font-semibold"
                     : "text-[#74818A] hover:text-[#18282A]"
                 }`}
               >
@@ -217,7 +217,7 @@ export function ToursToolbar({
                 data-testid="tours-view-toggle-card"
                 className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors cursor-pointer ${
                   viewMode === "card"
-                    ? "bg-white text-[#176779] shadow-2xs"
+                    ? "bg-white text-[#176779] shadow-2xs font-semibold"
                     : "text-[#74818A] hover:text-[#18282A]"
                 }`}
               >
@@ -232,9 +232,10 @@ export function ToursToolbar({
             <Button
               type="button"
               variant="ghost"
+              size="sm"
               onClick={onResetFilters}
               data-testid="tours-reset-filters-button"
-              className="h-9 px-3 text-xs font-medium text-rose-600 hover:bg-rose-50 hover:text-rose-700 rounded-xl cursor-pointer"
+              className="h-9.5 rounded-xl px-2.5 font-outfit text-xs font-semibold text-[#74818A] hover:bg-[#F5F8F9] hover:text-[#18282A] cursor-pointer transition-colors"
             >
               <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
               <span>Reset</span>

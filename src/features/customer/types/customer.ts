@@ -74,11 +74,18 @@ export interface CreateCustomerBookingInput {
   customerId: string;
   serviceId: string;
   availabilityId?: string;
+  packageId?: string;
+  timeSlotId?: string;
+  pickupZoneId?: string;
+  departureTime?: string;
+  pickupLocation?: string;
+  isPrivateTransfer?: boolean;
   travelDate?: string;
   adults?: number;
   children?: number;
   infants?: number;
   notes?: string;
+  referralCode?: string;
 }
 
 export interface CreateCustomerBookingData {
@@ -106,6 +113,12 @@ export interface CreateGuestBookingInput {
   };
   serviceId: string;
   availabilityId?: string;
+  packageId?: string;
+  timeSlotId?: string;
+  pickupZoneId?: string;
+  departureTime?: string;
+  pickupLocation?: string;
+  isPrivateTransfer?: boolean;
   travelDate?: string;
   adults?: number;
   children?: number;
@@ -230,6 +243,7 @@ export interface PaymentReconciliationData {
   newStatus: CustomerPaymentStatus;
   reconciled: boolean;
   notes?: string;
+  referralCode?: string;
 }
 
 export type PaymentReconciliationResponse = ApiResponse<PaymentReconciliationData>;

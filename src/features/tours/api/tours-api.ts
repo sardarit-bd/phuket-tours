@@ -53,6 +53,22 @@ export const toursApi = baseApi.injectEndpoints({
             backendParams.search = params.search.trim();
           }
 
+          if (params?.destinations && params.destinations.length > 0) {
+            backendParams.destinations = params.destinations.join(",");
+          }
+
+          if (params?.minPrice !== undefined && params.minPrice > 0) {
+            backendParams.minPrice = params.minPrice;
+          }
+
+          if (params?.maxPrice !== undefined && params.maxPrice > 0) {
+            backendParams.maxPrice = params.maxPrice;
+          }
+
+          if (params?.sortBy) {
+            backendParams.sortBy = params.sortBy;
+          }
+
           // Execute the HTTP request
           const response = await baseQuery({
             url: "/services",
@@ -67,36 +83,15 @@ export const toursApi = baseApi.injectEndpoints({
           const apiResponse = response.data as unknown as ServicesApiResponse;
           const items = apiResponse.data?.items ?? [];
           const pagination = apiResponse.data?.pagination;
+          const totalPublishedCount = apiResponse.data?.totalPublishedCount;
+          const destinationFacets = apiResponse.data?.destinations;
+          const priceRange = apiResponse.data?.priceRange;
 
           // Map backend ServiceRecord[] → frontend Tour[]
           const mappedTours = items.map(mapServiceToTour);
 
-          // Apply client-side price filter and sort if the backend
-          // didn't handle them (progressive enhancement).
-          // Tours without pricing (hasPrice=false) are excluded from
-          // price filters since their price is genuinely unknown.
+          // Apply client-side sort if needed as fallback
           let filteredTours = mappedTours;
-
-          if (params?.minPrice !== undefined && params.minPrice > 0) {
-            filteredTours = filteredTours.filter(
-              (tour) =>
-                tour.price.hasPrice !== false &&
-                tour.price.amount >= params.minPrice!
-            );
-          }
-          if (
-            params?.maxPrice !== undefined &&
-            params.maxPrice > 0 &&
-            params.maxPrice < 500
-          ) {
-            filteredTours = filteredTours.filter(
-              (tour) =>
-                tour.price.hasPrice !== false &&
-                tour.price.amount <= params.maxPrice!
-            );
-          }
-
-          // Client-side sort (backend only supports createdAt/updatedAt/name)
           if (params?.sortBy) {
             switch (params.sortBy) {
               case "price-asc":
@@ -126,7 +121,6 @@ export const toursApi = baseApi.injectEndpoints({
                 break;
               case "most-popular":
               default:
-                // Default: sort by review count desc, then rating desc
                 filteredTours = [...filteredTours].sort((a, b) => {
                   const countDiff =
                     (b.reviews?.reviewCount ?? 0) -
@@ -141,20 +135,8 @@ export const toursApi = baseApi.injectEndpoints({
             }
           }
 
-          // If no active filters, total = backend total.
-          // If price filters are active, total = filtered count (approximate).
-          const hasActivePriceFilter =
-            (params?.minPrice !== undefined && params.minPrice > 0) ||
-            (params?.maxPrice !== undefined &&
-              params.maxPrice > 0 &&
-              params.maxPrice < 500);
-
-          const total = hasActivePriceFilter
-            ? filteredTours.length
-            : (pagination?.total ?? filteredTours.length);
-          const totalPages = hasActivePriceFilter
-            ? Math.max(1, Math.ceil(total / (params?.limit ?? 12)))
-            : (pagination?.totalPages ?? 1);
+          const total = pagination?.total ?? filteredTours.length;
+          const totalPages = pagination?.totalPages ?? Math.max(1, Math.ceil(total / (params?.limit ?? 12)));
 
           return {
             data: {
@@ -163,6 +145,9 @@ export const toursApi = baseApi.injectEndpoints({
               page: pagination?.page ?? params?.page ?? 1,
               limit: pagination?.limit ?? params?.limit ?? 12,
               totalPages,
+              totalPublishedCount: totalPublishedCount ?? total,
+              destinationFacets,
+              priceRange,
             },
           };
         } catch (error) {
@@ -396,6 +381,10 @@ function mapServiceToTour(
     destination,
     destinationCategory,
     tourType,
+    pricingType: (record as any).pricingType,
+    packages: (record as import("../types/tour").ServiceDetail).packages,
+    timeSlots: (record as import("../types/tour").ServiceDetail).timeSlots,
+    pickupZones: (record as import("../types/tour").ServiceDetail).pickupZones,
     groupSize: metadata.groupSize as string | undefined,
     languages: metadata.languages as string[] | undefined,
     badge,

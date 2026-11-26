@@ -17,9 +17,12 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
-  Banknote,
   Lock,
   Coins,
+  Anchor,
+  Sparkles,
+  Info,
+  HeartHandshake,
 } from "lucide-react";
 import { useAppSelector } from "@/store/hooks";
 import {
@@ -47,7 +50,13 @@ import {
 import { OmiseCardForm, type OmiseCardFormRef } from "@/components/payment/omise-card-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SingleDatePicker } from "@/components/ui/single-date-picker";
+import { Textarea } from "@/components/ui/textarea";
+import { CustomSelect } from "@/components/ui/custom-select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { formatPrice } from "@/lib/utils";
+import { getClientReferralCode } from "@/lib/affiliate/referral-cookie";
+import { useAffiliateReferral } from "@/features/affiliate/hooks/use-affiliate-referral";
 
 type PaymentMethodType = "OMISE" | "STRIPE" | "BANK_TRANSFER" | "CASH";
 
@@ -55,11 +64,23 @@ function CheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const tourId = searchParams.get("tourId") || "";
+  const { isValidReferral, referralCode: verifiedRefCode, isValidating: isReferralValidating } = useAffiliateReferral();
+  const referralCode = verifiedRefCode || getClientReferralCode(searchParams.get("ref"));
 
   const currentUser = useAppSelector(selectCurrentUser);
   const isAuthenticated = useAppSelector(selectIsAuthenticated);
   const isAuthInitialized = useAppSelector(selectIsAuthInitialized);
   const isAgent = currentUser?.role === "agent";
+
+  // Route guard: Guest Checkout is strictly exclusive to valid affiliate referral customers.
+  // Regular visitors without an approved affiliate referral must sign in first.
+  React.useEffect(() => {
+    if (!isAuthInitialized || isReferralValidating) return;
+    if (!isAuthenticated && !isValidReferral) {
+      const currentUrl = `/checkout?tourId=${encodeURIComponent(tourId)}`;
+      router.replace(`/sign-in?redirect=${encodeURIComponent(currentUrl)}`);
+    }
+  }, [isAuthInitialized, isReferralValidating, isAuthenticated, isValidReferral, tourId, router]);
 
   // Tour data query
   const {
@@ -115,16 +136,60 @@ function CheckoutContent() {
   const [children, setChildren] = useState(0);
   const [infants, setInfants] = useState(0);
 
+  // Package & Charter Tour states (AquaThrill / PER_PACKAGE / Elephants Program)
+  const isElephantTour = Boolean(
+    tour?.title?.toLowerCase().includes("elephant") ||
+    tour?.title?.toLowerCase().includes("sirey") ||
+    tour?.categoryName?.toLowerCase().includes("elephant")
+  );
+  const isPackageTour = (tour?.pricingType === "PER_PACKAGE" && !isElephantTour) || (!isElephantTour && tour?.packages && tour.packages.length > 0);
+  const [selectedPackageId, setSelectedPackageId] = useState<string>("");
+  const [selectedTimeSlotId, setSelectedTimeSlotId] = useState<string>("");
+  const [selectedPickupZoneId, setSelectedPickupZoneId] = useState<string>("");
+  const [isPrivateTransfer, setIsPrivateTransfer] = useState(false);
+
+  // Mandatory Hotel Information (Split into Hotel Name & Room Number)
+  const [hotelName, setHotelName] = useState("");
+  const [roomNumber, setRoomNumber] = useState("");
+
+  // Auto-select first active package, timeslot, and pickup zone when tour loads
+  React.useEffect(() => {
+    if (tour?.packages && tour.packages.length > 0 && !selectedPackageId) {
+      const firstActive = tour.packages.find((p) => p.isActive) || tour.packages[0];
+      if (firstActive) setSelectedPackageId(firstActive.id);
+    }
+    if (tour?.timeSlots && tour.timeSlots.length > 0 && !selectedTimeSlotId) {
+      const firstActive = tour.timeSlots.find((s) => s.isActive) || tour.timeSlots[0];
+      if (firstActive) setSelectedTimeSlotId(firstActive.id);
+    }
+    if (tour?.pickupZones && tour.pickupZones.length > 0 && !selectedPickupZoneId) {
+      const firstActive = tour.pickupZones.find((z) => z.isActive) || tour.pickupZones[0];
+      if (firstActive) setSelectedPickupZoneId(firstActive.id);
+    }
+  }, [tour, selectedPackageId, selectedTimeSlotId, selectedPickupZoneId]);
+
+  // Mandatory Lead Traveler Contact Details
   const [fullName, setFullName] = useState(!isAgent ? (currentUser?.name || "") : "");
   const [email, setEmail] = useState(!isAgent ? (currentUser?.email || "") : "");
   const [phone, setPhone] = useState("");
   const [notes, setNotes] = useState("");
 
+  // Field-level error validation state
+  const [formErrors, setFormErrors] = useState<{
+    fullName?: string;
+    email?: string;
+    phone?: string;
+    hotelName?: string;
+    roomNumber?: string;
+    travelDate?: string;
+    passengers?: string;
+  }>({});
+
   // Agent Custom Rate state
   const [useAgentRate, setUseAgentRate] = useState(false);
   const [agentProposedPrice, setAgentProposedPrice] = useState("");
 
-  // Payment state
+  // Payment state - Omise only for customer checkout
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>("OMISE");
   const omiseCardFormRef = React.useRef<OmiseCardFormRef>(null);
   const [transferReference, setTransferReference] = useState("");
@@ -150,29 +215,132 @@ function CheckoutContent() {
     };
   }, [currentUser, fullName, email, isAgent]);
 
-  // Unit pricing calculations
-  const currency = tour?.price?.currency || "USD";
+  // Unit & Package pricing calculations
+  const currency = tour?.price?.currency || (tour?.packages?.[0]?.currency) || "THB";
   const unitAdultPrice = tour?.price?.amount ?? 0;
 
   const tiers = tour?.pricingTiers ?? [];
   const childTier = tiers.find((t) => /child/i.test(t.tierName));
   const infantTier = tiers.find((t) => /infant/i.test(t.tierName));
 
-  const unitChildPrice =
-    childTier && childTier.price >= 0
-      ? childTier.price
-      : Math.round(unitAdultPrice * 0.7 * 100) / 100;
-  const unitInfantPrice =
+  const selectedPackage = useMemo(() => {
+    if (!tour?.packages || tour.packages.length === 0) return null;
+    return tour.packages.find((p) => p.id === selectedPackageId) || tour.packages[0] || null;
+  }, [tour?.packages, selectedPackageId]);
+
+  // Program rate resolution for elephant sanctuary or per-person package
+  const elephantAdultPrice = selectedPackage ? selectedPackage.sellingPrice : unitAdultPrice;
+  const elephantChildPrice = useMemo(() => {
+    if (!isElephantTour) return 0;
+    // Program 1: 900 THB child, Program 2: 2500 THB child
+    if (selectedPackage?.name?.includes("Program 1") || selectedPackage?.name?.toLowerCase().includes("feed and care")) {
+      return 900;
+    }
+    if (selectedPackage?.name?.includes("Program 2") || selectedPackage?.name?.toLowerCase().includes("bathe")) {
+      return 2500;
+    }
+    return selectedPackage ? Math.min(selectedPackage.sellingPrice, 2500) : 900;
+  }, [isElephantTour, selectedPackage]);
+
+  const effectiveAdultPrice = isElephantTour ? elephantAdultPrice : unitAdultPrice;
+  const effectiveChildPrice = isElephantTour
+    ? elephantChildPrice
+    : childTier && childTier.price >= 0
+    ? childTier.price
+    : Math.round(unitAdultPrice * 0.7 * 100) / 100;
+  const effectiveInfantPrice =
     infantTier && infantTier.price >= 0 ? infantTier.price : 0;
 
+  // Package limits & clamping
+  const minPax = selectedPackage?.minPax ?? 1;
+  const maxPax = selectedPackage?.maxCapacity ?? 8;
+
+  // Clamp passengers when selectedPackage changes for PER_PACKAGE tours
+  React.useEffect(() => {
+    if (isPackageTour && selectedPackage) {
+      const min = selectedPackage.minPax ?? 1;
+      const max = selectedPackage.maxCapacity ?? 8;
+      setAdults((prev) => {
+        if (prev < min) return min;
+        if (prev > max) return max;
+        return prev;
+      });
+      setChildren(0);
+      setInfants(0);
+    }
+  }, [isPackageTour, selectedPackage]);
+
+  const selectedTimeSlot = useMemo(() => {
+    if (!tour?.timeSlots) return null;
+    return tour.timeSlots.find((s) => s.id === selectedTimeSlotId) || null;
+  }, [tour?.timeSlots, selectedTimeSlotId]);
+
+  const isAfternoonSession = useMemo(() => {
+    if (!selectedTimeSlot) return false;
+    const name = selectedTimeSlot.name?.toLowerCase() || "";
+    const time = selectedTimeSlot.departureTime || "";
+    return name.includes("afternoon") || time >= "12:00";
+  }, [selectedTimeSlot]);
+
+  const selectedZone = useMemo(() => {
+    if (!tour?.pickupZones) return null;
+    return tour.pickupZones.find((z) => z.id === selectedPickupZoneId) || null;
+  }, [tour?.pickupZones, selectedPickupZoneId]);
+
+  // Calculate dynamic pickup time based on selected departure session
+  const pickupTimeDisplay = useMemo(() => {
+    if (!selectedZone) return "Scheduled upon booking confirmation";
+    if (isAfternoonSession && selectedZone.afternoonPickupTime) {
+      return selectedZone.afternoonPickupTime;
+    }
+    if (!isAfternoonSession && selectedZone.morningPickupTime) {
+      return selectedZone.morningPickupTime;
+    }
+    return selectedZone.morningPickupTime || selectedZone.afternoonPickupTime || "Scheduled upon booking";
+  }, [selectedZone, isAfternoonSession]);
+
+  const pierArrivalCutoffDisplay = useMemo(() => {
+    if (isAfternoonSession) {
+      return selectedZone?.afternoonPierArrival || "12:30 PM";
+    }
+    return selectedZone?.morningPierArrival || "08:30 AM";
+  }, [selectedZone, isAfternoonSession]);
+
+  const pickupSurcharge = useMemo(() => {
+    if (!selectedZone) return 0;
+    if (isPrivateTransfer) {
+      return selectedZone.hasPrivateTransfer ? (selectedZone.privateTransferCharge ?? 1600) : 0;
+    }
+    if (selectedZone.surchargeUnit === "PER_PERSON") {
+      return selectedZone.surchargeAmount * (adults + children + infants);
+    }
+    return selectedZone.surchargeAmount;
+  }, [selectedZone, isPrivateTransfer, adults, children, infants]);
+
   const totalCalculatedPrice = useMemo(() => {
-    return Math.round(
-      (adults * unitAdultPrice +
-        children * unitChildPrice +
-        infants * unitInfantPrice) *
-        100
-    ) / 100;
-  }, [adults, children, infants, unitAdultPrice, unitChildPrice, unitInfantPrice]);
+    if (isPackageTour && selectedPackage) {
+      return Math.round((selectedPackage.sellingPrice + pickupSurcharge) * 100) / 100;
+    }
+    return (
+      Math.round(
+        (adults * effectiveAdultPrice +
+          children * effectiveChildPrice +
+          infants * effectiveInfantPrice +
+          pickupSurcharge) *
+          100
+      ) / 100
+    );
+  }, [
+    isPackageTour,
+    selectedPackage,
+    pickupSurcharge,
+    adults,
+    children,
+    infants,
+    effectiveAdultPrice,
+    effectiveChildPrice,
+    effectiveInfantPrice,
+  ]);
 
   // Agent pricing limit logic
   const pricingLimit = agentPricingLimitsRes?.data;
@@ -212,6 +380,63 @@ function CheckoutContent() {
     isAgentStripeLoading ||
     isAgentManualPaymentLoading;
 
+  // Validation function for checkout fields
+  const validateForm = (): boolean => {
+    const errors: typeof formErrors = {};
+    const trimmedName = fullName.trim();
+    const trimmedEmail = email.trim();
+    const trimmedPhone = phone.trim();
+    const trimmedHotel = hotelName.trim();
+    const trimmedRoom = roomNumber.trim();
+
+    if (!travelDate) {
+      errors.travelDate = "Please select a valid travel date.";
+    }
+
+    if (!trimmedName) {
+      errors.fullName = isAgent
+        ? "Please enter the client's full name."
+        : "Please enter your full name.";
+    } else if (trimmedName.length < 2) {
+      errors.fullName = "Full name must be at least 2 characters.";
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!trimmedEmail) {
+      errors.email = "Please enter a valid email address.";
+    } else if (!emailRegex.test(trimmedEmail)) {
+      errors.email = "Please enter a valid email address (e.g. name@example.com).";
+    }
+
+    // Phone is mandatory for lead traveler
+    const phoneDigits = trimmedPhone.replace(/\D/g, "");
+    if (!trimmedPhone) {
+      errors.phone = "Please enter a phone number or WhatsApp contact.";
+    } else if (phoneDigits.length < 7 || phoneDigits.length > 15) {
+      errors.phone = "Please enter a valid phone number (7-15 digits).";
+    }
+
+    // Hotel information is mandatory
+    if (!trimmedHotel) {
+      errors.hotelName = "Hotel Name is required for pickup coordination.";
+    }
+    if (!trimmedRoom) {
+      errors.roomNumber = "Room Number is required for tour driver pickup.";
+    }
+
+    // Capacity validation for PER_PACKAGE tours
+    if (isPackageTour && selectedPackage) {
+      const min = selectedPackage.minPax ?? 1;
+      const max = selectedPackage.maxCapacity ?? 8;
+      if (adults < min || adults > max) {
+        errors.passengers = `Passenger count must be between ${min} and ${max} for ${selectedPackage.name}.`;
+      }
+    }
+
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isBusy) {
@@ -224,22 +449,9 @@ function CheckoutContent() {
       return;
     }
 
-    if (!travelDate) {
-      setErrorMsg("Please select a valid travel date.");
-      return;
-    }
-
-    if (!fullName.trim() || !email.trim()) {
-      setErrorMsg(
-        isAgent
-          ? "Please provide the client traveler's full name and email."
-          : "Please fill in contact name and email."
-      );
-      return;
-    }
-
-    if (paymentMethod === "BANK_TRANSFER" && !transferReference.trim()) {
-      setErrorMsg("Please provide your bank transfer transaction reference.");
+    const isValid = validateForm();
+    if (!isValid) {
+      setErrorMsg("Please complete all mandatory fields marked with an asterisk (*).");
       return;
     }
 
@@ -250,6 +462,10 @@ function CheckoutContent() {
       let requiresApproval = false;
 
       const origin = typeof window !== "undefined" ? window.location.origin : "";
+      
+      // Combine validated hotel name and room number safely into pickupLocation
+      const pickupLocationCombined = `${hotelName.trim()}, Room ${roomNumber.trim()}`;
+      
       const contactSummary = `Contact: ${fullName.trim()} (${email.trim()}${phone.trim() ? `, ${phone.trim()}` : ""})`;
       const combinedNotes = notes.trim()
         ? `${contactSummary} | Notes: ${notes.trim()}`
@@ -269,6 +485,11 @@ function CheckoutContent() {
         const agentBookingRes = await createAgentBooking({
           customerId: resolvedCustomerId,
           serviceId: tour!.id,
+          packageId: isPackageTour && selectedPackageId ? selectedPackageId : undefined,
+          timeSlotId: selectedTimeSlotId || undefined,
+          pickupZoneId: selectedPickupZoneId || undefined,
+          pickupLocation: pickupLocationCombined,
+          isPrivateTransfer,
           travelDate,
           adults,
           children,
@@ -287,73 +508,41 @@ function CheckoutContent() {
           throw new Error("Failed to receive agent booking confirmation from server.");
         }
 
-        // If price approval is needed, stop payment step and direct to confirmation screen
         if (requiresApproval) {
           setAwaitingApprovalBookingId(createdBookingId);
           return;
         }
 
-        // Step C: Initiate agent payment
-        if (paymentMethod === "OMISE") {
-          if (!omiseCardFormRef.current) {
-            throw new Error("Credit card form is not initialized.");
-          }
-          const omiseCardToken = await omiseCardFormRef.current.tokenize();
-          const returnUrl = `${origin}/checkout/omise-return?bookingId=${createdBookingId}`;
-
-          const omiseRes = await createCustomerOmiseCharge({
-            bookingId: createdBookingId,
-            token: omiseCardToken,
-            returnUrl,
-          }).unwrap();
-
-          if (omiseRes.data?.requiresAction && omiseRes.data?.authorizeUri) {
-            window.location.href = omiseRes.data.authorizeUri;
-            return;
-          }
-
-          if (omiseRes.data?.status === "VERIFIED") {
-            window.location.href = `${origin}/checkout/omise-return?bookingId=${createdBookingId}&paymentId=${omiseRes.data.paymentId}&status=verified`;
-            return;
-          }
-
-          throw new Error(omiseRes.message || "Payment authorization could not be completed.");
-        } else if (paymentMethod === "STRIPE") {
-          const successUrl = `${origin}/checkout/success?bookingId=${createdBookingId}&session_id={CHECKOUT_SESSION_ID}`;
-          const cancelUrl = `${origin}/checkout/cancel?bookingId=${createdBookingId}`;
-
-          const stripeRes = await createAgentStripeSession({
-            bookingId: createdBookingId,
-            successUrl,
-            cancelUrl,
-          }).unwrap();
-
-          if (stripeRes.data?.sessionUrl) {
-            window.location.href = stripeRes.data.sessionUrl;
-            return;
-          } else {
-            throw new Error("Unable to initialize Stripe Checkout session.");
-          }
-        } else {
-          await createAgentManualPayment({
-            bookingId: createdBookingId,
-            method: paymentMethod,
-            reference: transferReference.trim() || undefined,
-            receiptNote: receiptNote.trim() || undefined,
-          }).unwrap();
-
-          setManualSuccessBookingId(createdBookingId);
+        // Step C: Initiate agent payment via Omise Card
+        if (!omiseCardFormRef.current) {
+          throw new Error("Credit card form is not initialized.");
         }
+        const omiseCardToken = await omiseCardFormRef.current.tokenize();
+        const returnUrl = `${origin}/checkout/omise-return?bookingId=${createdBookingId}`;
+
+        const omiseRes = await createCustomerOmiseCharge({
+          bookingId: createdBookingId,
+          token: omiseCardToken,
+          returnUrl,
+        }).unwrap();
+
+        if (omiseRes.data?.requiresAction && omiseRes.data?.authorizeUri) {
+          window.location.href = omiseRes.data.authorizeUri;
+          return;
+        }
+
+        if (omiseRes.data?.status === "VERIFIED") {
+          window.location.href = `${origin}/checkout/omise-return?bookingId=${createdBookingId}&paymentId=${omiseRes.data.paymentId}&status=verified`;
+          return;
+        }
+
+        throw new Error(omiseRes.message || "Payment authorization could not be completed.");
       } else if (!isAuthenticated) {
         // Anonymous Guest Booking Flow
-        // Tokenize card first if OMISE is selected before creating guest booking
-        let omiseCardToken = "";
-        if (paymentMethod === "OMISE") {
-          if (!omiseCardFormRef.current) {
-            throw new Error("Credit card form is not initialized.");
-          }
-          omiseCardToken = await omiseCardFormRef.current.tokenize();
+        if (!omiseCardFormRef.current) {
+          throw new Error("Credit card form is not initialized.");
         }
+        const omiseCardToken = await omiseCardFormRef.current.tokenize();
 
         const guestRes = await createGuestBooking({
           customer: {
@@ -362,11 +551,17 @@ function CheckoutContent() {
             phone: phone.trim() || null,
           },
           serviceId: tour!.id,
+          packageId: isPackageTour && selectedPackageId ? selectedPackageId : undefined,
+          timeSlotId: selectedTimeSlotId || undefined,
+          pickupZoneId: selectedPickupZoneId || undefined,
+          pickupLocation: pickupLocationCombined,
+          isPrivateTransfer,
           travelDate,
           adults,
           children,
           infants,
           notes: combinedNotes,
+          referralCode,
         }).unwrap();
 
         const guestData = guestRes.data;
@@ -377,67 +572,46 @@ function CheckoutContent() {
           throw new Error("Failed to receive guest reservation from server.");
         }
 
-        if (paymentMethod === "OMISE") {
-          const returnUrl = `${origin}/pay/${paymentToken}?status=omise-return`;
+        const returnUrl = `${origin}/pay/${paymentToken}?status=omise-return`;
 
-          const omiseRes = await createPublicOmiseCharge({
-            token: paymentToken,
-            cardToken: omiseCardToken,
-            returnUrl,
-          }).unwrap();
+        const omiseRes = await createPublicOmiseCharge({
+          token: paymentToken,
+          cardToken: omiseCardToken,
+          returnUrl,
+        }).unwrap();
 
-          if (omiseRes.data?.requiresAction && omiseRes.data?.authorizeUri) {
-            window.location.href = omiseRes.data.authorizeUri;
-            return;
-          }
-
-          if (omiseRes.data?.status === "VERIFIED") {
-            window.location.href = `${origin}/pay/${paymentToken}?status=omise-return&paymentId=${omiseRes.data.paymentId}`;
-            return;
-          }
-
-          throw new Error(omiseRes.message || "Payment authorization could not be completed.");
-        } else if (paymentMethod === "STRIPE") {
-          const apiBaseUrl = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1").replace(/\/$/, "");
-          const successUrl = `${origin}/checkout/success?bookingId=${createdBookingId}&session_id={CHECKOUT_SESSION_ID}`;
-          const cancelUrl = `${origin}/checkout/cancel?bookingId=${createdBookingId}`;
-
-          const stripeResponse = await fetch(`${apiBaseUrl}/public/payment-links/${paymentToken}/stripe-session`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ successUrl, cancelUrl }),
-          });
-
-          const stripeJson = await stripeResponse.json();
-          if (stripeJson.data?.sessionUrl) {
-            window.location.href = stripeJson.data.sessionUrl;
-            return;
-          } else {
-            throw new Error(stripeJson.message || "Unable to initialize Stripe payment session for guest reservation.");
-          }
-        } else {
-          // Manual bank transfer / cash for guest reservation via public payment link
-          window.location.href = `${origin}/pay/${paymentToken}`;
+        if (omiseRes.data?.requiresAction && omiseRes.data?.authorizeUri) {
+          window.location.href = omiseRes.data.authorizeUri;
           return;
         }
+
+        if (omiseRes.data?.status === "VERIFIED") {
+          window.location.href = `${origin}/pay/${paymentToken}?status=omise-return&paymentId=${omiseRes.data.paymentId}`;
+          return;
+        }
+
+        throw new Error(omiseRes.message || "Payment authorization could not be completed.");
       } else {
         // Authenticated Customer Booking Flow
-        let omiseCardToken = "";
-        if (paymentMethod === "OMISE") {
-          if (!omiseCardFormRef.current) {
-            throw new Error("Credit card form is not initialized.");
-          }
-          omiseCardToken = await omiseCardFormRef.current.tokenize();
+        if (!omiseCardFormRef.current) {
+          throw new Error("Credit card form is not initialized.");
         }
+        const omiseCardToken = await omiseCardFormRef.current.tokenize();
 
         const bookingRes = await createCustomerBooking({
           customerId: currentUser!.id,
           serviceId: tour!.id,
+          packageId: isPackageTour && selectedPackageId ? selectedPackageId : undefined,
+          timeSlotId: selectedTimeSlotId || undefined,
+          pickupZoneId: selectedPickupZoneId || undefined,
+          pickupLocation: pickupLocationCombined,
+          isPrivateTransfer,
           travelDate,
           adults,
           children,
           infants,
           notes: combinedNotes,
+          referralCode,
         }).unwrap();
 
         createdBookingId = bookingRes.data?.id;
@@ -445,52 +619,25 @@ function CheckoutContent() {
           throw new Error("Failed to receive booking confirmation from server.");
         }
 
-        if (paymentMethod === "OMISE") {
-          const returnUrl = `${origin}/checkout/omise-return?bookingId=${createdBookingId}`;
+        const returnUrl = `${origin}/checkout/omise-return?bookingId=${createdBookingId}`;
 
-          const omiseRes = await createCustomerOmiseCharge({
-            bookingId: createdBookingId,
-            token: omiseCardToken,
-            returnUrl,
-          }).unwrap();
+        const omiseRes = await createCustomerOmiseCharge({
+          bookingId: createdBookingId,
+          token: omiseCardToken,
+          returnUrl,
+        }).unwrap();
 
-          if (omiseRes.data?.requiresAction && omiseRes.data?.authorizeUri) {
-            window.location.href = omiseRes.data.authorizeUri;
-            return;
-          }
-
-          if (omiseRes.data?.status === "VERIFIED") {
-            window.location.href = `${origin}/checkout/omise-return?bookingId=${createdBookingId}&paymentId=${omiseRes.data.paymentId}&status=verified`;
-            return;
-          }
-
-          throw new Error(omiseRes.message || "Payment authorization could not be completed.");
-        } else if (paymentMethod === "STRIPE") {
-          const successUrl = `${origin}/checkout/success?bookingId=${createdBookingId}&session_id={CHECKOUT_SESSION_ID}`;
-          const cancelUrl = `${origin}/checkout/cancel?bookingId=${createdBookingId}`;
-
-          const stripeRes = await createCustomerStripeSession({
-            bookingId: createdBookingId,
-            successUrl,
-            cancelUrl,
-          }).unwrap();
-
-          if (stripeRes.data?.sessionUrl) {
-            window.location.href = stripeRes.data.sessionUrl;
-            return;
-          } else {
-            throw new Error("Unable to initialize Stripe Checkout session.");
-          }
-        } else {
-          await createCustomerManualPayment({
-            bookingId: createdBookingId,
-            method: paymentMethod,
-            reference: transferReference.trim() || undefined,
-            receiptNote: receiptNote.trim() || undefined,
-          }).unwrap();
-
-          setManualSuccessBookingId(createdBookingId);
+        if (omiseRes.data?.requiresAction && omiseRes.data?.authorizeUri) {
+          window.location.href = omiseRes.data.authorizeUri;
+          return;
         }
+
+        if (omiseRes.data?.status === "VERIFIED") {
+          window.location.href = `${origin}/checkout/omise-return?bookingId=${createdBookingId}&paymentId=${omiseRes.data.paymentId}&status=verified`;
+          return;
+        }
+
+        throw new Error(omiseRes.message || "Payment authorization could not be completed.");
       }
     } catch (err: unknown) {
       const errorObj = err as { data?: { message?: string }; message?: string };
@@ -537,7 +684,7 @@ function CheckoutContent() {
     );
   }
 
-  // Price Approval required screen
+  // Price Approval required screen (Agents only)
   if (awaitingApprovalBookingId) {
     return (
       <div className="mx-auto max-w-[1280px] px-4 py-16 sm:px-6">
@@ -566,7 +713,7 @@ function CheckoutContent() {
     );
   }
 
-  // Manual payment submitted success state
+  // Manual payment submitted success state (fallback/historical)
   if (manualSuccessBookingId) {
     return (
       <div className="mx-auto max-w-[1280px] px-4 py-16 sm:px-6">
@@ -587,18 +734,29 @@ function CheckoutContent() {
                 {isAgent ? "View Agency Bookings" : "View Booking Details"}
               </Button>
             </Link>
-            {!isAgent && (
-              <Link href="/dashboard/bookings" className="block">
-                <Button variant="outline" className="w-full border-[#E5EAED] text-xs font-medium text-[#18282A]">
-                  Go to My Bookings
-                </Button>
-              </Link>
-            )}
           </div>
         </div>
       </div>
     );
   }
+
+  // Predefined pickup zone options for CustomSelect with search
+  const pickupZoneOptions = (tour.pickupZones || []).map((z) => {
+    let chargeLabel = "";
+    if (z.surchargeAmount === 0) {
+      chargeLabel = "FREE Included";
+    } else if (z.surchargeUnit === "PER_PERSON") {
+      chargeLabel = `THB ${z.surchargeAmount.toLocaleString()} / Person`;
+    } else {
+      chargeLabel = `THB ${z.surchargeAmount.toLocaleString()} / Van`;
+    }
+
+    return {
+      value: z.id,
+      label: `${z.zoneName} (${chargeLabel})`,
+      disabled: !z.isActive,
+    };
+  });
 
   return (
     <div className="min-h-screen bg-[#F8FAFB] py-8 sm:py-12" data-testid="checkout-page">
@@ -615,132 +773,499 @@ function CheckoutContent() {
         </div>
 
         <div className="mb-8">
+          <div className="flex items-center gap-2 mb-1">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#EBF7F5] px-2.5 py-0.5 text-[11px] font-bold text-[#176779]">
+              <Sparkles className="h-3 w-3" />
+              <span>Instant Confirmation</span>
+            </span>
+          </div>
           <h1 className="font-outfit text-2xl font-bold tracking-tight text-[#18282A] sm:text-3xl">
             Confirm &amp; Book Tour
           </h1>
-          <p className="mt-1 text-sm text-[#74818A]">
-            Review your trip details, customize guest counts, and secure your reservation.
+          <p className="mt-1 text-xs sm:text-sm text-[#74818A]">
+            Review your trip itinerary, specify pickup details, and complete your reservation securely.
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          {/* Left Column: Form Fields */}
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
+          {/* Left Column: Form Sections */}
           <div className="space-y-6 lg:col-span-7">
+            {/* Elephant Sanctuary Program Selection */}
+            {isElephantTour && tour?.packages && tour.packages.length > 0 && (
+              <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs" data-testid="elephant-program-selection-card">
+                <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
+                  <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
+                    <HeartHandshake className="h-4 w-4 text-[#176779]" />
+                    <span>Sanctuary Program Selection</span>
+                  </h2>
+                  <span className="text-[11px] font-semibold text-[#176779] bg-[#E8F8F5] px-2 py-0.5 rounded-full">
+                    Ethical Non-Riding
+                  </span>
+                </div>
+                <p className="mt-2 text-xs text-[#74818A]">
+                  Choose your sanctuary program. Each program features feeding &amp; vitamin balls; Program 2 adds natural beach bathing &amp; Thai buffet.
+                </p>
+
+                <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {tour.packages.map((pkg) => {
+                    const isSelected = selectedPackage?.id === pkg.id;
+                    const isProg1 = pkg.name.toLowerCase().includes("feed and care");
+                    return (
+                      <div
+                        key={pkg.id}
+                        onClick={() => setSelectedPackageId(pkg.id)}
+                        className={`rounded-xl border p-4 cursor-pointer transition-all ${
+                          isSelected
+                            ? "border-[#176779] bg-[#E8F8F5]/30 ring-1 ring-[#176779]"
+                            : "border-[#E5EAED] bg-white hover:border-slate-300"
+                        }`}
+                        data-testid={`program-option-${pkg.id}`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className="text-xs font-bold text-[#18282A] block">{pkg.name}</span>
+                            <span className="text-[11px] text-[#74818A] flex items-center gap-2 mt-1">
+                              <span>Duration: {pkg.durationMinutes} min</span>
+                              <span>•</span>
+                              <span>{isProg1 ? "Transfer Excluded" : "Free Central Transfer"}</span>
+                            </span>
+                            <span className="text-[10px] text-slate-500 block mt-1">
+                              Adult: {formatPrice(pkg.sellingPrice, currency)} | Child: {formatPrice(isProg1 ? 900 : 2500, currency)}
+                            </span>
+                          </div>
+                          <span className="text-xs font-bold text-[#176779]">
+                            {formatPrice(pkg.sellingPrice, pkg.currency || currency)}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Speedboat / Jet Ski Variant & Charter Duration (Package Tours) */}
+            {isPackageTour && tour?.packages && tour.packages.length > 0 && (() => {
+              const isJetski =
+                tour.title?.toLowerCase().includes("jet ski") ||
+                tour.title?.toLowerCase().includes("jetski") ||
+                tour.categoryName?.toLowerCase().includes("jet ski") ||
+                tour.categoryName?.toLowerCase().includes("jetski");
+
+              return (
+                <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs" data-testid="package-selection-card">
+                  <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
+                    <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
+                      <Anchor className="h-4 w-4 text-[#176779]" />
+                      <span>{isJetski ? "Jet Ski Model & Safari Package" : "Speedboat Variant & Charter Duration"}</span>
+                    </h2>
+                    <span className="text-[11px] font-semibold text-[#176779] bg-[#E8F8F5] px-2 py-0.5 rounded-full">
+                      {isJetski ? "Per Jet Ski" : "Private Boat"}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs text-[#74818A]">
+                    {isJetski
+                      ? "Select your preferred Jet Ski model and safari duration. Price is per vehicle (up to 2 riders per ski)."
+                      : "Select your preferred private speedboat size and charter duration. Price is per boat up to maximum passenger capacity."}
+                  </p>
+
+                  <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {tour.packages.map((pkg) => {
+                      const isSelected = selectedPackage?.id === pkg.id;
+                      return (
+                        <div
+                          key={pkg.id}
+                          onClick={() => setSelectedPackageId(pkg.id)}
+                          className={`rounded-xl border p-4 cursor-pointer transition-all ${
+                            isSelected
+                              ? "border-[#176779] bg-[#E8F8F5]/30 ring-1 ring-[#176779]"
+                              : "border-[#E5EAED] bg-white hover:border-slate-300"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <span className="text-xs font-bold text-[#18282A] block">{pkg.name}</span>
+                              <span className="text-[11px] text-[#74818A] flex items-center gap-2 mt-1">
+                                <span>Duration: {pkg.durationMinutes} min</span>
+                                <span>•</span>
+                                <span>Max {pkg.maxCapacity} {isJetski ? "Riders" : "Pax"}</span>
+                              </span>
+                            </div>
+                            <span className="text-xs font-bold text-[#176779]">
+                              {formatPrice(pkg.sellingPrice, pkg.currency || currency)}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Passenger / Rider Count Selection for Selected Package */}
+                  <div className="mt-4 pt-4 border-t border-[#EEF2F3]">
+                    <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div>
+                          <span className="text-sm font-semibold text-[#18282A] block">
+                            {isJetski ? "Number of Riders" : "Number of Passengers"}
+                          </span>
+                          <span className="text-xs text-[#74818A] block mt-0.5">
+                            Maximum {maxPax} {isJetski ? "riders for this jet ski" : "passengers for this boat"}
+                            {selectedPackage ? ` (${selectedPackage.name})` : ""}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAdults((a) => Math.max(minPax, a - 1));
+                              if (formErrors.passengers) {
+                                setFormErrors((prev) => ({ ...prev, passengers: undefined }));
+                              }
+                            }}
+                            disabled={adults <= minPax}
+                            className="h-9 w-9 rounded-xl border border-[#E5EAED] bg-white font-bold text-sm text-[#18282A] hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center transition-colors shadow-2xs"
+                            data-testid="passengers-decrement"
+                            aria-label="Decrease passenger count"
+                          >
+                            -
+                          </button>
+                          <span
+                            className="text-base font-bold text-[#18282A] min-w-[32px] text-center"
+                            data-testid="passengers-count"
+                          >
+                            {adults}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAdults((a) => Math.min(maxPax, a + 1));
+                              if (formErrors.passengers) {
+                                setFormErrors((prev) => ({ ...prev, passengers: undefined }));
+                              }
+                            }}
+                            disabled={adults >= maxPax}
+                            className="h-9 w-9 rounded-xl border border-[#E5EAED] bg-white font-bold text-sm text-[#18282A] hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center transition-colors shadow-2xs"
+                            data-testid="passengers-increment"
+                            aria-label="Increase passenger count"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                      {formErrors.passengers && (
+                        <p className="mt-2 text-[11px] font-medium text-rose-600">{formErrors.passengers}</p>
+                      )}
+                      <p className="text-[11px] text-[#0E7A67] font-medium mt-3 pt-2.5 border-t border-[#EEF2F3] flex items-center gap-1.5">
+                        <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          {isJetski
+                            ? "Vehicle-based rate includes the full jet ski for your party. Rider count is for safety and weight capacity."
+                            : "Private charter pricing includes the entire boat for your party. Passenger count is for safety and vessel capacity."}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Departure Session & Hotel Pickup Transfer */}
+            {((tour?.timeSlots && tour.timeSlots.length > 0) || (tour?.pickupZones && tour.pickupZones.length > 0)) && (
+              <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs" data-testid="session-pickup-card">
+                <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
+                  <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
+                    <Clock className="h-4 w-4 text-[#176779]" />
+                    <span>Departure Session &amp; Hotel Transfer</span>
+                  </h2>
+                </div>
+
+                <div className="mt-4 space-y-5">
+                  {/* Departure Session Picker */}
+                  {tour?.timeSlots && tour.timeSlots.length > 0 && (
+                    <div>
+                      <label className="block text-xs font-semibold text-[#18282A] mb-1.5">
+                        Select Departure Session *
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {tour.timeSlots.map((slot) => {
+                          const isSelected = selectedTimeSlotId === slot.id;
+                          return (
+                            <div
+                              key={slot.id}
+                              onClick={() => setSelectedTimeSlotId(slot.id)}
+                              className={`rounded-xl border p-3.5 cursor-pointer transition-all ${
+                                isSelected
+                                  ? "border-[#176779] bg-[#E8F8F5]/30 ring-1 ring-[#176779]"
+                                  : "border-[#E5EAED] bg-white hover:border-slate-300"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="text-xs font-bold text-[#18282A]">{slot.name}</span>
+                                <span className="text-xs font-mono font-bold text-[#176779] bg-white px-2 py-0.5 rounded-md border border-[#E5EAED]">
+                                  {slot.departureTime}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Pickup Area Dropdown (CustomSelect with Search) */}
+                  {tour?.pickupZones && tour.pickupZones.length > 0 && (
+                    <div className="pt-2 border-t border-[#EEF2F3] space-y-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-[#18282A] mb-1.5">
+                          Hotel Pickup Area / Zone *
+                        </label>
+                        <CustomSelect<string>
+                          value={selectedPickupZoneId}
+                          onChange={(val) => setSelectedPickupZoneId(val)}
+                          options={pickupZoneOptions}
+                          searchable={true}
+                          searchPlaceholder="Search pickup area (e.g. Patong, Kata, Laguna, Maikhao)..."
+                          placeholder="-- Select Pickup Area / Zone --"
+                          data-testid="select-pickup-zone-dropdown"
+                        />
+                      </div>
+
+                      {/* Dynamic Pickup Schedule Details */}
+                      {selectedZone && (
+                        <div className="rounded-xl bg-[#F8FAFB] border border-[#E5EAED] p-4 text-xs space-y-2 text-slate-700">
+                          <div className="flex items-center justify-between pb-1.5 border-b border-[#EEF2F3]">
+                            <span className="font-medium text-[#74818A]">Scheduled Pickup Time:</span>
+                            <span className="font-bold text-[#176779] font-mono text-xs">
+                              {pickupTimeDisplay}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between pb-1.5 border-b border-[#EEF2F3]">
+                            <span className="font-medium text-[#74818A]">Pier Arrival Deadline:</span>
+                            <span className="font-bold text-amber-800 font-mono text-xs">
+                              {pierArrivalCutoffDisplay}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="font-medium text-[#74818A]">Standard Transfer Charge:</span>
+                            <span className="font-bold text-[#18282A]">
+                              {selectedZone.surchargeAmount === 0
+                                ? "FREE Included"
+                                : selectedZone.surchargeUnit === "PER_PERSON"
+                                ? `THB ${selectedZone.surchargeAmount.toLocaleString()} / Person`
+                                : `THB ${selectedZone.surchargeAmount.toLocaleString()} / Van`}
+                            </span>
+                          </div>
+
+                          {/* Private Transfer Upgrade */}
+                          {selectedZone.hasPrivateTransfer && (
+                            <div className="pt-2.5 border-t border-[#EEF2F3] mt-2">
+                              <div className="flex items-center gap-2">
+                                <Checkbox
+                                  id="isPrivateTransferCheckbox"
+                                  checked={isPrivateTransfer}
+                                  onCheckedChange={(checked) => setIsPrivateTransfer(Boolean(checked))}
+                                />
+                                <label
+                                  htmlFor="isPrivateTransferCheckbox"
+                                  className="font-semibold text-xs text-[#18282A] cursor-pointer"
+                                >
+                                  Upgrade to Private Car Transfer (+{selectedZone.privateTransferCharge ?? 1600} THB / Car)
+                                </label>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Mandatory Hotel Information */}
+                      <div className="pt-2 border-t border-[#EEF2F3] space-y-3">
+                        <div className="flex items-center justify-between">
+                          <label className="block text-xs font-bold uppercase tracking-wider text-[#176779]">
+                            Hotel Pickup Information *
+                          </label>
+                          <span className="text-[11px] text-[#74818A]">Driver needs exact room details</span>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div className="sm:col-span-2">
+                            <label htmlFor="hotelName" className="block text-xs font-semibold text-[#18282A] mb-1">
+                              Hotel Name *
+                            </label>
+                            <Input
+                              id="hotelName"
+                              value={hotelName}
+                              onChange={(e) => {
+                                setHotelName(e.target.value);
+                                if (formErrors.hotelName) {
+                                  setFormErrors((prev) => ({ ...prev, hotelName: undefined }));
+                                }
+                              }}
+                              placeholder="e.g. Grand Mercure Phuket Patong"
+                              className="h-10 text-xs bg-white"
+                              error={Boolean(formErrors.hotelName)}
+                              data-testid="checkout-hotel-name-input"
+                            />
+                            {formErrors.hotelName && (
+                              <p className="mt-1 text-[11px] font-medium text-rose-600">{formErrors.hotelName}</p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label htmlFor="roomNumber" className="block text-xs font-semibold text-[#18282A] mb-1">
+                              Room Number *
+                            </label>
+                            <Input
+                              id="roomNumber"
+                              value={roomNumber}
+                              onChange={(e) => {
+                                setRoomNumber(e.target.value);
+                                if (formErrors.roomNumber) {
+                                  setFormErrors((prev) => ({ ...prev, roomNumber: undefined }));
+                                }
+                              }}
+                              placeholder="e.g. Room 402"
+                              className="h-10 text-xs bg-white"
+                              error={Boolean(formErrors.roomNumber)}
+                              data-testid="checkout-room-number-input"
+                            />
+                            {formErrors.roomNumber && (
+                              <p className="mt-1 text-[11px] font-medium text-rose-600">{formErrors.roomNumber}</p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* Travel Date & Guests Card */}
             <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs">
-              <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-[#176779]" />
-                <span>1. Travel Schedule &amp; Guests</span>
-              </h2>
+              <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
+                <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
+                  <Calendar className="h-4 w-4 text-[#176779]" />
+                  <span>{isPackageTour ? "Travel Date" : "Travel Schedule & Guests"}</span>
+                </h2>
+              </div>
 
               <div className="mt-4 space-y-4">
                 <div>
                   <label htmlFor="travelDate" className="block text-xs font-semibold text-[#18282A] mb-1.5">
-                    Selected Travel Date
+                    Selected Travel Date *
                   </label>
-                  <Input
+                  <SingleDatePicker
                     id="travelDate"
-                    type="date"
-                    min={tomorrow}
                     value={travelDate}
-                    onChange={(e) => setTravelDate(e.target.value)}
-                    required
-                    className="h-10 text-xs border-[#E5EAED] rounded-xl focus-visible:ring-1 focus-visible:ring-[#176779]"
+                    minDate={tomorrow}
+                    onChange={(date) => {
+                      setTravelDate(date);
+                      if (formErrors.travelDate) {
+                        setFormErrors((prev) => ({ ...prev, travelDate: undefined }));
+                      }
+                    }}
+                    placeholder="Select travel date"
+                    error={Boolean(formErrors.travelDate)}
                     data-testid="checkout-date-input"
                   />
+                  {formErrors.travelDate && (
+                    <p className="mt-1 text-[11px] font-medium text-rose-600">{formErrors.travelDate}</p>
+                  )}
                 </div>
 
-                <div className="grid grid-cols-3 gap-3 pt-2">
-                  <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-3 text-center">
-                    <span className="text-[11px] font-semibold text-[#74818A] block">Adults (12+)</span>
-                    <span className="text-xs text-[#176779] font-bold block mb-2">
-                      {formatPrice(unitAdultPrice, currency)}
-                    </span>
-                    <div className="flex items-center justify-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setAdults((a) => Math.max(1, a - 1))}
-                        className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100"
-                        data-testid="adults-decrement"
-                      >
-                        -
-                      </button>
-                      <span className="text-sm font-bold text-[#18282A] min-w-[20px]" data-testid="adults-count">
-                        {adults}
+                {!isPackageTour && (
+                  <div className="grid grid-cols-3 gap-3 pt-2">
+                    <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-3 text-center">
+                      <span className="text-[11px] font-semibold text-[#74818A] block">Adults (12+)</span>
+                      <span className="text-xs text-[#176779] font-bold block mb-2">
+                        {formatPrice(effectiveAdultPrice, currency)}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => setAdults((a) => a + 1)}
-                        className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100"
-                        data-testid="adults-increment"
-                      >
-                        +
-                      </button>
+                      <div className="flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setAdults((a) => Math.max(1, a - 1))}
+                          className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
+                          data-testid="adults-decrement"
+                        >
+                          -
+                        </button>
+                        <span className="text-sm font-bold text-[#18282A] min-w-[20px]" data-testid="adults-count">
+                          {adults}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setAdults((a) => a + 1)}
+                          className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
+                          data-testid="adults-increment"
+                        >
+                          +
+                        </button>
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-3 text-center">
-                    <span className="text-[11px] font-semibold text-[#74818A] block">Children (4-11)</span>
-                    <span className="text-xs text-[#176779] font-bold block mb-2">
-                      {formatPrice(unitChildPrice, currency)}
-                    </span>
-                    <div className="flex items-center justify-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setChildren((c) => Math.max(0, c - 1))}
-                        className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100"
-                        data-testid="children-decrement"
-                      >
-                        -
-                      </button>
-                      <span className="text-sm font-bold text-[#18282A] min-w-[20px]" data-testid="children-count">
-                        {children}
+                    <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-3 text-center">
+                      <span className="text-[11px] font-semibold text-[#74818A] block">Children (4-11)</span>
+                      <span className="text-xs text-[#176779] font-bold block mb-2">
+                        {formatPrice(effectiveChildPrice, currency)}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => setChildren((c) => c + 1)}
-                        className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100"
-                        data-testid="children-increment"
-                      >
-                        +
-                      </button>
+                      <div className="flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setChildren((c) => Math.max(0, c - 1))}
+                          className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
+                          data-testid="children-decrement"
+                        >
+                          -
+                        </button>
+                        <span className="text-sm font-bold text-[#18282A] min-w-[20px]" data-testid="children-count">
+                          {children}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setChildren((c) => c + 1)}
+                          className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
+                          data-testid="children-increment"
+                        >
+                          +
+                        </button>
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-3 text-center">
-                    <span className="text-[11px] font-semibold text-[#74818A] block">Infants (0-3)</span>
-                    <span className="text-xs text-[#0E7A67] font-bold block mb-2">
-                      {unitInfantPrice === 0 ? "Free" : formatPrice(unitInfantPrice, currency)}
-                    </span>
-                    <div className="flex items-center justify-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setInfants((i) => Math.max(0, i - 1))}
-                        className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100"
-                        data-testid="infants-decrement"
-                      >
-                        -
-                      </button>
-                      <span className="text-sm font-bold text-[#18282A] min-w-[20px]" data-testid="infants-count">
-                        {infants}
+                    <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-3 text-center">
+                      <span className="text-[11px] font-semibold text-[#74818A] block">Infants (0-3)</span>
+                      <span className="text-xs text-[#0E7A67] font-bold block mb-2">
+                        {effectiveInfantPrice === 0 ? "Free" : formatPrice(effectiveInfantPrice, currency)}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => setInfants((i) => i + 1)}
-                        className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100"
-                        data-testid="infants-increment"
-                      >
-                        +
-                      </button>
+                      <div className="flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setInfants((i) => Math.max(0, i - 1))}
+                          className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
+                          data-testid="infants-decrement"
+                        >
+                          -
+                        </button>
+                        <span className="text-sm font-bold text-[#18282A] min-w-[20px]" data-testid="infants-count">
+                          {infants}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setInfants((i) => i + 1)}
+                          className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
+                          data-testid="infants-increment"
+                        >
+                          +
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
+                )}
               </div>
             </div>
 
-            {/* Contact Information Card */}
+            {/* Mandatory Lead Traveler Contact Details Card */}
             <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-[#EEF2F3] pb-3">
                 <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
                   <Users className="h-4 w-4 text-[#176779]" />
                   <span>
@@ -765,87 +1290,108 @@ function CheckoutContent() {
               </div>
 
               {!isAuthenticated && (
-                <div className="mt-3 rounded-xl bg-[#EBF7F5] border border-[#BCE8E0] p-3 text-xs text-[#135664]">
+                <div className="mt-3 rounded-xl bg-[#EBF7F5] border border-[#BCE8E0] p-3.5 text-xs text-[#135664]">
                   <p className="font-semibold flex items-center gap-1.5">
                     <ShieldCheck className="h-4 w-4 text-[#176779]" />
                     <span>Booking as a Guest — Fast, Easy &amp; Secure</span>
                   </p>
                   <p className="mt-1 text-[11px] text-[#4A6468]">
-                    No password required. You will receive booking confirmation and ticket vouchers directly to your email.
+                    No password required. Booking confirmation voucher and pickup instructions will be delivered immediately to your email.
                   </p>
                 </div>
-              )}
-
-              {isAgent && (
-                <p className="mt-1 text-xs text-[#74818A]">
-                  Enter the details of your agency customer. Do not enter your own agent credentials.
-                </p>
               )}
 
               <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="fullName" className="block text-xs font-semibold text-[#18282A] mb-1.5">
-                    {isAgent ? "Client Full Name *" : "Full Name"}
+                    {isAgent ? "Client Full Name *" : "Full Name *"}
                   </label>
                   <Input
                     id="fullName"
                     value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
+                    onChange={(e) => {
+                      setFullName(e.target.value);
+                      if (formErrors.fullName) {
+                        setFormErrors((prev) => ({ ...prev, fullName: undefined }));
+                      }
+                    }}
                     required
                     placeholder="e.g. John Doe"
                     className="h-10 text-xs border-[#E5EAED] rounded-xl focus-visible:ring-1 focus-visible:ring-[#176779]"
+                    error={Boolean(formErrors.fullName)}
                     data-testid="checkout-name-input"
                   />
+                  {formErrors.fullName && (
+                    <p className="mt-1 text-[11px] font-medium text-rose-600">{formErrors.fullName}</p>
+                  )}
                 </div>
 
                 <div>
                   <label htmlFor="email" className="block text-xs font-semibold text-[#18282A] mb-1.5">
-                    {isAgent ? "Client Email Address *" : "Email Address"}
+                    {isAgent ? "Client Email Address *" : "Email Address *"}
                   </label>
                   <Input
                     id="email"
                     type="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (formErrors.email) {
+                        setFormErrors((prev) => ({ ...prev, email: undefined }));
+                      }
+                    }}
                     required
                     placeholder="john@example.com"
                     className="h-10 text-xs border-[#E5EAED] rounded-xl focus-visible:ring-1 focus-visible:ring-[#176779]"
+                    error={Boolean(formErrors.email)}
                     data-testid="checkout-email-input"
                   />
+                  {formErrors.email && (
+                    <p className="mt-1 text-[11px] font-medium text-rose-600">{formErrors.email}</p>
+                  )}
                 </div>
 
                 <div className="sm:col-span-2">
                   <label htmlFor="phone" className="block text-xs font-semibold text-[#18282A] mb-1.5">
-                    {isAgent ? "Client Phone / WhatsApp" : "Phone Number / WhatsApp (Optional)"}
+                    {isAgent ? "Client Phone / WhatsApp *" : "Phone Number / WhatsApp *"}
                   </label>
                   <Input
                     id="phone"
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    onChange={(e) => {
+                      setPhone(e.target.value);
+                      if (formErrors.phone) {
+                        setFormErrors((prev) => ({ ...prev, phone: undefined }));
+                      }
+                    }}
+                    required
                     placeholder="+66 81 234 5678"
                     className="h-10 text-xs border-[#E5EAED] rounded-xl focus-visible:ring-1 focus-visible:ring-[#176779]"
+                    error={Boolean(formErrors.phone)}
                     data-testid="checkout-phone-input"
                   />
+                  {formErrors.phone && (
+                    <p className="mt-1 text-[11px] font-medium text-rose-600">{formErrors.phone}</p>
+                  )}
                 </div>
 
                 <div className="sm:col-span-2">
                   <label htmlFor="notes" className="block text-xs font-semibold text-[#18282A] mb-1.5">
-                    Hotel Pickup &amp; Special Requests (Optional)
+                    Additional Requests (Optional)
                   </label>
-                  <textarea
+                  <Textarea
                     id="notes"
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     rows={2}
-                    placeholder="e.g. Hotel name for pickup, dietary requirements, or flight timing..."
-                    className="w-full text-xs border border-[#E5EAED] rounded-xl p-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#176779]"
+                    placeholder="Any dietary requirements, flight details, extra luggage, or other special requests..."
                     data-testid="checkout-notes-input"
                   />
                 </div>
               </div>
             </div>
 
-            {/* Agent Partner Pricing Card (Agents only) */}
+            {/* Agent Partner Pricing Card (Only shown for logged-in agency partners) */}
             {isAgent && (
               <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-3">
                 <div className="flex items-center justify-between">
@@ -853,21 +1399,25 @@ function CheckoutContent() {
                     <Coins className="h-4 w-4 text-[#176779]" />
                     <span>Partner Pricing &amp; Custom Discount</span>
                   </h2>
-                  <label className="inline-flex items-center gap-2 text-xs font-medium text-[#18282A] cursor-pointer">
-                    <input
-                      type="checkbox"
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="agentCustomRateCheckbox"
                       checked={useAgentRate}
-                      onChange={(e) => {
-                        setUseAgentRate(e.target.checked);
-                        if (e.target.checked && !agentProposedPrice) {
+                      onCheckedChange={(checked) => {
+                        setUseAgentRate(Boolean(checked));
+                        if (checked && !agentProposedPrice) {
                           setAgentProposedPrice(String(totalCalculatedPrice));
                         }
                       }}
-                      className="rounded border-[#E5EAED] text-[#176779] focus:ring-[#176779]"
                       data-testid="agent-toggle-custom-rate"
                     />
-                    <span>Propose Partner Rate</span>
-                  </label>
+                    <label
+                      htmlFor="agentCustomRateCheckbox"
+                      className="text-xs font-medium text-[#18282A] cursor-pointer"
+                    >
+                      Propose Partner Rate
+                    </label>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
@@ -927,38 +1477,29 @@ function CheckoutContent() {
               </div>
             )}
 
-            {/* Payment Method Selection Card */}
+            {/* Payment Method Selection Card — Omise Credit/Debit Card ONLY for Customers */}
             <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs">
               <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
                 <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
                   <CreditCard className="h-4 w-4 text-[#176779]" />
                   <span>3. Payment Method Selection</span>
                 </h2>
-                <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-medium text-[#74818A]">
-                  <Lock className="h-3 w-3 text-emerald-600" />
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#74818A]">
+                  <Lock className="h-3.5 w-3.5 text-emerald-600" />
                   <span>256-Bit SSL Encrypted</span>
                 </div>
               </div>
 
-              <div className="mt-4 space-y-3.5">
-                {/* Omise Credit/Debit Card Option */}
+              <div className="mt-4">
+                {/* Omise Credit/Debit Card Option Only */}
                 <div
-                  className={`rounded-xl border p-4.5 transition-all ${
-                    paymentMethod === "OMISE"
-                      ? "border-[#176779] bg-[#F3F9FA] shadow-xs ring-1 ring-[#176779]/20"
-                      : "border-[#E5EAED] bg-white hover:bg-[#FAFCFD] hover:border-[#D0DBDE]"
-                  }`}
+                  className="rounded-xl border border-[#176779] bg-[#F3F9FA] p-4.5 shadow-xs ring-1 ring-[#176779]/20"
                   data-testid="payment-method-omise"
                 >
-                  <label className="flex items-start gap-3 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="OMISE"
-                      checked={paymentMethod === "OMISE"}
-                      onChange={() => setPaymentMethod("OMISE")}
-                      className="mt-1 text-[#176779] focus:ring-[#176779]"
-                    />
+                  <div className="flex items-start gap-3">
+                    <div className="mt-0.5 h-4 w-4 rounded-full border-2 border-[#176779] bg-[#176779] flex items-center justify-center">
+                      <div className="h-1.5 w-1.5 rounded-full bg-white" />
+                    </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <div className="flex items-center gap-2">
@@ -970,130 +1511,20 @@ function CheckoutContent() {
                         </span>
                       </div>
                       <p className="mt-1 text-[11px] text-[#74818A]">
-                        Pay securely with your credit or debit card. Transactions are encrypted and processed by Omise.
+                        Pay securely with your Visa, Mastercard, American Express, or UnionPay. Card data is tokenized securely by Omise.
                       </p>
                     </div>
-                  </label>
+                  </div>
 
-                  {paymentMethod === "OMISE" && (
-                    <div className="mt-4 pt-3 border-t border-[#E5EAED]">
-                      <OmiseCardForm ref={omiseCardFormRef} disabled={isSubmitting} />
-                    </div>
-                  )}
+                  <div className="mt-4 pt-3 border-t border-[#E5EAED]">
+                    <OmiseCardForm ref={omiseCardFormRef} disabled={isSubmitting} />
+                  </div>
                 </div>
-
-                {/* Bank Transfer Manual Option */}
-                <label
-                  className={`block rounded-xl border p-4.5 cursor-pointer transition-all ${
-                    paymentMethod === "BANK_TRANSFER"
-                      ? "border-[#176779] bg-[#F3F9FA] shadow-xs ring-1 ring-[#176779]/20"
-                      : "border-[#E5EAED] bg-white hover:bg-[#FAFCFD] hover:border-[#D0DBDE]"
-                  }`}
-                  data-testid="payment-method-bank"
-                >
-                  <div className="flex items-start gap-3">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="BANK_TRANSFER"
-                      checked={paymentMethod === "BANK_TRANSFER"}
-                      onChange={() => setPaymentMethod("BANK_TRANSFER")}
-                      className="mt-1 text-[#176779] focus:ring-[#176779]"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <div className="flex items-center gap-2">
-                          <Building className="h-4 w-4 text-[#176779]" />
-                          <span className="text-xs font-bold text-[#18282A]">Direct Bank Transfer</span>
-                        </div>
-                        <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
-                          Manual Verification
-                        </span>
-                      </div>
-                      <p className="mt-1 text-[11px] text-[#74818A]">
-                        Transfer to our verified company bank account and submit your transaction slip reference.
-                      </p>
-
-                      {paymentMethod === "BANK_TRANSFER" && (
-                        <div className="mt-3.5 space-y-2.5 border-t border-[#E5EAED] pt-3 text-xs">
-                          {/* Configured Receiving Bank Details */}
-                          <div className="rounded-xl bg-amber-50/80 p-3 text-[11px] text-amber-950 border border-amber-200/60 leading-relaxed shadow-3xs">
-                            <div className="font-bold flex items-center gap-1.5 text-amber-900 mb-1">
-                              <Building className="h-3.5 w-3.5" />
-                              <span>Verified Receiving Bank: Bangkok Bank (Phuket Branch)</span>
-                            </div>
-                            <div><strong>Account Name:</strong> Phuket Tours Co., Ltd.</div>
-                            <div><strong>Account Number:</strong> 123-4-56789-0</div>
-                            <div><strong>Swift Code:</strong> BKKTHBK</div>
-                          </div>
-                          <div>
-                            <label className="block text-[11px] font-semibold text-[#18282A] mb-1">
-                              Transfer Reference / Slip ID *
-                            </label>
-                            <Input
-                              value={transferReference}
-                              onChange={(e) => setTransferReference(e.target.value)}
-                              placeholder="e.g. TXN-987654321"
-                              className="h-8 text-xs border-[#E5EAED] bg-white rounded-lg focus-visible:ring-1 focus-visible:ring-[#176779]"
-                              data-testid="checkout-bank-ref"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[11px] font-semibold text-[#18282A] mb-1">
-                              Receipt Notes (Optional)
-                            </label>
-                            <Input
-                              value={receiptNote}
-                              onChange={(e) => setReceiptNote(e.target.value)}
-                              placeholder="e.g. Transferred from SCB Mobile App"
-                              className="h-8 text-xs border-[#E5EAED] bg-white rounded-lg focus-visible:ring-1 focus-visible:ring-[#176779]"
-                            />
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </label>
-
-                {/* Cash on Departure Option */}
-                <label
-                  className={`block rounded-xl border p-4.5 cursor-pointer transition-all ${
-                    paymentMethod === "CASH"
-                      ? "border-[#176779] bg-[#F3F9FA] shadow-xs ring-1 ring-[#176779]/20"
-                      : "border-[#E5EAED] bg-white hover:bg-[#FAFCFD] hover:border-[#D0DBDE]"
-                  }`}
-                  data-testid="payment-method-cash"
-                >
-                  <div className="flex items-start gap-3">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="CASH"
-                      checked={paymentMethod === "CASH"}
-                      onChange={() => setPaymentMethod("CASH")}
-                      className="mt-1 text-[#176779] focus:ring-[#176779]"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <div className="flex items-center gap-2">
-                          <Banknote className="h-4 w-4 text-[#0E7A67]" />
-                          <span className="text-xs font-bold text-[#18282A]">Cash at Pier / Hotel Pickup</span>
-                        </div>
-                        <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
-                          Pay on Arrival
-                        </span>
-                      </div>
-                      <p className="mt-1 text-[11px] text-[#74818A]">
-                        Pay in cash directly to your tour guide or coordinator on the morning of departure.
-                      </p>
-                    </div>
-                  </div>
-                </label>
               </div>
             </div>
           </div>
 
-          {/* Right Column: Sticky Summary & Action */}
+          {/* Right Column: Sticky Booking Summary */}
           <div className="space-y-6 lg:col-span-5">
             <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-xs lg:sticky lg:top-6">
               <h3 className="font-outfit text-base font-bold text-[#18282A] border-b border-[#EEF2F3] pb-3">
@@ -1131,33 +1562,97 @@ function CheckoutContent() {
                 </div>
               </div>
 
-              {/* Line items pricing breakdown */}
-              <div className="mt-5 space-y-2.5 border-t border-[#EEF2F3] pt-4 text-xs">
-                <div className="flex items-center justify-between text-[#74818A]">
-                  <span>
-                    Adult ({adults} × {formatPrice(unitAdultPrice, currency)})
-                  </span>
-                  <span className="font-medium text-[#18282A]">
-                    {formatPrice(adults * unitAdultPrice, currency)}
-                  </span>
+              {/* Selected Options Summary Pill */}
+              <div className="mt-4 rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs space-y-1.5 text-slate-700">
+                <div className="flex items-center justify-between">
+                  <span className="text-[#74818A]">Date:</span>
+                  <span className="font-semibold text-[#18282A] font-mono">{travelDate}</span>
                 </div>
-
-                {children > 0 && (
-                  <div className="flex items-center justify-between text-[#74818A]">
-                    <span>
-                      Child ({children} × {formatPrice(unitChildPrice, currency)})
-                    </span>
-                    <span className="font-medium text-[#18282A]">
-                      {formatPrice(children * unitChildPrice, currency)}
+                {selectedTimeSlot && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#74818A]">Departure:</span>
+                    <span className="font-semibold text-[#18282A]">
+                      {selectedTimeSlot.name} ({selectedTimeSlot.departureTime})
                     </span>
                   </div>
                 )}
-
-                {infants > 0 && (
-                  <div className="flex items-center justify-between text-[#74818A]">
-                    <span>Infant ({infants} × Free)</span>
-                    <span className="font-medium text-[#0E7A67]">Free</span>
+                {selectedZone && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#74818A]">Pickup Zone:</span>
+                    <span className="font-semibold text-[#18282A] text-right truncate max-w-[200px]" title={selectedZone.zoneName}>
+                      {selectedZone.zoneName}
+                    </span>
                   </div>
+                )}
+                {selectedZone && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#74818A]">Driver Pickup Time:</span>
+                    <span className="font-bold text-[#176779] font-mono">
+                      {pickupTimeDisplay}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Line items pricing breakdown */}
+              <div className="mt-5 space-y-2.5 border-t border-[#EEF2F3] pt-4 text-xs">
+                {isPackageTour && selectedPackage ? (
+                  <>
+                    <div className="flex items-center justify-between text-[#74818A]">
+                      <span>{selectedPackage.name}</span>
+                      <span className="font-medium text-[#18282A]">
+                        {formatPrice(selectedPackage.sellingPrice, currency)}
+                      </span>
+                    </div>
+                    {pickupSurcharge > 0 && (
+                      <div className="flex items-center justify-between text-[#74818A]">
+                        <span>
+                          {isPrivateTransfer ? "Private Transfer Option" : `Transfer Surcharge (${selectedZone?.zoneName})`}
+                        </span>
+                        <span className="font-medium text-[#18282A]">
+                          +{formatPrice(pickupSurcharge, currency)}
+                        </span>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between text-[#74818A]">
+                      <span>
+                        Adult ({adults} × {formatPrice(effectiveAdultPrice, currency)})
+                      </span>
+                      <span className="font-medium text-[#18282A]">
+                        {formatPrice(adults * effectiveAdultPrice, currency)}
+                      </span>
+                    </div>
+
+                    {children > 0 && (
+                      <div className="flex items-center justify-between text-[#74818A]">
+                        <span>
+                          Child ({children} × {formatPrice(effectiveChildPrice, currency)})
+                        </span>
+                        <span className="font-medium text-[#18282A]">
+                          {formatPrice(children * effectiveChildPrice, currency)}
+                        </span>
+                      </div>
+                    )}
+
+                    {infants > 0 && (
+                      <div className="flex items-center justify-between text-[#74818A]">
+                        <span>Infant ({infants} × Free)</span>
+                        <span className="font-medium text-[#0E7A67]">Free</span>
+                      </div>
+                    )}
+
+                    {pickupSurcharge > 0 && (
+                      <div className="flex items-center justify-between text-[#74818A]">
+                        <span>Pickup Surcharge</span>
+                        <span className="font-medium text-[#18282A]">
+                          +{formatPrice(pickupSurcharge, currency)}
+                        </span>
+                      </div>
+                    )}
+                  </>
                 )}
 
                 <div className="flex items-center justify-between text-[#74818A]">
@@ -1206,12 +1701,8 @@ function CheckoutContent() {
                   </>
                 ) : willRequirePriceApproval ? (
                   <span>Submit for Price Approval</span>
-                ) : paymentMethod === "OMISE" ? (
-                  <span>Pay with Card (Omise)</span>
-                ) : paymentMethod === "STRIPE" ? (
-                  <span>Proceed to Stripe Payment</span>
                 ) : (
-                  <span>Submit Booking Request</span>
+                  <span>Pay with Card (Omise)</span>
                 )}
               </Button>
 
