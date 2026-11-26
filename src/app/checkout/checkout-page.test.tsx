@@ -458,6 +458,68 @@ describe("CheckoutPage", () => {
     fireEvent.change(pickupPointInput, { target: { value: "Main Lobby" } });
     expect(screen.queryByText(/Pickup Point \/ Location is required for driver pickup/i)).not.toBeInTheDocument();
   });
+
+  it("supports selecting 5 Jet Skis and 4 independent riders with THB 34,500 total", async () => {
+    const store = createMockStore({
+      id: "cust-1",
+      email: "traveler@example.com",
+      name: "John Traveler",
+      role: "customer",
+    });
+
+    useGetTourByIdQuery.mockReturnValue({
+      data: {
+        ...mockTour,
+        title: "Jet Ski Island Safari",
+        categoryName: "Jet Ski",
+        pricingType: "PER_PACKAGE",
+        price: { amount: 6900, currency: "THB", hasPrice: true },
+        packages: [
+          {
+            id: "pkg-seadoo-1630",
+            name: "Sea-Doo 1630 High Performance Safari",
+            durationMinutes: 240,
+            minPax: 1,
+            maxCapacity: 2,
+            sellingPrice: 6900,
+            currency: "THB",
+            isActive: true,
+            sortOrder: 0,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    });
+
+    render(
+      <Provider store={store}>
+        <CheckoutPage />
+      </Provider>
+    );
+
+    await screen.findByText("Jet Ski Island Safari");
+
+    const qtyIncrement = screen.getByTestId("jetski-quantity-increment");
+    const qtyCount = screen.getByTestId("jetski-quantity-count");
+    const riderIncrement = screen.getByTestId("passengers-increment");
+    const riderCount = screen.getByTestId("passengers-count");
+
+    // Increment Jet Skis from 1 -> 5
+    for (let i = 0; i < 4; i++) {
+      fireEvent.click(qtyIncrement);
+    }
+    expect(qtyCount).toHaveTextContent("5");
+
+    // Increment Riders from 1 -> 4 (independent of 5 Jet Skis, allowed up to 5 * 2 = 10)
+    for (let i = 0; i < 3; i++) {
+      fireEvent.click(riderIncrement);
+    }
+    expect(riderCount).toHaveTextContent("4");
+
+    // Subtotal reflects 5 x 6,900 = 34,500
+    expect(screen.getByTestId("package-subtotal-price")).toHaveTextContent(/34,500/);
+  });
 });
 
 describe("CheckoutPage Route Guard - Affiliate Exclusivity", () => {

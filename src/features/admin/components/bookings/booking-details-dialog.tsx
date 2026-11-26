@@ -350,6 +350,11 @@ export function BookingDetailsDialog({
                 </p>
               </div>
               <div className="flex items-center gap-3">
+                {((booking as { packageQuantity?: number }).packageQuantity ?? 1) > 1 && (
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#E8F8F5] border border-[#176779]/30 px-2.5 py-1 text-[#176779] font-semibold">
+                    {(booking as { packageQuantity?: number }).packageQuantity} Vehicles / Units
+                  </span>
+                )}
                 <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1 text-slate-700">
                   <span className="font-semibold">{parsedNotes.guests.adults}</span> Adults
                 </span>

@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Clock, MapPin, Star, Heart, ArrowRight } from "lucide-react";
 import { Tour } from "../types/tour";
+import { formatTourDuration } from "../utils/format-tour-duration";
 import { cn, formatPrice } from "@/lib/utils";
 
 interface TourCardProps {
@@ -141,19 +142,21 @@ export function TourCard({
       <div className="flex flex-1 flex-col justify-between p-4">
         <div>
           {/* Metadata Row: Duration & Destination */}
-          <div className="flex items-center gap-3 text-[11px] sm:text-xs text-[#74818A] font-medium">
-            <div className="flex items-center gap-1">
-              <Clock className="h-3.5 w-3.5 text-[#8A9A9C] shrink-0" />
-              <span>{tour.duration}</span>
+          <div className="flex flex-wrap items-start gap-x-3 gap-y-1 text-[11px] sm:text-xs text-[#74818A] font-medium">
+            <div className="flex items-start gap-1">
+              <Clock className="mt-0.5 h-3.5 w-3.5 text-[#8A9A9C] shrink-0" />
+              <span className="leading-snug break-words">
+                {formatTourDuration(tour.duration, tour.durationCategory)}
+              </span>
             </div>
-            <div className="flex items-center gap-1 truncate">
-              <MapPin className="h-3.5 w-3.5 text-[#8A9A9C] shrink-0" />
-              <span className="truncate">{tour.destination}</span>
+            <div className="flex items-start gap-1 min-w-0">
+              <MapPin className="mt-0.5 h-3.5 w-3.5 text-[#8A9A9C] shrink-0" />
+              <span className="leading-snug break-words">{tour.destination}</span>
             </div>
           </div>
 
           {/* Tour Title */}
-          <h3 className="mt-2 font-outfit text-[15px] sm:text-[16px] font-bold leading-snug text-[#18282A] line-clamp-1 group-hover:text-primary transition-colors">
+          <h3 className="mt-2 font-outfit text-[15px] sm:text-[16px] font-bold leading-snug text-[#18282A] break-words group-hover:text-primary transition-colors">
             <Link href={tourHref} className="focus:outline-none">
               {tour.title}
             </Link>
@@ -185,13 +188,13 @@ export function TourCard({
                 Price unavailable
               </span>
             ) : (
-              <div className="mt-1 flex flex-col gap-0.5">
+              <div className="mt-1 flex flex-col gap-1" data-testid="tour-card-price-stack">
                 {originalPriceDisplay && (
-                  <span className="whitespace-nowrap text-xs text-[#8A9A9C] line-through leading-tight">
+                  <span className="block text-xs text-[#8A9A9C] line-through leading-tight">
                     {originalPriceDisplay}
                   </span>
                 )}
-                <span className="whitespace-nowrap text-lg sm:text-[21px] font-bold text-primary leading-tight">
+                <span className="block text-lg sm:text-[21px] font-bold text-primary leading-tight">
                   {priceDisplay}
                 </span>
               </div>
