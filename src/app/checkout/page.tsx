@@ -136,19 +136,43 @@ function CheckoutContent() {
   const [children, setChildren] = useState(0);
   const [infants, setInfants] = useState(0);
 
-  // Package & Charter Tour states (AquaThrill / PER_PACKAGE / Elephants Program)
+  // Package & Charter Tour states (Authoritative metadata.editorType / operator first, with safe fallbacks)
+  const tourMetadata = (tour?.metadata || {}) as Record<string, unknown>;
+  const editorType = String(tour?.editorType || tourMetadata.editorType || "").toUpperCase();
+  const operator = String(tour?.operator || tourMetadata.operator || "").toUpperCase();
+
   const isElephantTour = Boolean(
+    editorType === "SIREY_ELEPHANTS" ||
+    operator.includes("ELEPHANT") ||
+    (tour?.pricingType === "PER_PERSON" && tour?.packages && tour.packages.length > 0) ||
     tour?.title?.toLowerCase().includes("elephant") ||
     tour?.title?.toLowerCase().includes("sirey") ||
     tour?.categoryName?.toLowerCase().includes("elephant")
   );
-  const isPackageTour = (tour?.pricingType === "PER_PACKAGE" && !isElephantTour) || (!isElephantTour && tour?.packages && tour.packages.length > 0);
+  const isPackageTour = Boolean(
+    !isElephantTour &&
+    (editorType === "JETSKI" ||
+      editorType === "AQUATHRILL" ||
+      tour?.pricingType === "PER_PACKAGE" ||
+      (tour?.packages && tour.packages.length > 0))
+  );
+  const hasJetskiPackageSignal = Boolean(
+    tour?.packages?.some((p) =>
+      /jet\s*ski|jetski|sea-?doo|yamaha/i.test(
+        `${p.name || ""} ${(p as { boatType?: string }).boatType || ""}`
+      )
+    )
+  );
   const isJetskiTour = Boolean(
     isPackageTour &&
-    (tour?.title?.toLowerCase().includes("jet ski") ||
-      tour?.title?.toLowerCase().includes("jetski") ||
-      tour?.categoryName?.toLowerCase().includes("jet ski") ||
-      tour?.categoryName?.toLowerCase().includes("jetski"))
+    editorType !== "AQUATHRILL" &&
+    (editorType === "JETSKI" ||
+      operator.includes("JETSKI") ||
+      operator.includes("JET_SKI") ||
+      operator.includes("SUNRISE") ||
+      hasJetskiPackageSignal ||
+      /jet\s*ski|jetski/i.test(tour?.title || "") ||
+      /jet\s*ski|jetski/i.test(tour?.categoryName || ""))
   );
   const [selectedPackageId, setSelectedPackageId] = useState<string>("");
   const [packageQuantity, setPackageQuantity] = useState<number>(1);
@@ -882,11 +906,7 @@ function CheckoutContent() {
 
             {/* Speedboat / Jet Ski Variant & Charter Duration (Package Tours) */}
             {isPackageTour && tour?.packages && tour.packages.length > 0 && (() => {
-              const isJetski =
-                tour.title?.toLowerCase().includes("jet ski") ||
-                tour.title?.toLowerCase().includes("jetski") ||
-                tour.categoryName?.toLowerCase().includes("jet ski") ||
-                tour.categoryName?.toLowerCase().includes("jetski");
+              const isJetski = isJetskiTour;
 
               return (
                 <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs" data-testid="package-selection-card">

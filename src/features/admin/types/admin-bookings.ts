@@ -324,6 +324,7 @@ export interface AmendStaffBookingInput {
   customerPhone?: string | null;
   travelDate?: string;
   packageId?: string;
+  packageQuantity?: number;
   timeSlotId?: string;
   pickupZoneId?: string;
   isPrivateTransfer?: boolean;

@@ -135,6 +135,9 @@ export interface Tour {
   itinerary?: TourItineraryItem[];
   included?: string[];
   excluded?: string[];
+  editorType?: string;
+  operator?: string;
+  metadata?: Record<string, unknown> | null;
 }
 
 export type TourSortOption =

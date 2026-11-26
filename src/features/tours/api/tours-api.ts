@@ -403,6 +403,9 @@ function mapServiceToTour(
       | undefined,
     included: metadata.included as string[] | undefined,
     excluded: metadata.excluded as string[] | undefined,
+    editorType: (metadata.editorType as string | undefined) || undefined,
+    operator: (metadata.operator as string | undefined) || undefined,
+    metadata: record.metadata || null,
   };
 }
 
