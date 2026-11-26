@@ -413,3 +413,16 @@ describe("CheckoutPage", () => {
     expect(datePickerTrigger).toBeInTheDocument();
   });
 });
+
+describe("CheckoutPage Route Guard - Affiliate Exclusivity", () => {
+  it("redirects regular unauthenticated visitors to sign in", () => {
+    // When unauthenticated and no valid referral
+    const store = createMockStore(null, true);
+
+
+    render(<Provider store={store}><CheckoutPage /></Provider>);
+    expect(mockReplace).toHaveBeenCalledWith(
+      expect.stringContaining("/sign-in?redirect=")
+    );
+  });
+});

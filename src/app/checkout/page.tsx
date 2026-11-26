@@ -55,6 +55,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatPrice } from "@/lib/utils";
+import { getClientReferralCode } from "@/lib/affiliate/referral-cookie";
+import { useAffiliateReferral } from "@/features/affiliate/hooks/use-affiliate-referral";
 
 type PaymentMethodType = "OMISE" | "STRIPE" | "BANK_TRANSFER" | "CASH";
 
@@ -62,11 +64,23 @@ function CheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const tourId = searchParams.get("tourId") || "";
+  const { isValidReferral, referralCode: verifiedRefCode, isValidating: isReferralValidating } = useAffiliateReferral();
+  const referralCode = verifiedRefCode || getClientReferralCode(searchParams.get("ref"));
 
   const currentUser = useAppSelector(selectCurrentUser);
   const isAuthenticated = useAppSelector(selectIsAuthenticated);
   const isAuthInitialized = useAppSelector(selectIsAuthInitialized);
   const isAgent = currentUser?.role === "agent";
+
+  // Route guard: Guest Checkout is strictly exclusive to valid affiliate referral customers.
+  // Regular visitors without an approved affiliate referral must sign in first.
+  React.useEffect(() => {
+    if (!isAuthInitialized || isReferralValidating) return;
+    if (!isAuthenticated && !isValidReferral) {
+      const currentUrl = `/checkout?tourId=${encodeURIComponent(tourId)}`;
+      router.replace(`/sign-in?redirect=${encodeURIComponent(currentUrl)}`);
+    }
+  }, [isAuthInitialized, isReferralValidating, isAuthenticated, isValidReferral, tourId, router]);
 
   // Tour data query
   const {
@@ -547,6 +561,7 @@ function CheckoutContent() {
           children,
           infants,
           notes: combinedNotes,
+          referralCode,
         }).unwrap();
 
         const guestData = guestRes.data;
@@ -596,6 +611,7 @@ function CheckoutContent() {
           children,
           infants,
           notes: combinedNotes,
+          referralCode,
         }).unwrap();
 
         createdBookingId = bookingRes.data?.id;

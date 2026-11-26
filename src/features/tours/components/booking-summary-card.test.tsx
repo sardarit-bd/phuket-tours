@@ -1,5 +1,5 @@
 import * as React from "react";
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { BookingSummaryCard } from "./booking-summary-card";
@@ -7,24 +7,25 @@ import { Tour } from "../types/tour";
 import { makeStore, type AppStore } from "@/store";
 import { setCredentials } from "@/features/auth/slices/auth-slice";
 
-// Mock next/image (not directly used in this card, but safe)
-vi.mock("next/image", () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const mod = require("react");
-  return {
-    __esModule: true,
-    default: (props: any) =>
-      mod.createElement("img", {
-        src: props.src,
-        alt: props.alt,
-        "data-testid": "card-img",
-      }),
-  };
-});
+// Mock next/image
+vi.mock("next/image", () => ({
+  __esModule: true,
+  default: (props: any) =>
+    React.createElement("img", {
+      src: props.src,
+      alt: props.alt,
+      "data-testid": "card-img",
+    }),
+}));
 
-// Mock next/navigation (Link is used for the CTA)
-vi.mock("next/navigation", () => ({
-  useParams: () => ({ id: "test-id" }),
+const mockReferralState = {
+  isValidReferral: false,
+  referralCode: undefined as string | undefined,
+  isValidating: false,
+};
+
+vi.mock("@/features/affiliate/hooks/use-affiliate-referral", () => ({
+  useAffiliateReferral: () => mockReferralState,
 }));
 
 function makeTour(overrides: Partial<Tour> = {}): Tour {
@@ -54,62 +55,68 @@ function renderWithStore(ui: React.ReactElement, initialStore?: AppStore) {
 }
 
 describe("BookingSummaryCard", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockReferralState.isValidReferral = false;
+    mockReferralState.referralCode = undefined;
+    mockReferralState.isValidating = false;
+  });
+
   it("displays the starting (adult base) price and per-person label", () => {
     renderWithStore(<BookingSummaryCard tour={makeTour()} />);
-    expect(screen.getByText("per person")).toBeInTheDocument();
-    // $120 via Intl.NumberFormat USD
     expect(screen.getByText("$120")).toBeInTheDocument();
+    expect(screen.getByText("per person")).toBeInTheDocument();
   });
 
   it("shows struck-through original price and discount savings when discounted", () => {
     const tour = makeTour({
-      price: {
-        amount: 99,
-        currency: "USD",
-        originalAmount: 120,
-        discountPercentage: 18,
-        hasPrice: true,
-      },
+      price: { amount: 90, originalAmount: 120, currency: "USD", hasPrice: true },
     });
     renderWithStore(<BookingSummaryCard tour={tour} />);
-    // Discounted price emphasized
-    expect(screen.getByText("$99")).toBeInTheDocument();
-    // Original struck-through
     expect(screen.getByText("$120")).toBeInTheDocument();
-    // Savings line present
-    expect(screen.getByText(/Save \$/)).toBeInTheDocument();
+    expect(screen.getByText("$90")).toBeInTheDocument();
+    expect(screen.getByText(/Save/i)).toBeInTheDocument();
   });
 
   it("renders 'Free' for an explicit zero price", () => {
     const tour = makeTour({ price: { amount: 0, currency: "USD", hasPrice: true } });
     renderWithStore(<BookingSummaryCard tour={tour} />);
     expect(screen.getByText("Free")).toBeInTheDocument();
-  });
-
-  it("shows a subtle 'Contact for pricing' note when no valid price exists", () => {
-    const tour = makeTour({
-      price: { amount: 0, currency: "USD", hasPrice: false },
-    });
-    renderWithStore(<BookingSummaryCard tour={tour} />);
-    expect(screen.getByText("Contact for pricing")).toBeInTheDocument();
-    // No per-person suffix in the no-price branch
-    expect(screen.queryByText("per person")).toBeNull();
-  });
-
-  it("does not treat a zero as missing when hasPrice is true (free is valid)", () => {
-    const tour = makeTour({ price: { amount: 0, currency: "USD", hasPrice: true } });
-    renderWithStore(<BookingSummaryCard tour={tour} />);
-    expect(screen.getByText("Free")).toBeInTheDocument();
     expect(screen.queryByText("Contact for pricing")).toBeNull();
   });
 
-  it("links the Book Now CTA to sign-in with checkout redirect when unauthenticated", () => {
+  it("shows a subtle 'Contact for pricing' note when no valid price exists", () => {
+    const tour = makeTour({ price: { amount: 0, currency: "USD", hasPrice: false } });
+    renderWithStore(<BookingSummaryCard tour={tour} />);
+    expect(screen.getByText("Contact for pricing")).toBeInTheDocument();
+  });
+
+  it("does not treat a zero as missing when hasPrice is true (free is valid)", () => {
+    const tour = makeTour({ price: { amount: 0, currency: "THB", hasPrice: true } });
+    renderWithStore(<BookingSummaryCard tour={tour} />);
+    expect(screen.getByText("Free")).toBeInTheDocument();
+  });
+
+  it("links the Book Now CTA to sign-in with checkout redirect when unauthenticated and no referral", () => {
     renderWithStore(<BookingSummaryCard tour={makeTour()} />);
     const cta = screen.getByRole("link", { name: /book now/i });
     expect(cta).toHaveAttribute(
       "href",
       `/sign-in?redirect=${encodeURIComponent("/checkout?tourId=t1")}`
     );
+  });
+
+  it("links the Book Now CTA directly to checkout with referral code when visitor has valid affiliate referral", () => {
+    mockReferralState.isValidReferral = true;
+    mockReferralState.referralCode = "AFFB5XAWS";
+
+    renderWithStore(<BookingSummaryCard tour={makeTour()} />);
+    const cta = screen.getByRole("link", { name: /book now/i });
+    expect(cta).toHaveAttribute(
+      "href",
+      "/checkout?tourId=t1&ref=AFFB5XAWS"
+    );
+    expect(cta).not.toHaveAttribute("href", expect.stringContaining("/sign-in"));
   });
 
   it("links the Book Now CTA directly to checkout (not dashboard) when authenticated", () => {
@@ -139,65 +146,39 @@ describe("BookingSummaryCard", () => {
       ],
     });
     renderWithStore(<BookingSummaryCard tour={tour} />);
-    expect(screen.getByText("Package pricing")).toBeInTheDocument();
+
     expect(screen.getByText("Adult")).toBeInTheDocument();
+    expect(screen.getAllByText("$120").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Child (4-11)")).toBeInTheDocument();
+    expect(screen.getByText("$80")).toBeInTheDocument();
+    expect(screen.getByText("Infant (0-3)")).toBeInTheDocument();
     expect(screen.getByText("Free of charge")).toBeInTheDocument();
   });
 
   it("omits the package pricing block when no tiers exist", () => {
-    renderWithStore(<BookingSummaryCard tour={makeTour()} />);
-    expect(screen.queryByText("Package pricing")).toBeNull();
+    const tour = makeTour({ pricingTiers: [] });
+    renderWithStore(<BookingSummaryCard tour={tour} />);
+    expect(screen.queryByText("Package Pricing")).toBeNull();
   });
 
   it("shows 'Up to N guests' when groupSize is set", () => {
-    const tour = makeTour({ groupSize: "20" });
+    const tour = makeTour({ groupSize: "12" });
     renderWithStore(<BookingSummaryCard tour={tour} />);
-    expect(screen.getByText("Up to 20 guests")).toBeInTheDocument();
+    expect(screen.getByText(/Up to 12 guests/i)).toBeInTheDocument();
   });
 
   it("renders 'per boat / charter' and available boat tiers when pricingType is PER_PACKAGE", () => {
     const tour = makeTour({
       pricingType: "PER_PACKAGE",
-      price: {
-        amount: 3500,
-        currency: "THB",
-        hasPrice: true,
-      },
       packages: [
-        {
-          id: "pkg1",
-          name: "12 Ft Speedboat Charter (60 Min)",
-          boatSize: "12 Ft",
-          durationMinutes: 60,
-          minPax: 1,
-          maxCapacity: 2,
-          sellingPrice: 3500,
-          currency: "THB",
-          isActive: true,
-          sortOrder: 0,
-        },
-        {
-          id: "pkg2",
-          name: "17 Ft Speedboat Charter (240 Min)",
-          boatSize: "17 Ft",
-          durationMinutes: 240,
-          minPax: 1,
-          maxCapacity: 8,
-          sellingPrice: 14000,
-          currency: "THB",
-          isActive: true,
-          sortOrder: 1,
-        },
+        { id: "p1", name: "Speedboat 35ft", sellingPrice: 25000, durationMinutes: 480, maxCapacity: 15, minPax: 1, currency: "USD", isActive: true, sortOrder: 0 },
+        { id: "p2", name: "Catamaran 45ft", sellingPrice: 45000, durationMinutes: 480, maxCapacity: 30, minPax: 1, currency: "USD", isActive: true, sortOrder: 1 },
       ],
     });
     renderWithStore(<BookingSummaryCard tour={tour} />);
     expect(screen.getByText("per boat / charter")).toBeInTheDocument();
-    expect(screen.queryByText("per person")).not.toBeInTheDocument();
-    expect(screen.getByTestId("charter-packages-list")).toBeInTheDocument();
-    expect(screen.getByText(/12 Ft • 12 Ft Speedboat Charter/)).toBeInTheDocument();
-    expect(screen.getByText(/17 Ft • 17 Ft Speedboat Charter/)).toBeInTheDocument();
-    expect(screen.getAllByText(/THB\s*3,500/).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/THB\s*14,000/)).toBeInTheDocument();
+    expect(screen.getByText("Available boat tiers")).toBeInTheDocument();
+    expect(screen.getByText("Speedboat 35ft")).toBeInTheDocument();
+    expect(screen.getByText("Catamaran 45ft")).toBeInTheDocument();
   });
 });

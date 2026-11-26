@@ -7,6 +7,7 @@ import { formatPrice, cn } from "@/lib/utils";
 import type { Tour, TourPricingTier, TourPackageItem } from "@/features/tours/types/tour";
 import { useAppSelector } from "@/store/hooks";
 import { selectIsAuthenticated } from "@/features/auth/slices/auth-slice";
+import { useAffiliateReferral } from "@/features/affiliate/hooks/use-affiliate-referral";
 
 /**
  * Sticky booking summary card shown beside the gallery on desktop and
@@ -22,6 +23,7 @@ import { selectIsAuthenticated } from "@/features/auth/slices/auth-slice";
  */
 export function BookingSummaryCard({ tour }: { tour: Tour }) {
   const isAuthenticated = useAppSelector(selectIsAuthenticated);
+  const { isValidReferral, referralCode, isValidating, pendingReferralCode } = useAffiliateReferral();
   const { price } = tour;
   const currency = price.currency || "USD";
 
@@ -104,7 +106,11 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
         href={
           isAuthenticated
             ? `/checkout?tourId=${encodeURIComponent(tour.id)}`
-            : `/sign-in?redirect=${encodeURIComponent(`/checkout?tourId=${encodeURIComponent(tour.id)}`)}`
+            : isValidReferral
+              ? `/checkout?tourId=${encodeURIComponent(tour.id)}${referralCode ? `&ref=${encodeURIComponent(referralCode)}` : ""}`
+              : isValidating && pendingReferralCode
+                ? `/checkout?tourId=${encodeURIComponent(tour.id)}&ref=${encodeURIComponent(pendingReferralCode)}`
+                : `/sign-in?redirect=${encodeURIComponent(`/checkout?tourId=${encodeURIComponent(tour.id)}`)}`
         }
         className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-primary-dark"
       >

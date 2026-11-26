@@ -393,3 +393,21 @@ export const {
   useMarkAdminAffiliatePayoutPaidMutation,
   useGetAdminAffiliateAuditEventsQuery,
 } = affiliateApi;
+
+export const {
+  useValidateReferralCodeQuery,
+} = affiliateApi.injectEndpoints({
+  endpoints: (builder) => ({
+    validateReferralCode: builder.query<
+      ApiResponse<{ valid: boolean; code?: string; reason?: string; windowDays?: number }>,
+      string
+    >({
+      query: (code) => ({
+        url: `/affiliates/validate/${encodeURIComponent(code)}`,
+        method: "GET",
+      }),
+      keepUnusedDataFor: 300,
+    }),
+  }),
+  overrideExisting: false,
+});

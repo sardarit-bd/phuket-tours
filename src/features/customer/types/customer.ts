@@ -85,6 +85,7 @@ export interface CreateCustomerBookingInput {
   children?: number;
   infants?: number;
   notes?: string;
+  referralCode?: string;
 }
 
 export interface CreateCustomerBookingData {
@@ -242,6 +243,7 @@ export interface PaymentReconciliationData {
   newStatus: CustomerPaymentStatus;
   reconciled: boolean;
   notes?: string;
+  referralCode?: string;
 }
 
 export type PaymentReconciliationResponse = ApiResponse<PaymentReconciliationData>;
