@@ -16,6 +16,13 @@ export interface CreateStaffBookingInput {
   customerId?: string;
   customer?: StaffBookingCustomerInput;
   serviceId: string;
+  packageId?: string;
+  packageQuantity?: number;
+  timeSlotId?: string;
+  pickupZoneId?: string;
+  departureTime?: string;
+  pickupLocation?: string;
+  isPrivateTransfer?: boolean;
   travelDate: string;
   adults: number;
   children?: number;

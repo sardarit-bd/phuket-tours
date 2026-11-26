@@ -23,6 +23,7 @@ import { PriceApprovalDialog } from "./price-approval-dialog";
 import { BookingReviewDialog } from "./admin-booking-review-dialog";
 import { PaymentLinkDialog } from "./payment-link-dialog";
 import { AmendBookingDialog } from "@/features/staff/components/bookings/amend-booking-dialog";
+import { CreateStaffBookingDialog } from "@/features/staff/components/bookings/create-staff-booking-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import type {
@@ -54,6 +55,7 @@ export function AdminBookingsView({ sourceFilter = "all" }: AdminBookingsViewPro
   );
 
   // Pagination & filter state
+  const [isCreateBookingOpen, setIsCreateBookingOpen] = React.useState<boolean>(false);
   const [page, setPage] = React.useState<number>(1);
   const [limit, setLimit] = React.useState<number>(10);
   const [bookingStatus, setBookingStatus] = React.useState<string>("ALL");
@@ -560,6 +562,7 @@ export function AdminBookingsView({ sourceFilter = "all" }: AdminBookingsViewPro
       {/* Header */}
       <BookingsHeader
         onRefresh={handleRefresh}
+        onCreateBooking={() => setIsCreateBookingOpen(true)}
         isRefreshing={isFetching}
         title={
           sourceFilter === "staff"
@@ -942,6 +945,16 @@ export function AdminBookingsView({ sourceFilter = "all" }: AdminBookingsViewPro
             </div>
           </div>
         </Dialog>
+      )}
+      {/* Shared Direct Booking Modal (supports General, AquaThrill, Jet Ski, Sirey Elephants) */}
+      {isCreateBookingOpen && (
+        <CreateStaffBookingDialog
+          isOpen={isCreateBookingOpen}
+          onClose={() => setIsCreateBookingOpen(false)}
+          onSuccess={() => {
+            handleRefresh();
+          }}
+        />
       )}
     </div>
   );

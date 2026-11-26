@@ -1,11 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { RefreshCw, ClipboardList } from "lucide-react";
+import { RefreshCw, ClipboardList, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export interface BookingsHeaderProps {
   onRefresh: () => void;
+  onCreateBooking?: () => void;
   isRefreshing?: boolean;
   title?: string;
   description?: string;
@@ -13,6 +14,7 @@ export interface BookingsHeaderProps {
 
 export function BookingsHeader({
   onRefresh,
+  onCreateBooking,
   isRefreshing = false,
   title = "Bookings Management",
   description = "Review customer reservations, confirm new bookings, assign staff, and track tour fulfillment in one place.",
@@ -34,6 +36,17 @@ export function BookingsHeader({
       </div>
 
       <div className="flex items-center gap-2">
+        {onCreateBooking && (
+          <Button
+            onClick={onCreateBooking}
+            size="sm"
+            className="bg-[#176779] text-xs font-semibold text-white hover:bg-[#135664] cursor-pointer"
+            data-testid="admin-create-booking-btn"
+          >
+            <Plus className="mr-1.5 h-3.5 w-3.5" />
+            Create Direct Booking
+          </Button>
+        )}
         <Button
           onClick={onRefresh}
           disabled={isRefreshing}
