@@ -171,6 +171,7 @@ export interface CreateAgentBookingInput {
   serviceId: string;
   availabilityId?: string;
   packageId?: string;
+  packageQuantity?: number;
   timeSlotId?: string;
   pickupZoneId?: string;
   departureTime?: string;

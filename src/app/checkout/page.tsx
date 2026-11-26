@@ -143,7 +143,16 @@ function CheckoutContent() {
     tour?.categoryName?.toLowerCase().includes("elephant")
   );
   const isPackageTour = (tour?.pricingType === "PER_PACKAGE" && !isElephantTour) || (!isElephantTour && tour?.packages && tour.packages.length > 0);
+  const isJetskiTour = Boolean(
+    isPackageTour &&
+    (tour?.title?.toLowerCase().includes("jet ski") ||
+      tour?.title?.toLowerCase().includes("jetski") ||
+      tour?.categoryName?.toLowerCase().includes("jet ski") ||
+      tour?.categoryName?.toLowerCase().includes("jetski"))
+  );
   const [selectedPackageId, setSelectedPackageId] = useState<string>("");
+  const [packageQuantity, setPackageQuantity] = useState<number>(1);
+  const effectivePackageQuantity = isJetskiTour ? packageQuantity : 1;
   const [selectedTimeSlotId, setSelectedTimeSlotId] = useState<string>("");
   const [selectedPickupZoneId, setSelectedPickupZoneId] = useState<string>("");
   const [isPrivateTransfer, setIsPrivateTransfer] = useState(false);
@@ -151,6 +160,7 @@ function CheckoutContent() {
   // Mandatory Hotel Information (Split into Hotel Name & Room Number)
   const [hotelName, setHotelName] = useState("");
   const [roomNumber, setRoomNumber] = useState("");
+  const [pickupPoint, setPickupPoint] = useState("");
 
   // Auto-select first active package, timeslot, and pickup zone when tour loads
   React.useEffect(() => {
@@ -181,6 +191,7 @@ function CheckoutContent() {
     phone?: string;
     hotelName?: string;
     roomNumber?: string;
+    pickupPoint?: string;
     travelDate?: string;
     passengers?: string;
   }>({});
@@ -253,13 +264,13 @@ function CheckoutContent() {
 
   // Package limits & clamping
   const minPax = selectedPackage?.minPax ?? 1;
-  const maxPax = selectedPackage?.maxCapacity ?? 8;
+  const maxPax = (selectedPackage?.maxCapacity ?? 8) * effectivePackageQuantity;
 
-  // Clamp passengers when selectedPackage changes for PER_PACKAGE tours
+  // Clamp passengers when selectedPackage or packageQuantity changes for PER_PACKAGE tours
   React.useEffect(() => {
     if (isPackageTour && selectedPackage) {
       const min = selectedPackage.minPax ?? 1;
-      const max = selectedPackage.maxCapacity ?? 8;
+      const max = (selectedPackage.maxCapacity ?? 8) * effectivePackageQuantity;
       setAdults((prev) => {
         if (prev < min) return min;
         if (prev > max) return max;
@@ -268,7 +279,7 @@ function CheckoutContent() {
       setChildren(0);
       setInfants(0);
     }
-  }, [isPackageTour, selectedPackage]);
+  }, [isPackageTour, selectedPackage, effectivePackageQuantity]);
 
   const selectedTimeSlot = useMemo(() => {
     if (!tour?.timeSlots) return null;
@@ -319,7 +330,7 @@ function CheckoutContent() {
 
   const totalCalculatedPrice = useMemo(() => {
     if (isPackageTour && selectedPackage) {
-      return Math.round((selectedPackage.sellingPrice + pickupSurcharge) * 100) / 100;
+      return Math.round((selectedPackage.sellingPrice * effectivePackageQuantity + pickupSurcharge) * 100) / 100;
     }
     return (
       Math.round(
@@ -333,6 +344,7 @@ function CheckoutContent() {
   }, [
     isPackageTour,
     selectedPackage,
+    effectivePackageQuantity,
     pickupSurcharge,
     adults,
     children,
@@ -381,7 +393,7 @@ function CheckoutContent() {
     isAgentManualPaymentLoading;
 
   // Validation function for checkout fields
-  const validateForm = (): boolean => {
+  const validateForm = () => {
     const errors: typeof formErrors = {};
     const trimmedName = fullName.trim();
     const trimmedEmail = email.trim();
@@ -423,18 +435,22 @@ function CheckoutContent() {
     if (!trimmedRoom) {
       errors.roomNumber = "Room Number is required for tour driver pickup.";
     }
+    const hasConfiguredPickupZones = Boolean(tour?.pickupZones && tour.pickupZones.length > 0);
+    if (!hasConfiguredPickupZones && !pickupPoint.trim()) {
+      errors.pickupPoint = "Pickup Point / Location is required for driver pickup.";
+    }
 
     // Capacity validation for PER_PACKAGE tours
     if (isPackageTour && selectedPackage) {
       const min = selectedPackage.minPax ?? 1;
-      const max = selectedPackage.maxCapacity ?? 8;
+      const max = (selectedPackage.maxCapacity ?? 8) * effectivePackageQuantity;
       if (adults < min || adults > max) {
         errors.passengers = `Passenger count must be between ${min} and ${max} for ${selectedPackage.name}.`;
       }
     }
 
     setFormErrors(errors);
-    return Object.keys(errors).length === 0;
+    return errors;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -449,9 +465,23 @@ function CheckoutContent() {
       return;
     }
 
-    const isValid = validateForm();
-    if (!isValid) {
-      setErrorMsg("Please complete all mandatory fields marked with an asterisk (*).");
+    const validationErrors = validateForm();
+    const errorKeys = Object.keys(validationErrors);
+    if (errorKeys.length > 0) {
+      const fieldLabels: Record<string, string> = {
+        travelDate: "Travel Date",
+        fullName: "Lead Traveler Name",
+        email: "Email Address",
+        phone: "Phone Number",
+        hotelName: "Hotel Name",
+        roomNumber: "Room Number",
+        pickupPoint: "Pickup Point / Location",
+        passengers: "Passengers",
+      };
+      const missingFields = errorKeys.map((key) => fieldLabels[key] || key);
+      setErrorMsg(
+        `Please complete all mandatory fields marked with an asterisk (*): ${missingFields.join(", ")}.`
+      );
       return;
     }
 
@@ -463,8 +493,11 @@ function CheckoutContent() {
 
       const origin = typeof window !== "undefined" ? window.location.origin : "";
       
-      // Combine validated hotel name and room number safely into pickupLocation
-      const pickupLocationCombined = `${hotelName.trim()}, Room ${roomNumber.trim()}`;
+      // Combine validated hotel name, room number, and optional pickup point safely into pickupLocation
+      const trimmedPickupPoint = pickupPoint.trim();
+      const pickupLocationCombined = trimmedPickupPoint
+        ? `${hotelName.trim()}, Room ${roomNumber.trim()} (${trimmedPickupPoint})`
+        : `${hotelName.trim()}, Room ${roomNumber.trim()}`;
       
       const contactSummary = `Contact: ${fullName.trim()} (${email.trim()}${phone.trim() ? `, ${phone.trim()}` : ""})`;
       const combinedNotes = notes.trim()
@@ -486,6 +519,7 @@ function CheckoutContent() {
           customerId: resolvedCustomerId,
           serviceId: tour!.id,
           packageId: isPackageTour && selectedPackageId ? selectedPackageId : undefined,
+          packageQuantity: isJetskiTour ? packageQuantity : undefined,
           timeSlotId: selectedTimeSlotId || undefined,
           pickupZoneId: selectedPickupZoneId || undefined,
           pickupLocation: pickupLocationCombined,
@@ -552,6 +586,7 @@ function CheckoutContent() {
           },
           serviceId: tour!.id,
           packageId: isPackageTour && selectedPackageId ? selectedPackageId : undefined,
+          packageQuantity: isJetskiTour ? packageQuantity : undefined,
           timeSlotId: selectedTimeSlotId || undefined,
           pickupZoneId: selectedPickupZoneId || undefined,
           pickupLocation: pickupLocationCombined,
@@ -602,6 +637,7 @@ function CheckoutContent() {
           customerId: currentUser!.id,
           serviceId: tour!.id,
           packageId: isPackageTour && selectedPackageId ? selectedPackageId : undefined,
+          packageQuantity: isJetskiTour ? packageQuantity : undefined,
           timeSlotId: selectedTimeSlotId || undefined,
           pickupZoneId: selectedPickupZoneId || undefined,
           pickupLocation: pickupLocationCombined,
@@ -900,6 +936,54 @@ function CheckoutContent() {
                     })}
                   </div>
 
+                  {/* Jet Ski Quantity Selector (Jet Ski tours only) */}
+                  {isJetski && (
+                    <div className="mt-4 pt-4 border-t border-[#EEF2F3]">
+                      <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                          <div>
+                            <span className="text-sm font-semibold text-[#18282A] block">
+                              Number of Jet Skis
+                            </span>
+                            <span className="text-xs text-[#74818A] block mt-0.5">
+                              {selectedPackage
+                                ? `${formatPrice(selectedPackage.sellingPrice, selectedPackage.currency || currency)} per Jet Ski`
+                                : "Select how many Jet Skis you need"}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => setPackageQuantity((q) => Math.max(1, q - 1))}
+                              disabled={packageQuantity <= 1}
+                              className="h-9 w-9 rounded-xl border border-[#E5EAED] bg-white font-bold text-sm text-[#18282A] hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center transition-colors shadow-2xs"
+                              data-testid="jetski-quantity-decrement"
+                              aria-label="Decrease jet ski quantity"
+                            >
+                              -
+                            </button>
+                            <span
+                              className="text-base font-bold text-[#18282A] min-w-[32px] text-center"
+                              data-testid="jetski-quantity-count"
+                            >
+                              {packageQuantity}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setPackageQuantity((q) => Math.min(20, q + 1))}
+                              disabled={packageQuantity >= 20}
+                              className="h-9 w-9 rounded-xl border border-[#E5EAED] bg-white font-bold text-sm text-[#18282A] hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center transition-colors shadow-2xs"
+                              data-testid="jetski-quantity-increment"
+                              aria-label="Increase jet ski quantity"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Passenger / Rider Count Selection for Selected Package */}
                   <div className="mt-4 pt-4 border-t border-[#EEF2F3]">
                     <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-4">
@@ -909,7 +993,9 @@ function CheckoutContent() {
                             {isJetski ? "Number of Riders" : "Number of Passengers"}
                           </span>
                           <span className="text-xs text-[#74818A] block mt-0.5">
-                            Maximum {maxPax} {isJetski ? "riders for this jet ski" : "passengers for this boat"}
+                            {isJetski
+                              ? `Maximum ${maxPax} riders across ${packageQuantity} Jet Ski${packageQuantity > 1 ? "s" : ""}`
+                              : `Maximum ${maxPax} passengers for this boat`}
                             {selectedPackage ? ` (${selectedPackage.name})` : ""}
                           </span>
                         </div>
@@ -1136,6 +1222,92 @@ function CheckoutContent() {
                       </div>
                     </div>
                   )}
+                </div>
+              </div>
+            )}
+
+            {/* Hotel Pickup Information for Standard / General Tours without configured pickup zones */}
+            {!(tour?.pickupZones && tour.pickupZones.length > 0) && (
+              <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs" data-testid="standard-hotel-pickup-card">
+                <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
+                  <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
+                    <Building className="h-4 w-4 text-[#176779]" />
+                    <span>Hotel Pickup Information</span>
+                  </h2>
+                  <span className="text-[11px] text-[#74818A]">Required for driver pickup coordination</span>
+                </div>
+
+                <div className="mt-4 space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="sm:col-span-2">
+                      <label htmlFor="hotelName" className="block text-xs font-semibold text-[#18282A] mb-1">
+                        Hotel Name *
+                      </label>
+                      <Input
+                        id="hotelName"
+                        value={hotelName}
+                        onChange={(e) => {
+                          setHotelName(e.target.value);
+                          if (formErrors.hotelName) {
+                            setFormErrors((prev) => ({ ...prev, hotelName: undefined }));
+                          }
+                        }}
+                        placeholder="e.g. Grand Mercure Phuket Patong"
+                        className="h-10 text-xs bg-white"
+                        error={Boolean(formErrors.hotelName)}
+                        data-testid="checkout-hotel-name-input"
+                      />
+                      {formErrors.hotelName && (
+                        <p className="mt-1 text-[11px] font-medium text-rose-600">{formErrors.hotelName}</p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label htmlFor="roomNumber" className="block text-xs font-semibold text-[#18282A] mb-1">
+                        Room Number *
+                      </label>
+                      <Input
+                        id="roomNumber"
+                        value={roomNumber}
+                        onChange={(e) => {
+                          setRoomNumber(e.target.value);
+                          if (formErrors.roomNumber) {
+                            setFormErrors((prev) => ({ ...prev, roomNumber: undefined }));
+                          }
+                        }}
+                        placeholder="e.g. Room 402"
+                        className="h-10 text-xs bg-white"
+                        error={Boolean(formErrors.roomNumber)}
+                        data-testid="checkout-room-number-input"
+                      />
+                      {formErrors.roomNumber && (
+                        <p className="mt-1 text-[11px] font-medium text-rose-600">{formErrors.roomNumber}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="pickupPoint" className="block text-xs font-semibold text-[#18282A] mb-1">
+                      Pickup Point / Location *
+                    </label>
+                    <Input
+                      id="pickupPoint"
+                      value={pickupPoint}
+                      onChange={(e) => {
+                        setPickupPoint(e.target.value);
+                        if (formErrors.pickupPoint) {
+                          setFormErrors((prev) => ({ ...prev, pickupPoint: undefined }));
+                        }
+                      }}
+                      placeholder="e.g. Main Lobby, Patong Beach, or nearest meeting point"
+                      className="h-10 text-xs bg-white"
+                      error={Boolean(formErrors.pickupPoint)}
+                      data-testid="checkout-pickup-point-input"
+                    />
+                    {formErrors.pickupPoint && (
+                      <p className="mt-1 text-[11px] font-medium text-rose-600">{formErrors.pickupPoint}</p>
+                    )}
+                  </div>
                 </div>
               </div>
             )}
@@ -1599,9 +1771,13 @@ function CheckoutContent() {
                 {isPackageTour && selectedPackage ? (
                   <>
                     <div className="flex items-center justify-between text-[#74818A]">
-                      <span>{selectedPackage.name}</span>
-                      <span className="font-medium text-[#18282A]">
-                        {formatPrice(selectedPackage.sellingPrice, currency)}
+                      <span>
+                        {isJetskiTour && effectivePackageQuantity > 1
+                          ? `${selectedPackage.name} (${effectivePackageQuantity} × ${formatPrice(selectedPackage.sellingPrice, currency)})`
+                          : selectedPackage.name}
+                      </span>
+                      <span className="font-medium text-[#18282A]" data-testid="package-subtotal-price">
+                        {formatPrice(selectedPackage.sellingPrice * effectivePackageQuantity, currency)}
                       </span>
                     </div>
                     {pickupSurcharge > 0 && (

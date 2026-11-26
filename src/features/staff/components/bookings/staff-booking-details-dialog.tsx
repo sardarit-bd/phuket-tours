@@ -491,6 +491,15 @@ export function StaffBookingDetailsDialog({
               <span>Passengers</span>
             </div>
 
+            {((booking as { packageQuantity?: number }).packageQuantity ?? 1) > 1 && (
+              <div className="bg-[#E8F8F5]/70 border border-[#176779]/25 rounded-lg px-3 py-2 flex items-center justify-between text-xs">
+                <span className="font-semibold text-[#176779]">Vehicles / Package Quantity</span>
+                <span className="font-bold text-[#18282A]">
+                  {(booking as { packageQuantity?: number }).packageQuantity} Units
+                </span>
+              </div>
+            )}
+
             <div className="grid grid-cols-3 gap-2.5 pt-1 text-center">
               <div className="bg-[#F8FAFB] p-2.5 rounded-lg border border-[#E5EAED]">
                 <p className="text-[10px] text-[#74818A] uppercase font-semibold">Adults</p>

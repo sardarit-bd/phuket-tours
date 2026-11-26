@@ -96,4 +96,57 @@ describe("TourCard component", () => {
     render(<TourCard tour={freeTour} />);
     expect(screen.getByText("Free")).toBeInTheDocument();
   });
+
+  it("renders full unwrapped destination, multi-line title, and vertically stacked discounted price", () => {
+    const discountedTour: Tour = {
+      ...curatedTour,
+      title: "Phi Phi Islands & Maya Bay Premium Full-Day Speedboat Adventure",
+      destination: "Phi Phi Islands & Krabi",
+      price: {
+        amount: 9000,
+        originalAmount: 10000,
+        currency: "THB",
+        hasPrice: true,
+      },
+    };
+    render(<TourCard tour={discountedTour} />);
+
+    const destinationEl = screen.getByText("Phi Phi Islands & Krabi");
+    expect(destinationEl).not.toHaveClass("truncate");
+
+    const titleHeading = screen.getByRole("heading", { level: 3 });
+    expect(titleHeading).not.toHaveClass("line-clamp-1");
+    expect(titleHeading).toHaveTextContent(discountedTour.title);
+
+    const priceStack = screen.getByTestId("tour-card-price-stack");
+    expect(priceStack).toHaveClass("flex-col");
+    expect(screen.getByText(/10,000/)).toHaveClass("line-through");
+    expect(screen.getByText(/9,000/)).toHaveClass("font-bold");
+  });
+
+  it("displays explicit duration units distinguishing hours from days without converting existing values", () => {
+    const hoursTour: Tour = {
+      ...curatedTour,
+      duration: "3-4",
+      durationCategory: "half-day",
+    };
+    const { rerender } = render(<TourCard tour={hoursTour} />);
+    expect(screen.getByText("3–4 Hours")).toBeInTheDocument();
+
+    const daysTour: Tour = {
+      ...curatedTour,
+      duration: "3-4",
+      durationCategory: "multi-day",
+    };
+    rerender(<TourCard tour={daysTour} />);
+    expect(screen.getByText("3–4 Days")).toBeInTheDocument();
+
+    const explicitTour: Tour = {
+      ...curatedTour,
+      duration: "45 Mins – 2.5 Hours",
+      durationCategory: "half-day",
+    };
+    rerender(<TourCard tour={explicitTour} />);
+    expect(screen.getByText("45 Mins – 2.5 Hours")).toBeInTheDocument();
+  });
 });

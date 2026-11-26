@@ -75,6 +75,7 @@ export interface CreateCustomerBookingInput {
   serviceId: string;
   availabilityId?: string;
   packageId?: string;
+  packageQuantity?: number;
   timeSlotId?: string;
   pickupZoneId?: string;
   departureTime?: string;
@@ -114,6 +115,7 @@ export interface CreateGuestBookingInput {
   serviceId: string;
   availabilityId?: string;
   packageId?: string;
+  packageQuantity?: number;
   timeSlotId?: string;
   pickupZoneId?: string;
   departureTime?: string;
