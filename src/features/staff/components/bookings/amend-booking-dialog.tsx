@@ -120,6 +120,20 @@ const DISCOUNT_TYPE_OPTIONS: SelectOption<"PERCENTAGE" | "FIXED_AMOUNT">[] = [
   { value: "FIXED_AMOUNT", label: "Fixed Amount" },
 ];
 
+function parseHotelAndRoom(raw?: string | null): { hotelName: string; roomNumber: string } {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) return { hotelName: "", roomNumber: "" };
+  const parenMatch = trimmed.match(/^(.*?)\s*\((?:Room\s*#?\s*)([^)]+)\)$/i);
+  if (parenMatch) {
+    return { hotelName: parenMatch[1].trim(), roomNumber: parenMatch[2].trim() };
+  }
+  const commaMatch = trimmed.match(/^(.*?),\s*Room\s*#?\s*(.+)$/i);
+  if (commaMatch) {
+    return { hotelName: commaMatch[1].trim(), roomNumber: commaMatch[2].trim() };
+  }
+  return { hotelName: trimmed, roomNumber: "" };
+}
+
 export function AmendBookingDialog({
   isOpen,
   onClose,
@@ -146,7 +160,9 @@ export function AmendBookingDialog({
   const [adults, setAdults] = React.useState(1);
   const [children, setChildren] = React.useState(0);
   const [infants, setInfants] = React.useState(0);
-  const [pickupLocation, setPickupLocation] = React.useState("");
+  const [packageQuantity, setPackageQuantity] = React.useState(1);
+  const [hotelName, setHotelName] = React.useState("");
+  const [roomNumber, setRoomNumber] = React.useState("");
   const [departureTime, setDepartureTime] = React.useState("");
   const [specialNotes, setSpecialNotes] = React.useState("");
 
@@ -204,7 +220,18 @@ export function AmendBookingDialog({
       setAdults(Math.max(1, parsed.guests.adults));
       setChildren(Math.max(0, parsed.guests.children));
       setInfants(Math.max(0, parsed.guests.infants));
-      setPickupLocation(parsed.pickupLocation || (booking as any).pickupLocation || "");
+
+      const savedQty = Math.max(
+        1,
+        Math.min(20, Math.floor(Number((booking as any).packageQuantity ?? 1)) || 1)
+      );
+      setPackageQuantity(savedQty);
+
+      const rawPickup = parsed.pickupLocation || (booking as any).pickupLocation || "";
+      const { hotelName: parsedHotel, roomNumber: parsedRoom } = parseHotelAndRoom(rawPickup);
+      setHotelName(parsedHotel);
+      setRoomNumber(parsedRoom);
+
       setDepartureTime((booking as any).departureTime || extractDeparture(booking.notes));
       setSpecialNotes(parsed.specialRequests || "");
 
@@ -259,16 +286,68 @@ export function AmendBookingDialog({
     isActive?: boolean;
   }>;
 
+  // Package-specific tour type classification
+  const serviceName = fullService?.name || booking?.service?.name || "";
+  const serviceMeta = (fullService as any)?.metadata || {};
+  const editorType = String(serviceMeta.editorType || "").toUpperCase();
+
+  const isSireyElephants = Boolean(
+    editorType === "SIREY_ELEPHANTS" ||
+      (fullService?.pricingType === "PER_PERSON" && packages.length > 0) ||
+      /elephant/i.test(serviceName)
+  );
+
+  const isJetskiTour = Boolean(
+    !isSireyElephants && (editorType === "JETSKI" || /jet\s*ski/i.test(serviceName))
+  );
+
+  const isAquaThrill = Boolean(
+    !isSireyElephants &&
+      !isJetskiTour &&
+      (editorType === "AQUATHRILL" ||
+        /aquathrill|aqua\s*thrill/i.test(serviceName) ||
+        fullService?.pricingType === "PER_PACKAGE" ||
+        packages.length > 0)
+  );
+
+  const isGeneralTour = !isJetskiTour && !isAquaThrill && !isSireyElephants;
+
   const activePackage = packages.find((p) => p.id === selectedPackageId);
   const activeZone = pickupZones.find((z) => z.id === selectedPickupZoneId);
 
-  // If active package has capacity limits, adapt max
-  const maxCapacity = activePackage?.maxCapacity || 50;
+  const effectivePackageQuantity = isJetskiTour ? packageQuantity : 1;
+  const perUnitMaxCapacity = activePackage?.maxCapacity || (isJetskiTour ? 2 : 50);
+  const maxCapacity = isJetskiTour
+    ? perUnitMaxCapacity * effectivePackageQuantity
+    : activePackage?.maxCapacity || 50;
   const minPax = activePackage?.minPax || 1;
+
+  // Clamp rider / passenger count when package variant or Jet Ski quantity changes,
+  // without resetting unrelated fields (travel date, session, pickup, hotel, notes).
+  React.useEffect(() => {
+    if ((isJetskiTour || isAquaThrill) && activePackage) {
+      const cap = isJetskiTour
+        ? (activePackage.maxCapacity || 2) * packageQuantity
+        : activePackage.maxCapacity || 50;
+      const min = activePackage.minPax || 1;
+      setAdults((prev) => {
+        if (prev > cap) return cap;
+        if (prev < min) return min;
+        return prev;
+      });
+    }
+  }, [isJetskiTour, isAquaThrill, activePackage, packageQuantity]);
 
   if (!booking) return null;
 
-  const totalPassengers = adults + children + infants;
+  const totalPassengers =
+    isJetskiTour || isAquaThrill ? adults : adults + children + infants;
+
+  const combinedPickupLocation = roomNumber.trim()
+    ? hotelName.trim()
+      ? `${hotelName.trim()} (Room ${roomNumber.trim()})`
+      : `Room ${roomNumber.trim()}`
+    : hotelName.trim();
 
   // Track original values for review diff
   const originalParsed = parseStaffNotes(booking.notes);
@@ -278,14 +357,30 @@ export function AmendBookingDialog({
   const originalAdults = originalParsed.guests.adults || 1;
   const originalChildren = originalParsed.guests.children || 0;
   const originalInfants = originalParsed.guests.infants || 0;
+  const originalPackageQuantity = Math.max(
+    1,
+    Math.min(20, Math.floor(Number((booking as any).packageQuantity ?? 1)) || 1)
+  );
   const originalPickup = originalParsed.pickupLocation || (booking as any).pickupLocation || "";
+  const originalTimeSlotId = (booking as any).timeSlotId || "";
+  const originalPrivateTransfer = Boolean((booking as any).isPrivateTransfer);
 
   const hasDateChanged = travelDate !== originalTravelDate;
   const hasGuestCountChanged =
-    adults !== originalAdults || children !== originalChildren || infants !== originalInfants;
-  const hasPickupChanged = pickupLocation !== originalPickup;
-  const hasPackageChanged = Boolean(selectedPackageId && selectedPackageId !== (booking as any).packageId);
-  const hasZoneChanged = Boolean(selectedPickupZoneId && selectedPickupZoneId !== (booking as any).pickupZoneId);
+    isJetskiTour || isAquaThrill
+      ? adults !== originalAdults
+      : adults !== originalAdults || children !== originalChildren || infants !== originalInfants;
+  const hasPackageQuantityChanged =
+    isJetskiTour && packageQuantity !== originalPackageQuantity;
+  const hasPickupChanged = combinedPickupLocation !== originalPickup;
+  const hasPackageChanged = Boolean(
+    selectedPackageId && selectedPackageId !== (booking as any).packageId
+  );
+  const hasTimeSlotChanged = Boolean(
+    selectedTimeSlotId && selectedTimeSlotId !== originalTimeSlotId
+  );
+  const hasZoneChanged = selectedPickupZoneId !== ((booking as any).pickupZoneId || "");
+  const hasPrivateTransferChanged = isPrivateTransfer !== originalPrivateTransfer;
   const hasDiscountApplied = applyDiscount && parseFloat(discountValue) > 0;
 
   const hasAnyChanges =
@@ -294,9 +389,12 @@ export function AmendBookingDialog({
     customerPhone !== (booking.customer?.phone || "") ||
     hasDateChanged ||
     hasGuestCountChanged ||
+    hasPackageQuantityChanged ||
     hasPickupChanged ||
     hasPackageChanged ||
+    hasTimeSlotChanged ||
     hasZoneChanged ||
+    hasPrivateTransferChanged ||
     hasDiscountApplied;
 
   // Financial calculations: original vs projected
@@ -308,26 +406,29 @@ export function AmendBookingDialog({
 
   // Projected new pricing calculation
   let projectedBasePrice = originalBookingTotal;
-  const isElephantService =
-    fullService?.pricingType === "PER_PERSON" ||
-    (fullService as any)?.metadata?.editorType === "SIREY_ELEPHANTS" ||
-    /elephant/i.test(fullService?.name || "");
 
   if (activePackage) {
     const pkgPrice = Number(activePackage.sellingPrice || 0);
-    if (fullService?.pricingType === "PER_PERSON") {
+    if (isSireyElephants) {
       const progMeta = ((fullService as any)?.metadata?.programs || []).find(
         (p: any) => p.id === activePackage.id || p.name === activePackage.name
       );
       const adultRate = pkgPrice;
-      let childRate = progMeta && typeof progMeta.childPrice === "number" ? Number(progMeta.childPrice) : adultRate;
+      let childRate =
+        progMeta && typeof progMeta.childPrice === "number"
+          ? Number(progMeta.childPrice)
+          : adultRate;
       if (!progMeta && /program 2|bathe/i.test(activePackage.name)) {
         childRate = 2500;
       } else if (!progMeta && /program 1|feed/i.test(activePackage.name)) {
         childRate = 900;
       }
       projectedBasePrice = adults * adultRate + children * childRate;
+    } else if (isJetskiTour) {
+      // Selected Model Price × Number of Jet Skis (rider count must NOT multiply vehicle price)
+      projectedBasePrice = Math.round(pkgPrice * packageQuantity * 100) / 100;
     } else {
+      // AquaThrill / Per-boat charter pricing
       projectedBasePrice = pkgPrice;
     }
   } else if (booking.basePrice && originalAdults > 0) {
@@ -343,7 +444,10 @@ export function AmendBookingDialog({
     } else {
       const stdCharge = Number(activeZone.surchargeAmount ?? 0);
       if (activeZone.surchargeUnit === "PER_PERSON") {
-        const isMin2PaxZone = /layan|paklok|yamu|ao por|naithon|airport|naiyang|maikhao/i.test(activeZone.zoneName || "");
+        const isMin2PaxZone =
+          /layan|paklok|yamu|ao por|naithon|airport|naiyang|maikhao/i.test(
+            activeZone.zoneName || ""
+          );
         const chargedPax = isMin2PaxZone ? Math.max(2, totalPassengers) : totalPassengers;
         projectedPickupSurcharge = stdCharge * chargedPax;
       } else {
@@ -363,7 +467,10 @@ export function AmendBookingDialog({
   }
 
   const projectedFinal = Math.round(projectedSubtotal * 100) / 100;
-  const projectedAdditionalDue = Math.max(0, Math.round((projectedFinal - previouslyPaid) * 100) / 100);
+  const projectedAdditionalDue = Math.max(
+    0,
+    Math.round((projectedFinal - previouslyPaid) * 100) / 100
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -372,16 +479,32 @@ export function AmendBookingDialog({
 
     const validationErrors: Record<string, string> = {};
 
-    if (adults < 1) {
-      validationErrors.adults = "At least 1 adult is required";
-    }
-
-    if (activePackage) {
-      if (totalPassengers > (activePackage.maxCapacity || 50)) {
-        validationErrors.passengers = `Total passengers (${totalPassengers}) exceeds package limit of ${activePackage.maxCapacity}`;
+    if (isJetskiTour) {
+      if (packageQuantity < 1 || packageQuantity > 20) {
+        validationErrors.packageQuantity = "Number of Jet Skis must be between 1 and 20";
       }
-      if (totalPassengers < (activePackage.minPax || 1)) {
-        validationErrors.passengers = `Selected package requires minimum ${activePackage.minPax} passenger(s)`;
+      if (adults < minPax) {
+        validationErrors.passengers = `At least ${minPax} rider is required`;
+      } else if (adults > maxCapacity) {
+        validationErrors.passengers = `Number of riders (${adults}) exceeds capacity of ${maxCapacity} across ${packageQuantity} Jet Ski${packageQuantity > 1 ? "s" : ""}`;
+      }
+    } else if (isAquaThrill) {
+      if (adults < minPax) {
+        validationErrors.passengers = `Selected boat requires at least ${minPax} passenger(s)`;
+      } else if (activePackage && adults > maxCapacity) {
+        validationErrors.passengers = `Total passengers (${adults}) exceeds boat capacity of ${maxCapacity}`;
+      }
+    } else {
+      if (adults < 1) {
+        validationErrors.adults = "At least 1 adult is required";
+      }
+      if (activePackage) {
+        if (totalPassengers > (activePackage.maxCapacity || 50)) {
+          validationErrors.passengers = `Total passengers (${totalPassengers}) exceeds package limit of ${activePackage.maxCapacity}`;
+        }
+        if (totalPassengers < (activePackage.minPax || 1)) {
+          validationErrors.passengers = `Selected package requires minimum ${activePackage.minPax} passenger(s)`;
+        }
       }
     }
 
@@ -419,14 +542,15 @@ export function AmendBookingDialog({
         customerPhone: customerPhone.trim() || undefined,
         travelDate: travelDate.trim() || undefined,
         ...(selectedPackageId ? { packageId: selectedPackageId } : {}),
+        ...(isJetskiTour ? { packageQuantity } : {}),
         ...(selectedTimeSlotId ? { timeSlotId: selectedTimeSlotId } : {}),
         ...(selectedPickupZoneId ? { pickupZoneId: selectedPickupZoneId } : {}),
-        ...(isPrivateTransfer ? { isPrivateTransfer: true } : {}),
+        ...(activeZone?.hasPrivateTransfer ? { isPrivateTransfer } : {}),
         adults,
-        children,
-        infants,
+        children: isJetskiTour || isAquaThrill ? 0 : children,
+        infants: isJetskiTour || isAquaThrill ? 0 : infants,
         ...(departureTime.trim() ? { departureTime: departureTime.trim() } : {}),
-        pickupLocation: pickupLocation.trim() || undefined,
+        pickupLocation: combinedPickupLocation || undefined,
         notes: specialNotes.trim() || undefined,
         discount: discountPayload,
       }).unwrap();
@@ -702,7 +826,15 @@ export function AmendBookingDialog({
           <div className="space-y-3 border-t border-[#E5EAED] pt-4">
             <div className="flex items-center gap-1.5 text-xs font-bold text-[#18282A] uppercase tracking-wider">
               <Ship className="h-3.5 w-3.5 text-[#176779]" />
-              <span>Speedboat / Safari Package Variant</span>
+              <span>
+                {isJetskiTour
+                  ? "Jet Ski Model & Safari Package"
+                  : isAquaThrill
+                    ? "Speedboat Variant / Charter Duration"
+                    : isSireyElephants
+                      ? "Elephant Program"
+                      : "Package Variant"}
+              </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {packages.map((pkg) => {
@@ -727,7 +859,13 @@ export function AmendBookingDialog({
                     </div>
                     <div className="text-[10px] text-[#74818A] flex items-center gap-2">
                       {pkg.duration && <span>{pkg.duration}</span>}
-                      {pkg.maxCapacity && <span>Max: {pkg.maxCapacity} pax</span>}
+                      {pkg.maxCapacity && (
+                        <span>
+                          {isJetskiTour
+                            ? `Max: ${pkg.maxCapacity} riders/ski`
+                            : `Max: ${pkg.maxCapacity} pax`}
+                        </span>
+                      )}
                     </div>
                   </button>
                 );
@@ -770,11 +908,17 @@ export function AmendBookingDialog({
           </div>
         )}
 
-        {/* 4. Travel Date & Passenger Count */}
+        {/* 4. Travel Date & Package-Specific Quantity / Passenger Controls */}
         <div className="space-y-4 border-t border-[#E5EAED] pt-4">
           <div className="flex items-center gap-1.5 text-xs font-bold text-[#18282A] uppercase tracking-wider">
             <Calendar className="h-3.5 w-3.5 text-[#176779]" />
-            <span>Travel Date &amp; Passenger Count</span>
+            <span>
+              {isJetskiTour
+                ? "Travel Date, Jet Skis & Riders"
+                : isAquaThrill
+                  ? "Travel Date & Passengers"
+                  : "Travel Date & Passenger Count"}
+            </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -806,49 +950,108 @@ export function AmendBookingDialog({
             )}
           </div>
 
-          {/* Passenger Steppers */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-[11px] font-semibold text-[#74818A] uppercase tracking-wider block">
-                Passengers (Total: {totalPassengers} / Max: {maxCapacity})
-              </label>
+          {/* Tour-Type-Specific Passenger / Quantity Controls */}
+          {isJetskiTour ? (
+            <div data-testid="amend-jetski-controls">
+              <div className="flex items-center justify-between mb-2">
+                <label className="text-[11px] font-semibold text-[#74818A] uppercase tracking-wider block">
+                  Jet Skis &amp; Riders (Max {maxCapacity} riders across {packageQuantity} Jet Ski
+                  {packageQuantity > 1 ? "s" : ""})
+                </label>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <PassengerCounter
+                  label="Number of Jet Skis"
+                  sublabel="1 – 20 units"
+                  value={packageQuantity}
+                  min={1}
+                  max={20}
+                  onChange={setPackageQuantity}
+                  testIdPrefix="amend-jetski-quantity"
+                />
+                <PassengerCounter
+                  label="Number of Riders"
+                  sublabel={`Max ${maxCapacity} riders`}
+                  value={adults}
+                  min={minPax}
+                  max={maxCapacity}
+                  onChange={setAdults}
+                  testIdPrefix="amend-riders"
+                />
+              </div>
+              {errors.packageQuantity && (
+                <p className="text-[10px] text-rose-600 mt-1.5 font-medium">{errors.packageQuantity}</p>
+              )}
+              {errors.passengers && (
+                <p className="text-[10px] text-rose-600 mt-1.5 font-medium">{errors.passengers}</p>
+              )}
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <PassengerCounter
-                label="Adults"
-                sublabel={`Min ${minPax}`}
-                value={adults}
-                min={minPax}
-                max={maxCapacity}
-                onChange={setAdults}
-                testIdPrefix="amend-adults"
-              />
-              <PassengerCounter
-                label="Children"
-                sublabel="Ages 4-11"
-                value={children}
-                min={0}
-                max={maxCapacity - adults}
-                onChange={setChildren}
-                testIdPrefix="amend-children"
-              />
-              <PassengerCounter
-                label="Infants"
-                sublabel="Under 4"
-                value={infants}
-                min={0}
-                max={maxCapacity - adults - children}
-                onChange={setInfants}
-                testIdPrefix="amend-infants"
-              />
+          ) : isAquaThrill ? (
+            <div data-testid="amend-aquathrill-controls">
+              <div className="flex items-center justify-between mb-2">
+                <label className="text-[11px] font-semibold text-[#74818A] uppercase tracking-wider block">
+                  Number of Passengers (Selected Boat Capacity: {maxCapacity} pax)
+                </label>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <PassengerCounter
+                  label="Number of Passengers"
+                  sublabel={`Min ${minPax} · Max ${maxCapacity} pax`}
+                  value={adults}
+                  min={minPax}
+                  max={maxCapacity}
+                  onChange={setAdults}
+                  testIdPrefix="amend-passengers"
+                />
+              </div>
+              {errors.passengers && (
+                <p className="text-[10px] text-rose-600 mt-1.5 font-medium">{errors.passengers}</p>
+              )}
             </div>
-            {errors.passengers && (
-              <p className="text-[10px] text-rose-600 mt-1.5 font-medium">{errors.passengers}</p>
-            )}
-            {errors.adults && (
-              <p className="text-[10px] text-rose-600 mt-1.5 font-medium">{errors.adults}</p>
-            )}
-          </div>
+          ) : (
+            <div data-testid="amend-standard-passenger-controls">
+              <div className="flex items-center justify-between mb-2">
+                <label className="text-[11px] font-semibold text-[#74818A] uppercase tracking-wider block">
+                  Passengers (Total: {totalPassengers} / Max: {maxCapacity})
+                </label>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <PassengerCounter
+                  label="Adults"
+                  sublabel={`Min ${minPax}`}
+                  value={adults}
+                  min={minPax}
+                  max={maxCapacity}
+                  onChange={setAdults}
+                  testIdPrefix="amend-adults"
+                />
+                <PassengerCounter
+                  label="Children"
+                  sublabel="Ages 4-11"
+                  value={children}
+                  min={0}
+                  max={Math.max(0, maxCapacity - adults)}
+                  onChange={setChildren}
+                  testIdPrefix="amend-children"
+                />
+                <PassengerCounter
+                  label="Infants"
+                  sublabel="Under 4"
+                  value={infants}
+                  min={0}
+                  max={Math.max(0, maxCapacity - adults - children)}
+                  onChange={setInfants}
+                  testIdPrefix="amend-infants"
+                />
+              </div>
+              {errors.passengers && (
+                <p className="text-[10px] text-rose-600 mt-1.5 font-medium">{errors.passengers}</p>
+              )}
+              {errors.adults && (
+                <p className="text-[10px] text-rose-600 mt-1.5 font-medium">{errors.adults}</p>
+              )}
+            </div>
+          )}
         </div>
 
         {/* 5. Pickup Location & Transfers */}
@@ -861,7 +1064,7 @@ export function AmendBookingDialog({
           {pickupZones.length > 0 && (
             <div>
               <label className="text-[11px] font-semibold text-[#18282A] block mb-1.5">
-                Transfer Zone
+                Pickup Zone
               </label>
               <select
                 value={selectedPickupZoneId}
@@ -887,31 +1090,47 @@ export function AmendBookingDialog({
                 checked={isPrivateTransfer}
                 onChange={(e) => setIsPrivateTransfer(e.target.checked)}
                 className="h-4 w-4 rounded border-gray-300 text-teal-600 focus:ring-teal-500"
+                data-testid="edit-private-transfer-checkbox"
               />
               <label htmlFor="private-transfer-toggle" className="text-xs text-teal-900 cursor-pointer">
-                Private Transfer Requested (+
+                Private Transfer Upgrade (+
                 {formatReportMoney(activeZone.privateTransferCharge || 1600, "THB")})
               </label>
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            <div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+            <div className={isGeneralTour ? "sm:col-span-2" : ""}>
               <label className="text-[11px] font-semibold text-[#18282A] block mb-1.5">
-                Pickup Hotel / Room / Location
+                {isGeneralTour ? "Pickup Hotel / Location" : "Hotel Name"}
               </label>
               <input
                 type="text"
-                value={pickupLocation}
-                onChange={(e) => setPickupLocation(e.target.value)}
-                placeholder="Hotel name, room number, or meeting point"
+                value={hotelName}
+                onChange={(e) => setHotelName(e.target.value)}
+                placeholder="Hotel name or meeting point"
                 className="w-full h-9 text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 text-[#18282A] placeholder:text-[#96A4AB] focus:border-[#176779] focus:outline-none"
                 data-testid="edit-pickup-location-input"
               />
             </div>
+            {!isGeneralTour && (
+              <div>
+                <label className="text-[11px] font-semibold text-[#18282A] block mb-1.5">
+                  Room Number
+                </label>
+                <input
+                  type="text"
+                  value={roomNumber}
+                  onChange={(e) => setRoomNumber(e.target.value)}
+                  placeholder="e.g. 302"
+                  className="w-full h-9 text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 text-[#18282A] placeholder:text-[#96A4AB] focus:border-[#176779] focus:outline-none"
+                  data-testid="edit-room-number-input"
+                />
+              </div>
+            )}
             <div>
               <label className="text-[11px] font-semibold text-[#18282A] block mb-1.5">
-                Special Requests / Dietary
+                {isSireyElephants ? "Additional Requests" : "Special Requests / Dietary"}
               </label>
               <input
                 type="text"
@@ -1010,15 +1229,23 @@ export function AmendBookingDialog({
                     Travel Date: {originalTravelDate || "None"} → {travelDate || "None"}
                   </li>
                 )}
+                {hasPackageQuantityChanged && (
+                  <li>
+                    Number of Jet Skis: {originalPackageQuantity} → {packageQuantity}
+                  </li>
+                )}
                 {hasGuestCountChanged && (
                   <li>
-                    Passengers: {originalAdults}A, {originalChildren}C, {originalInfants}I → {adults}A,{" "}
-                    {children}C, {infants}I
+                    {isJetskiTour
+                      ? `Riders: ${originalAdults} → ${adults}`
+                      : isAquaThrill
+                        ? `Passengers: ${originalAdults} → ${adults}`
+                        : `Passengers: ${originalAdults}A, ${originalChildren}C, ${originalInfants}I → ${adults}A, ${children}C, ${infants}I`}
                   </li>
                 )}
                 {hasPickupChanged && (
                   <li>
-                    Pickup Location: &quot;{originalPickup || "None"}&quot; → &quot;{pickupLocation || "None"}&quot;
+                    Pickup Location: &quot;{originalPickup || "None"}&quot; → &quot;{combinedPickupLocation || "None"}&quot;
                   </li>
                 )}
                 {hasPackageChanged && (
@@ -1028,7 +1255,12 @@ export function AmendBookingDialog({
                 )}
                 {hasZoneChanged && (
                   <li>
-                    Pickup Zone: Updated to {activeZone?.zoneName || selectedPickupZoneId}
+                    Pickup Zone: Updated to {activeZone?.zoneName || "Direct Pier Arrival"}
+                  </li>
+                )}
+                {hasPrivateTransferChanged && (
+                  <li>
+                    Private Transfer: {originalPrivateTransfer ? "Yes" : "No"} → {isPrivateTransfer ? "Yes" : "No"}
                   </li>
                 )}
                 {hasDiscountApplied && (
@@ -1047,19 +1279,27 @@ export function AmendBookingDialog({
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div>
                   <span className="text-[#74818A] block text-[11px]">Previous Booking Total:</span>
-                  <span className="font-semibold text-[#18282A]">
+                  <span className="font-semibold text-[#18282A]" data-testid="amend-previous-total">
                     {formatReportMoney(originalBookingTotal, currency)}
                   </span>
                 </div>
                 <div>
                   <span className="text-[#74818A] block text-[11px]">Updated Booking Total:</span>
-                  <span className="font-semibold text-[#18282A]">
+                  <span className="font-semibold text-[#18282A]" data-testid="amend-updated-total">
                     {formatReportMoney(projectedFinal, currency)}
                   </span>
                 </div>
+                {projectedPickupSurcharge > 0 && (
+                  <div className="col-span-2">
+                    <span className="text-[#74818A] block text-[11px]">Pickup / Transfer Surcharge:</span>
+                    <span className="font-semibold text-[#18282A]" data-testid="amend-pickup-surcharge">
+                      {formatReportMoney(projectedPickupSurcharge, currency)}
+                    </span>
+                  </div>
+                )}
                 <div>
                   <span className="text-[#74818A] block text-[11px]">Previously Paid:</span>
-                  <span className="font-semibold text-emerald-700">
+                  <span className="font-semibold text-emerald-700" data-testid="amend-previously-paid">
                     {formatReportMoney(previouslyPaid, currency)}
                   </span>
                 </div>

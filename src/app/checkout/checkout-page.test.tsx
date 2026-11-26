@@ -520,6 +520,153 @@ describe("CheckoutPage", () => {
     // Subtotal reflects 5 x 6,900 = 34,500
     expect(screen.getByTestId("package-subtotal-price")).toHaveTextContent(/34,500/);
   });
+
+  it("renders Jet Ski UI via metadata.editorType='JETSKI' even when title/category omit 'Jet Ski', and never renders Speedboat UI", async () => {
+    const store = createMockStore({
+      id: "cust-1",
+      email: "traveler@example.com",
+      name: "John Traveler",
+      role: "customer",
+    });
+
+    useGetTourByIdQuery.mockReturnValue({
+      data: {
+        ...mockTour,
+        title: "Sunrise 6 Islands Safari",
+        categoryName: "Water Sports",
+        pricingType: "PER_PACKAGE",
+        editorType: "JETSKI",
+        metadata: { editorType: "JETSKI", operator: "SUNRISE" },
+        price: { amount: 6900, currency: "THB", hasPrice: true },
+        packages: [
+          {
+            id: "pkg-seadoo-1630",
+            name: "Sea-Doo 1630",
+            durationMinutes: 240,
+            minPax: 1,
+            maxCapacity: 2,
+            sellingPrice: 6900,
+            currency: "THB",
+            isActive: true,
+            sortOrder: 0,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    });
+
+    render(
+      <Provider store={store}>
+        <CheckoutPage />
+      </Provider>
+    );
+
+    await screen.findByText("Sunrise 6 Islands Safari");
+
+    expect(screen.getByText("Jet Ski Model & Safari Package")).toBeInTheDocument();
+    expect(screen.getByText("Number of Jet Skis")).toBeInTheDocument();
+    expect(screen.getByText("Number of Riders")).toBeInTheDocument();
+    expect(screen.queryByText("Speedboat Variant & Charter Duration")).not.toBeInTheDocument();
+    expect(screen.queryByText("Number of Passengers")).not.toBeInTheDocument();
+  });
+
+  it("renders AquaThrill Speedboat Variant & Number of Passengers without Jet Ski quantity controls", async () => {
+    const store = createMockStore({
+      id: "cust-1",
+      email: "traveler@example.com",
+      name: "John Traveler",
+      role: "customer",
+    });
+
+    useGetTourByIdQuery.mockReturnValue({
+      data: {
+        ...mockTour,
+        title: "AquaThrill Private Charter",
+        categoryName: "Private Boat",
+        pricingType: "PER_PACKAGE",
+        editorType: "AQUATHRILL",
+        metadata: { editorType: "AQUATHRILL", operator: "AQUATHRILL" },
+        price: { amount: 18000, currency: "THB", hasPrice: true },
+        packages: [
+          {
+            id: "pkg-boat-half",
+            name: "Half Day Speedboat Charter",
+            durationMinutes: 240,
+            minPax: 1,
+            maxCapacity: 8,
+            sellingPrice: 18000,
+            currency: "THB",
+            isActive: true,
+            sortOrder: 0,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    });
+
+    render(
+      <Provider store={store}>
+        <CheckoutPage />
+      </Provider>
+    );
+
+    await screen.findByText("AquaThrill Private Charter");
+
+    expect(screen.getByText("Speedboat Variant & Charter Duration")).toBeInTheDocument();
+    expect(screen.getByText("Number of Passengers")).toBeInTheDocument();
+    expect(screen.queryByText("Jet Ski Model & Safari Package")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("jetski-quantity-count")).not.toBeInTheDocument();
+  });
+
+  it("preserves Sirey Elephants and General Tour checkout interfaces without Jet Ski or Speedboat controls", async () => {
+    const store = createMockStore({
+      id: "cust-1",
+      email: "traveler@example.com",
+      name: "John Traveler",
+      role: "customer",
+    });
+
+    useGetTourByIdQuery.mockReturnValue({
+      data: {
+        ...mockTour,
+        title: "Sirey Sanctuary Experience",
+        categoryName: "Wildlife",
+        pricingType: "PER_PERSON",
+        editorType: "SIREY_ELEPHANTS",
+        metadata: { editorType: "SIREY_ELEPHANTS" },
+        price: { amount: 3000, currency: "THB", hasPrice: true },
+        packages: [
+          {
+            id: "prog-2",
+            name: "Program 2: Feed & Bathe",
+            durationMinutes: 180,
+            minPax: 1,
+            maxCapacity: 20,
+            sellingPrice: 3000,
+            currency: "THB",
+            isActive: true,
+            sortOrder: 0,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    });
+
+    render(
+      <Provider store={store}>
+        <CheckoutPage />
+      </Provider>
+    );
+
+    await screen.findByText("Sirey Sanctuary Experience");
+
+    expect(screen.queryByText("Jet Ski Model & Safari Package")).not.toBeInTheDocument();
+    expect(screen.queryByText("Speedboat Variant & Charter Duration")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("jetski-quantity-count")).not.toBeInTheDocument();
+  });
 });
 
 describe("CheckoutPage Route Guard - Affiliate Exclusivity", () => {

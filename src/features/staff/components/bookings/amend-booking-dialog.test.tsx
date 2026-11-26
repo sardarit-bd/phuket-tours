@@ -234,4 +234,231 @@ describe("AmendBookingDialog Component", () => {
     fireEvent.click(screen.getByTestId("amend-success-close-btn"));
     expect(mockOnClose).toHaveBeenCalled();
   });
+
+  it("renders Jet Ski model, independent Jet Ski quantity and riders (no Adults/Children/Infants), updates pricing and submits packageQuantity", async () => {
+    vi.mocked(adminApi.useGetAdminServiceByIdQuery).mockReturnValue({
+      data: {
+        data: {
+          id: "srv-jetski",
+          name: "Jet Ski Island Safari",
+          pricingType: "PER_PACKAGE",
+          metadata: { editorType: "JETSKI" },
+          packages: [
+            {
+              id: "pkg-yamaha",
+              name: "Yamaha VX Deluxe (6 Islands)",
+              sellingPrice: 6900,
+              duration: "4 Hours",
+              minPax: 1,
+              maxCapacity: 2,
+              isActive: true,
+            },
+            {
+              id: "pkg-seadoo",
+              name: "Sea-Doo GTI 130",
+              sellingPrice: 7500,
+              duration: "4 Hours",
+              minPax: 1,
+              maxCapacity: 2,
+              isActive: true,
+            },
+          ],
+          timeSlots: [
+            { id: "slot-am", name: "Morning Session", departureTime: "09:00 AM", isActive: true },
+          ],
+          pickupZones: [
+            {
+              id: "zone-patong",
+              zoneName: "Patong",
+              surchargeAmount: 0,
+              hasPrivateTransfer: true,
+              privateTransferCharge: 1600,
+              isActive: true,
+            },
+          ],
+        },
+      },
+      isLoading: false,
+    } as any);
+
+    const jetskiBooking: any = {
+      ...MOCK_BOOKING,
+      id: "bkg-jetski-1",
+      basePrice: 6900,
+      finalPrice: 6900,
+      currency: "THB",
+      packageId: "pkg-yamaha",
+      packageQuantity: 1,
+      timeSlotId: "slot-am",
+      pickupZoneId: "zone-patong",
+      notes: "Travel Date: 2026-12-15 | Guests: 2 Adults | Pickup: Patong Resort (Room 405)",
+      payments: [{ id: "pay-1", amount: 6900, status: "VERIFIED", currency: "THB" }],
+      service: { id: "srv-jetski", name: "Jet Ski Island Safari", type: "TOUR" },
+      availability: { id: "avail-js", date: "2026-12-15T00:00:00.000Z" },
+    };
+
+    render(
+      <AmendBookingDialog
+        isOpen={true}
+        onClose={mockOnClose}
+        booking={jetskiBooking}
+        onSuccess={mockOnSuccess}
+      />
+    );
+
+    // Must show Jet Ski controls and NOT General Tour Adults/Children/Infants
+    expect(screen.getByTestId("amend-jetski-controls")).toBeInTheDocument();
+    expect(screen.queryByTestId("amend-adults-count")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("amend-children-count")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("amend-infants-count")).not.toBeInTheDocument();
+
+    // Existing saved values loaded
+    expect(screen.getByTestId("amend-jetski-quantity-count")).toHaveTextContent("1");
+    expect(screen.getByTestId("amend-riders-count")).toHaveTextContent("2");
+    expect(screen.getByDisplayValue("Patong Resort")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("405")).toBeInTheDocument();
+
+    // Increase Jet Ski quantity from 1 to 2 -> total becomes 13,800, additional due = 6,900
+    fireEvent.click(screen.getByTestId("amend-jetski-quantity-increment"));
+    expect(screen.getByTestId("amend-jetski-quantity-count")).toHaveTextContent("2");
+    expect(screen.getByTestId("amend-updated-total")).toHaveTextContent("13,800");
+    expect(screen.getByTestId("amend-projected-additional-due")).toHaveTextContent("6,900");
+
+    // Increase riders independently from 2 to 3 -> total MUST stay 13,800 (riders do not multiply vehicle price)
+    fireEvent.click(screen.getByTestId("amend-riders-increment"));
+    expect(screen.getByTestId("amend-riders-count")).toHaveTextContent("3");
+    expect(screen.getByTestId("amend-updated-total")).toHaveTextContent("13,800");
+
+    // Submit and verify packageQuantity & riders sent
+    fireEvent.click(screen.getByTestId("amend-booking-submit-btn"));
+
+    await waitFor(() => {
+      expect(mockAmendStaffBooking).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bookingId: "bkg-jetski-1",
+          packageId: "pkg-yamaha",
+          packageQuantity: 2,
+          adults: 3,
+          children: 0,
+          infants: 0,
+          pickupLocation: "Patong Resort (Room 405)",
+        })
+      );
+    });
+  });
+
+  it("renders AquaThrill boat variants and passenger counter without Jet Ski quantity controls", () => {
+    vi.mocked(adminApi.useGetAdminServiceByIdQuery).mockReturnValue({
+      data: {
+        data: {
+          id: "srv-aqua",
+          name: "AquaThrill Private Speedboat",
+          pricingType: "PER_PACKAGE",
+          metadata: { editorType: "AQUATHRILL" },
+          packages: [
+            {
+              id: "pkg-boat-1",
+              name: "Half Day Charter (4 Hours)",
+              sellingPrice: 18000,
+              duration: "4 Hours",
+              minPax: 1,
+              maxCapacity: 8,
+              isActive: true,
+            },
+          ],
+          timeSlots: [
+            { id: "slot-1", name: "Morning Charter", departureTime: "08:30 AM", isActive: true },
+          ],
+          pickupZones: [],
+        },
+      },
+      isLoading: false,
+    } as any);
+
+    const aquaBooking: any = {
+      ...MOCK_BOOKING,
+      id: "bkg-aqua-1",
+      basePrice: 18000,
+      finalPrice: 18000,
+      packageId: "pkg-boat-1",
+      notes: "Travel Date: 2026-12-20 | Guests: 5 Adults | Pickup: Kata Hotel (Room 12)",
+      service: { id: "srv-aqua", name: "AquaThrill Private Speedboat", type: "TOUR" },
+    };
+
+    render(
+      <AmendBookingDialog
+        isOpen={true}
+        onClose={mockOnClose}
+        booking={aquaBooking}
+        onSuccess={mockOnSuccess}
+      />
+    );
+
+    expect(screen.getByTestId("amend-aquathrill-controls")).toBeInTheDocument();
+    expect(screen.queryByTestId("amend-jetski-quantity-count")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("amend-adults-count")).not.toBeInTheDocument();
+    expect(screen.getByTestId("amend-passengers-count")).toHaveTextContent("5");
+    expect(screen.getByText(/Speedboat Variant \/ Charter Duration/i)).toBeInTheDocument();
+  });
+
+  it("renders Sirey Elephants program and Adults/Children/Infants controls with saved values", () => {
+    vi.mocked(adminApi.useGetAdminServiceByIdQuery).mockReturnValue({
+      data: {
+        data: {
+          id: "srv-elephants",
+          name: "Sirey Elephants Sanctuary",
+          pricingType: "PER_PERSON",
+          metadata: {
+            editorType: "SIREY_ELEPHANTS",
+            programs: [
+              { id: "prog-2", name: "Program 2: Feed & Bathe", childPrice: 2500 },
+            ],
+          },
+          packages: [
+            {
+              id: "prog-2",
+              name: "Program 2: Feed & Bathe",
+              sellingPrice: 3000,
+              duration: "Half Day",
+              minPax: 1,
+              maxCapacity: 20,
+              isActive: true,
+            },
+          ],
+          timeSlots: [
+            { id: "slot-el", name: "Morning", departureTime: "08:00 AM", isActive: true },
+          ],
+          pickupZones: [],
+        },
+      },
+      isLoading: false,
+    } as any);
+
+    const elephantBooking: any = {
+      ...MOCK_BOOKING,
+      id: "bkg-elephants-1",
+      basePrice: 8500,
+      finalPrice: 8500,
+      packageId: "prog-2",
+      notes: "Travel Date: 2026-12-22 | Guests: 2 Adults, 1 Child, 1 Infant | Pickup: Kamala Villa (Room 8)",
+      service: { id: "srv-elephants", name: "Sirey Elephants Sanctuary", type: "TOUR" },
+    };
+
+    render(
+      <AmendBookingDialog
+        isOpen={true}
+        onClose={mockOnClose}
+        booking={elephantBooking}
+        onSuccess={mockOnSuccess}
+      />
+    );
+
+    expect(screen.getByText("Elephant Program")).toBeInTheDocument();
+    expect(screen.getByTestId("amend-standard-passenger-controls")).toBeInTheDocument();
+    expect(screen.getByTestId("amend-adults-count")).toHaveTextContent("2");
+    expect(screen.getByTestId("amend-children-count")).toHaveTextContent("1");
+    expect(screen.getByTestId("amend-infants-count")).toHaveTextContent("1");
+    expect(screen.getByDisplayValue("Kamala Villa")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("8")).toBeInTheDocument();
+  });
 });
