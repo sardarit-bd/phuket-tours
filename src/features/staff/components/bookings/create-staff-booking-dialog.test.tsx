@@ -59,6 +59,13 @@ describe("CreateStaffBookingDialog component", () => {
       error: null,
     } as any);
 
+    vi.spyOn(toursApiModule, "useGetTourByIdQuery").mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: false,
+      error: null,
+    } as any);
+
     vi.spyOn(adminApiModule, "useGetStaffCustomersQuery").mockReturnValue({
       data: {
         success: true,
@@ -506,5 +513,157 @@ describe("CreateStaffBookingDialog component", () => {
       discountValue: 25.5,
       reason: "Partner 10.5% promo",
     });
+  });
+
+  it("renders Jet Ski model, independent quantity (5) and riders (4) with THB 34,500 pricing and submits packageQuantity", async () => {
+    vi.spyOn(toursApiModule, "useGetTourByIdQuery").mockReturnValue({
+      data: {
+        id: "tour-1",
+        title: "Jet Ski Island Safari",
+        categoryName: "Jet Ski",
+        pricingType: "PER_PACKAGE",
+        price: { amount: 6900, currency: "THB", hasPrice: true },
+        packages: [
+          {
+            id: "pkg-seadoo-1630",
+            name: "Sea-Doo 1630 High Performance Safari",
+            durationMinutes: 240,
+            minPax: 1,
+            maxCapacity: 2,
+            sellingPrice: 6900,
+            currency: "THB",
+            isActive: true,
+            sortOrder: 0,
+          },
+        ],
+        timeSlots: [
+          { id: "slot-1", name: "Morning", departureTime: "09:00", capacity: 10, isActive: true },
+        ],
+        pickupZones: [],
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+    } as any);
+
+    mockCreateStaffBooking.mockReturnValue({
+      unwrap: vi.fn().mockResolvedValue({
+        data: {
+          id: "bk-jetski-1",
+          finalPrice: 34500,
+          currency: "THB",
+          status: "PENDING",
+          paymentStatus: "UNPAID",
+        },
+      }),
+    });
+
+    render(<CreateStaffBookingDialog isOpen={true} onClose={mockOnClose} />);
+
+    expect(screen.getByTestId("staff-booking-package-section")).toBeInTheDocument();
+    expect(screen.getByTestId("staff-jetski-qty-count")).toHaveTextContent("1");
+
+    // Increment Jet Ski quantity from 1 -> 5
+    const qtyInc = screen.getByTestId("staff-jetski-qty-increment");
+    for (let i = 0; i < 4; i++) fireEvent.click(qtyInc);
+    expect(screen.getByTestId("staff-jetski-qty-count")).toHaveTextContent("5");
+
+    // Set Riders to 4 (independent of 5 Jet Skis)
+    const paxInc = screen.getByTestId("staff-package-pax-increment");
+    fireEvent.click(paxInc);
+    fireEvent.click(paxInc);
+    expect(screen.getByTestId("staff-booking-adults-count")).toHaveTextContent("4");
+
+    fireEvent.change(screen.getByTestId("staff-booking-customer-name"), { target: { value: "Alex Rider" } });
+    fireEvent.change(screen.getByTestId("staff-booking-customer-email"), { target: { value: "alex@example.com" } });
+    fireEvent.change(screen.getByTestId("staff-booking-hotel-name"), { target: { value: "Grand Mercure" } });
+    fireEvent.change(screen.getByTestId("staff-booking-room-number"), { target: { value: "402" } });
+
+    fireEvent.submit(screen.getByTestId("create-staff-booking-dialog"));
+
+    await waitFor(() => {
+      expect(mockCreateStaffBooking).toHaveBeenCalledTimes(1);
+    });
+
+    const payload = mockCreateStaffBooking.mock.calls[0][0];
+    expect(payload.packageId).toBe("pkg-seadoo-1630");
+    expect(payload.packageQuantity).toBe(5);
+    expect(payload.adults).toBe(4);
+    expect(payload.children).toBe(0);
+    expect(payload.pickupLocation).toBe("Grand Mercure, Room 402");
+  });
+
+  it("renders AquaThrill package selector without Jet Ski quantity or children/infants counters", () => {
+    vi.spyOn(toursApiModule, "useGetTourByIdQuery").mockReturnValue({
+      data: {
+        id: "tour-1",
+        title: "AquaThrill Private Speedboat Charter",
+        categoryName: "Private Boat",
+        pricingType: "PER_PACKAGE",
+        price: { amount: 18000, currency: "THB", hasPrice: true },
+        packages: [
+          {
+            id: "pkg-boat-35",
+            name: "35ft Speedboat Charter",
+            durationMinutes: 480,
+            minPax: 1,
+            maxCapacity: 10,
+            sellingPrice: 18000,
+            currency: "THB",
+            isActive: true,
+            sortOrder: 0,
+          },
+        ],
+        timeSlots: [],
+        pickupZones: [],
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+    } as any);
+
+    render(<CreateStaffBookingDialog isOpen={true} onClose={mockOnClose} />);
+
+    expect(screen.getByTestId("staff-booking-package-section")).toBeInTheDocument();
+    expect(screen.queryByTestId("staff-jetski-qty-count")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("staff-booking-children-count")).not.toBeInTheDocument();
+  });
+
+  it("renders Sirey Elephants program selector with Adults, Children, and Infants counters", () => {
+    vi.spyOn(toursApiModule, "useGetTourByIdQuery").mockReturnValue({
+      data: {
+        id: "tour-1",
+        title: "Sirey Elephants Sanctuary",
+        categoryName: "Wildlife",
+        pricingType: "PER_PERSON",
+        price: { amount: 1500, currency: "THB", hasPrice: true },
+        packages: [
+          {
+            id: "pkg-prog-1",
+            name: "Program 1 - Feed and Care",
+            durationMinutes: 180,
+            minPax: 1,
+            maxCapacity: 20,
+            sellingPrice: 1500,
+            currency: "THB",
+            isActive: true,
+            sortOrder: 0,
+          },
+        ],
+        timeSlots: [],
+        pickupZones: [],
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+    } as any);
+
+    render(<CreateStaffBookingDialog isOpen={true} onClose={mockOnClose} />);
+
+    expect(screen.getByTestId("staff-booking-package-section")).toBeInTheDocument();
+    expect(screen.queryByTestId("staff-jetski-qty-count")).not.toBeInTheDocument();
+    expect(screen.getByTestId("staff-booking-adults-count")).toBeInTheDocument();
+    expect(screen.getByTestId("staff-booking-children-count")).toBeInTheDocument();
+    expect(screen.getByTestId("staff-booking-infants-count")).toBeInTheDocument();
   });
 });

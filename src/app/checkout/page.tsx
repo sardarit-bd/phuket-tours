@@ -1697,8 +1697,11 @@ function CheckoutContent() {
           </div>
 
           {/* Right Column: Sticky Booking Summary */}
-          <div className="space-y-6 lg:col-span-5">
-            <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-xs lg:sticky lg:top-6">
+          <div
+            className="space-y-6 lg:col-span-5 lg:sticky lg:top-24 lg:self-start"
+            data-testid="checkout-booking-summary-sticky"
+          >
+            <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-xs lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
               <h3 className="font-outfit text-base font-bold text-[#18282A] border-b border-[#EEF2F3] pb-3">
                 Booking Summary
               </h3>
