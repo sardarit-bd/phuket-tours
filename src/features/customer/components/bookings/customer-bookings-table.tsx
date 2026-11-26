@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import {
   Search,
   Eye,
+  CreditCard,
   Calendar,
   ChevronLeft,
   ChevronRight,
@@ -281,18 +282,48 @@ export function CustomerBookingsTable() {
                       {formatPrice(booking.finalPrice, booking.currency || "USD")}
                     </td>
                     <td className="px-4 py-3.5 text-right">
-                      <Link href={`/dashboard/bookings/${booking.id}`}>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 px-2.5 text-xs text-[#176779] hover:bg-teal-50 hover:text-[#135664]"
-                          data-testid={`view-booking-${booking.id}`}
-                        >
-                          <Eye className="mr-1 h-3.5 w-3.5" />
-                          <span>Details</span>
-                        </Button>
-                      </Link>
+                      {(() => {
+                        const outstanding =
+                          booking.outstandingBalance !== undefined
+                            ? booking.outstandingBalance
+                            : booking.paymentStatus === "PAID"
+                            ? 0
+                            : booking.finalPrice;
+                        const canPayNow =
+                          outstanding > 0 &&
+                          booking.paymentStatus !== "PAID" &&
+                          (booking.status === "PENDING" || booking.status === "CONFIRMED");
+
+                        return (
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            {canPayNow && (
+                              <Link href={`/dashboard/bookings/${booking.id}/pay`}>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  className="h-8 rounded-full bg-[#176779] px-3 text-xs font-semibold text-white hover:bg-[#135664]"
+                                  data-testid={`pay-now-booking-${booking.id}`}
+                                >
+                                  <CreditCard className="mr-1 h-3.5 w-3.5" />
+                                  <span>Pay Now</span>
+                                </Button>
+                              </Link>
+                            )}
+                            <Link href={`/dashboard/bookings/${booking.id}`}>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 px-2.5 text-xs text-[#176779] hover:bg-teal-50 hover:text-[#135664]"
+                                data-testid={`view-booking-${booking.id}`}
+                              >
+                                <Eye className="mr-1 h-3.5 w-3.5" />
+                                <span>Details</span>
+                              </Button>
+                            </Link>
+                          </div>
+                        );
+                      })()}
                     </td>
                   </tr>
                 ))}

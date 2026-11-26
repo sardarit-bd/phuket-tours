@@ -22,8 +22,10 @@ import {
   CheckCircle2,
   MapPin,
   FileText,
+  Anchor,
+  Building,
 } from "lucide-react";
-import { StripePaymentButton } from "../payments/stripe-payment-button";
+import { CustomerOmisePaymentButton } from "../payments/customer-omise-payment-button";
 import { formatPrice } from "@/lib/utils";
 
 function formatDate(dateStr?: string | null): string {
@@ -128,6 +130,29 @@ function parseStructuredNotes(rawNotes?: string | null): ParsedNotes {
   return result;
 }
 
+interface ParsedPickupInfo {
+  hotelName: string | null;
+  roomNumber: string | null;
+  pickupPoint: string | null;
+}
+
+function parsePickupLocation(raw?: string | null): ParsedPickupInfo {
+  if (!raw || !raw.trim()) {
+    return { hotelName: null, roomNumber: null, pickupPoint: null };
+  }
+  const trimmed = raw.trim();
+  // Format from checkout: "Hotel Name, Room 402 (Main Lobby)" or "Hotel Name, Room 402"
+  const fullMatch = trimmed.match(/^(.*?),\s*Room\s+([^(]+?)(?:\s*\((.+)\))?$/i);
+  if (fullMatch) {
+    return {
+      hotelName: fullMatch[1]?.trim() || null,
+      roomNumber: fullMatch[2]?.trim() || null,
+      pickupPoint: fullMatch[3]?.trim() || null,
+    };
+  }
+  return { hotelName: null, roomNumber: null, pickupPoint: trimmed };
+}
+
 export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
   const {
     data: response,
@@ -196,20 +221,50 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
   if (!booking) return null;
 
   const parsedNotes = parseStructuredNotes(booking.notes);
+  const parsedPickup = parsePickupLocation(booking.pickupLocation);
   const travelDateValue = booking.availability?.date || parsedNotes.travelDate;
   const currency = booking.currency || "USD";
 
-  const isPayable =
-    booking.paymentStatus === "UNPAID" &&
-    (booking.status === "PENDING" || booking.status === "CONFIRMED");
+  const totalGuests =
+    parsedNotes.guests.adults +
+    parsedNotes.guests.children +
+    parsedNotes.guests.infants;
+  const isJetskiBooking = Boolean(
+    /jet\s*ski/i.test(booking.service?.name || "") ||
+      /jet\s*ski|sea-?doo/i.test(booking.package?.name || "")
+  );
+  const packageQuantity = booking.packageQuantity ?? 1;
+  const unitPackagePrice =
+    booking.packagePriceSnapshot != null
+      ? booking.packagePriceSnapshot
+      : booking.package?.sellingPrice ?? null;
+  const packageTotalPrice =
+    unitPackagePrice != null ? Math.round(unitPackagePrice * packageQuantity * 100) / 100 : null;
+  const departureSessionDisplay = booking.timeSlot
+    ? `${booking.timeSlot.name} (${booking.departureTime || booking.timeSlot.departureTime})`
+    : booking.departureTime || null;
+  const pickupPointDisplay =
+    parsedPickup.pickupPoint || booking.pickupZone?.zoneName || null;
+
   const isPaid = booking.paymentStatus === "PAID";
-
-  const amountPaid = isPaid ? booking.finalPrice : 0;
-  const outstandingBalance = isPaid ? 0 : booking.finalPrice;
-
   const verifiedPayments = (booking.payments || []).filter(
     (p) => p.status === "VERIFIED" || p.status === "PAID"
   );
+  const verifiedTotalPaid = verifiedPayments.reduce(
+    (sum, p) => sum + Number(p.amount || 0),
+    0
+  );
+  const amountPaid = isPaid
+    ? Math.max(booking.finalPrice, verifiedTotalPaid)
+    : verifiedTotalPaid;
+  const outstandingBalance = Math.max(
+    0,
+    Math.round((booking.finalPrice - amountPaid) * 100) / 100
+  );
+  const isPayable =
+    outstandingBalance > 0 &&
+    !isPaid &&
+    (booking.status === "PENDING" || booking.status === "CONFIRMED");
   const latestPayment =
     verifiedPayments.length > 0
       ? verifiedPayments[0]
@@ -319,6 +374,73 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
             </div>
           </div>
 
+          {/* C2. Package / Jet Ski Details (when a package is associated with the booking) */}
+          {(booking.package || booking.packageId || departureSessionDisplay) && (
+            <div
+              className="rounded-xl border border-[#176779]/20 bg-[#F4FBFB] p-5"
+              data-testid="customer-package-details-section"
+            >
+              <h3 className="font-outfit text-xs font-bold uppercase tracking-wider text-[#176779] flex items-center gap-1.5 mb-3.5">
+                <Anchor className="h-3.5 w-3.5" />
+                <span>{isJetskiBooking ? "Jet Ski Package Details" : "Selected Package Details"}</span>
+              </h3>
+              <dl className="grid grid-cols-1 gap-x-6 gap-y-2.5 text-xs sm:grid-cols-2">
+                {booking.package?.name && (
+                  <div className="flex items-center justify-between border-b border-[#DCEEEE] pb-2">
+                    <dt className="text-[#74818A]">
+                      {isJetskiBooking ? "Jet Ski Model" : "Package"}
+                    </dt>
+                    <dd className="font-semibold text-[#18282A] text-right" data-testid="detail-package-name">
+                      {booking.package.name}
+                    </dd>
+                  </div>
+                )}
+                {isJetskiBooking && (
+                  <div className="flex items-center justify-between border-b border-[#DCEEEE] pb-2">
+                    <dt className="text-[#74818A]">Quantity</dt>
+                    <dd className="font-semibold text-[#18282A] text-right" data-testid="detail-package-quantity">
+                      {packageQuantity} Jet Ski{packageQuantity > 1 ? "s" : ""}
+                    </dd>
+                  </div>
+                )}
+                {isJetskiBooking && (
+                  <div className="flex items-center justify-between border-b border-[#DCEEEE] pb-2">
+                    <dt className="text-[#74818A]">Total Riders</dt>
+                    <dd className="font-semibold text-[#18282A] text-right" data-testid="detail-total-riders">
+                      {totalGuests}
+                    </dd>
+                  </div>
+                )}
+                {unitPackagePrice != null && (
+                  <div className="flex items-center justify-between border-b border-[#DCEEEE] pb-2">
+                    <dt className="text-[#74818A]">
+                      {isJetskiBooking ? "Price Per Jet Ski" : "Package Unit Price"}
+                    </dt>
+                    <dd className="font-semibold text-[#18282A] text-right" data-testid="detail-unit-package-price">
+                      {formatPrice(unitPackagePrice, currency)}
+                    </dd>
+                  </div>
+                )}
+                {isJetskiBooking && packageTotalPrice != null && (
+                  <div className="flex items-center justify-between border-b border-[#DCEEEE] pb-2">
+                    <dt className="text-[#74818A]">Package Total</dt>
+                    <dd className="font-bold text-[#176779] text-right" data-testid="detail-package-total">
+                      {formatPrice(packageTotalPrice, currency)}
+                    </dd>
+                  </div>
+                )}
+                {departureSessionDisplay && (
+                  <div className="flex items-center justify-between border-b border-[#DCEEEE] pb-2">
+                    <dt className="text-[#74818A]">Departure Session</dt>
+                    <dd className="font-semibold text-[#18282A] text-right" data-testid="detail-departure-session">
+                      {departureSessionDisplay}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            </div>
+          )}
+
           {/* D. Guest Information Breakdown */}
           <div className="rounded-xl border border-[#E5EAED] bg-white p-5">
             <h3 className="font-outfit text-xs font-bold uppercase tracking-wider text-[#18282A] flex items-center gap-1.5 mb-3">
@@ -380,26 +502,60 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
               </dl>
             </div>
 
-            {/* Special Requests */}
+            {/* Special Requests & Hotel Pickup */}
             <div className="rounded-xl border border-[#E5EAED] bg-white p-5">
               <h3 className="font-outfit text-xs font-bold uppercase tracking-wider text-[#18282A] flex items-center gap-1.5 mb-3">
                 <MessageSquare className="h-3.5 w-3.5 text-[#176779]" />
                 <span>Hotel Pickup & Special Requests</span>
               </h3>
-              {parsedNotes.specialRequests ? (
-                <div className="rounded-lg bg-[#F8FAFB] p-3 text-xs text-[#18282A] border border-[#EEF2F3] whitespace-pre-wrap">
-                  {parsedNotes.specialRequests}
-                </div>
-              ) : (
-                <p className="text-xs text-[#74818A] italic">
-                  No special requests or custom pickup notes provided.
-                </p>
-              )}
+              <div className="space-y-3 text-xs">
+                {(parsedPickup.hotelName || parsedPickup.roomNumber || pickupPointDisplay) && (
+                  <dl className="space-y-2 rounded-lg border border-[#EEF2F3] bg-[#F8FAFB] p-3">
+                    {parsedPickup.hotelName && (
+                      <div className="flex items-center justify-between gap-2">
+                        <dt className="text-[#74818A]">Hotel Name</dt>
+                        <dd className="font-semibold text-[#18282A] text-right" data-testid="detail-hotel-name">
+                          {parsedPickup.hotelName}
+                        </dd>
+                      </div>
+                    )}
+                    {parsedPickup.roomNumber && (
+                      <div className="flex items-center justify-between gap-2">
+                        <dt className="text-[#74818A]">Hotel Room Number</dt>
+                        <dd className="font-semibold text-[#18282A] text-right" data-testid="detail-room-number">
+                          {parsedPickup.roomNumber}
+                        </dd>
+                      </div>
+                    )}
+                    {pickupPointDisplay && (
+                      <div className="flex items-center justify-between gap-2">
+                        <dt className="text-[#74818A]">Pickup Point / Location</dt>
+                        <dd className="font-medium text-[#18282A] text-right" data-testid="detail-pickup-point">
+                          {pickupPointDisplay}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                )}
+
+                {parsedNotes.specialRequests ? (
+                  <div className="rounded-lg bg-[#F8FAFB] p-3 text-xs text-[#18282A] border border-[#EEF2F3] whitespace-pre-wrap">
+                    <span className="block text-[11px] font-semibold text-[#74818A] mb-1">
+                      Additional Requests
+                    </span>
+                    {parsedNotes.specialRequests}
+                  </div>
+                ) : !parsedPickup.hotelName && !pickupPointDisplay ? (
+                  <p className="text-xs text-[#74818A] italic">
+                    No special requests or custom pickup notes provided.
+                  </p>
+                ) : null}
+              </div>
             </div>
           </div>
 
           {/* G. Payment Summary */}
-          <div className="rounded-xl border border-[#E5EAED] bg-[#FAFCFD] p-6">
+          <div id="payment-section" className="rounded-xl border border-[#E5EAED] bg-[#FAFCFD] p-6">
             <h3 className="font-outfit text-sm font-bold text-[#18282A] flex items-center justify-between border-b border-[#EEF2F3] pb-3">
               <span className="flex items-center gap-2">
                 <CreditCard className="h-4 w-4 text-[#176779]" />
@@ -478,11 +634,18 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
               </div>
 
               {isPayable && (
-                <div className="flex items-center gap-2">
-                  <StripePaymentButton
+                <div className="w-full sm:w-auto">
+                  <CustomerOmisePaymentButton
                     bookingId={booking.id}
-                    amount={booking.finalPrice}
+                    amount={outstandingBalance}
                     currency={currency}
+                    defaultOpen={
+                      typeof window !== "undefined" &&
+                      new URLSearchParams(window.location.search).get("pay") === "1"
+                    }
+                    onPaymentSuccess={() => {
+                      void refetch();
+                    }}
                   />
                 </div>
               )}

@@ -17,7 +17,9 @@ export interface PaginatedResult<T> {
 export interface CustomerBookingTour {
   id: string;
   name: string;
+  description?: string | null;
   type: string;
+  media?: { secureUrl?: string; url?: string }[];
 }
 
 export interface CustomerBookingAvailability {
@@ -51,10 +53,41 @@ export interface CustomerBookingRecord {
   currency?: string;
   basePrice: number;
   finalPrice: number;
+  paidAmount?: number;
+  outstandingBalance?: number;
+  packageId?: string | null;
+  packageQuantity?: number;
+  packagePriceSnapshot?: number | null;
+  timeSlotId?: string | null;
+  departureTime?: string | null;
+  pickupZoneId?: string | null;
+  pickupLocation?: string | null;
+  pickupSurcharge?: number;
+  taxAmount?: number;
   notes: string | null;
   createdAt: string;
   updatedAt: string;
   service: CustomerBookingTour;
+  package?: {
+    id: string;
+    name: string;
+    durationMinutes: number;
+    boatSize?: string | null;
+    maxCapacity: number;
+    sellingPrice: number;
+    currency: string;
+  } | null;
+  timeSlot?: {
+    id: string;
+    name: string;
+    departureTime: string;
+  } | null;
+  pickupZone?: {
+    id: string;
+    zoneName: string;
+    morningPickupTime?: string | null;
+    afternoonPickupTime?: string | null;
+  } | null;
   availability: CustomerBookingAvailability | null;
   payments?: CustomerBookingPayment[];
   /** Agent-only fields intentionally omitted: commission, proposedPrice, priceApproval, customer, agentId */
@@ -97,6 +130,8 @@ export interface CreateCustomerBookingData {
   currency: string;
   basePrice: number;
   finalPrice: number;
+  paidAmount?: number;
+  outstandingBalance?: number;
   status: string;
   paymentStatus?: string;
   notes?: string | null;
