@@ -412,6 +412,52 @@ describe("CheckoutPage", () => {
     const datePickerTrigger = screen.getByTestId("checkout-date-input");
     expect(datePickerTrigger).toBeInTheDocument();
   });
+
+  it("renders mandatory hotel name, room number, and pickup point for standard tours without pickupZones and blocks submission until completed", async () => {
+    const store = createMockStore({
+      id: "cust-1",
+      email: "traveler@example.com",
+      name: "John Traveler",
+      role: "customer",
+    });
+
+    render(
+      <Provider store={store}>
+        <CheckoutPage />
+      </Provider>
+    );
+
+    await screen.findByText("Phi Phi Island Luxury Day Tour");
+
+    expect(screen.getByTestId("standard-hotel-pickup-card")).toBeInTheDocument();
+    const hotelInput = screen.getByTestId("checkout-hotel-name-input");
+    const roomInput = screen.getByTestId("checkout-room-number-input");
+    const pickupPointInput = screen.getByTestId("checkout-pickup-point-input");
+    expect(hotelInput).toBeInTheDocument();
+    expect(roomInput).toBeInTheDocument();
+    expect(pickupPointInput).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText(/\+66 81 234 5678/i), {
+      target: { value: "+66812345678" },
+    });
+
+    // Submit with hotel name, room number, and pickup point missing
+    fireEvent.click(screen.getByRole("button", { name: /Pay/i }));
+    const alert = await screen.findByTestId("checkout-error-alert");
+    expect(alert).toHaveTextContent(/Hotel Name, Room Number, Pickup Point \/ Location/i);
+    expect(screen.getByText(/Pickup Point \/ Location is required for driver pickup/i)).toBeInTheDocument();
+
+    // Fill hotel name and room number only -> still blocked by missing Pickup Point / Location
+    fireEvent.change(hotelInput, { target: { value: "Grand Mercure Patong" } });
+    fireEvent.change(roomInput, { target: { value: "402" } });
+    fireEvent.click(screen.getByRole("button", { name: /Pay/i }));
+    const alertMissingPickup = await screen.findByTestId("checkout-error-alert");
+    expect(alertMissingPickup).toHaveTextContent(/Pickup Point \/ Location/i);
+
+    // Fill Pickup Point / Location -> inline error clears
+    fireEvent.change(pickupPointInput, { target: { value: "Main Lobby" } });
+    expect(screen.queryByText(/Pickup Point \/ Location is required for driver pickup/i)).not.toBeInTheDocument();
+  });
 });
 
 describe("CheckoutPage Route Guard - Affiliate Exclusivity", () => {
