@@ -1093,9 +1093,9 @@ function CheckoutContent() {
                               className="mt-3 pt-3 border-t border-[#176779]/20 space-y-2"
                               onClick={(e) => e.stopPropagation()}
                             >
-                              <div className="flex items-center justify-between gap-2 text-xs">
-                                <span className="font-medium text-[#18282A]">Qty</span>
-                                <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <span className="font-medium text-[#18282A] min-w-0">Number of Jet Skis</span>
+                                <div className="flex items-center gap-2 shrink-0">
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -1134,11 +1134,14 @@ function CheckoutContent() {
                                   </button>
                                 </div>
                               </div>
-                              <div className="flex items-center justify-between gap-2 text-xs">
-                                <span className="font-medium text-[#18282A]">
-                                  Riders <span className="text-[10px] text-[#74818A]">(max {entryMaxRiders})</span>
-                                </span>
-                                <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div className="min-w-0">
+                                  <span className="font-medium text-[#18282A] block">Number of Riders</span>
+                                  <span className="text-[10px] text-[#74818A] block">
+                                    Maximum capacity: {entryMaxRiders} rider{entryMaxRiders > 1 ? "s" : ""}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
                                   <button
                                     type="button"
                                     onClick={() =>
