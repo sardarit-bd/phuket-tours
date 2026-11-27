@@ -4,9 +4,9 @@ import { render, screen } from "@testing-library/react";
 import { Footer } from "./footer";
 
 describe("Footer component", () => {
-  it("renders the official PhuketTours logo", () => {
+  it("renders the official Discover Phuket Tours logo", () => {
     render(<Footer />);
-    const logo = screen.getByRole("img", { name: /phukettours/i });
+    const logo = screen.getByRole("img", { name: /discover phuket tours/i });
     expect(logo).toBeInTheDocument();
   });
 
@@ -48,7 +48,7 @@ describe("Footer component", () => {
   it("renders the bottom copyright and legal links without Cookies", () => {
     render(<Footer />);
     expect(
-      screen.getByText(/© 2026 phuket tours\. all rights reserved\./i)
+      screen.getByText(/© 2026 discover phuket tours\. all rights reserved\./i)
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Terms & Conditions" })).toHaveAttribute(
       "href",

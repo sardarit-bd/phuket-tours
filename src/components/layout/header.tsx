@@ -161,19 +161,19 @@ export function Header() {
   return (
     <header className="sticky top-0 z-50 w-full border-b border-[#E5EAED] bg-white shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-all">
       <Container className="max-w-[1320px] lg:px-0 flex h-[var(--navbar-height,5rem)] items-center justify-between">
-        {/* Left: Official PhuketTours Logo */}
+        {/* Left: Official Discover Phuket Tours Logo */}
         <Link
           href="/"
           className="inline-flex items-center shrink-0 transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
-          aria-label="PhuketTours Homepage"
+          aria-label="Discover Phuket Tours Homepage"
         >
           <Image
-            src="/images/logo/Logo.png"
-            alt="PhuketTours"
-            width={173}
-            height={40}
+            src="/images/logo/Discover-PhuketTours-Logo.png"
+            alt="Discover Phuket Tours"
+            width={208}
+            height={48}
             priority
-            className="h-9 w-auto sm:h-10 object-contain"
+            className="h-11 w-auto sm:h-12 object-contain"
           />
         </Link>
 

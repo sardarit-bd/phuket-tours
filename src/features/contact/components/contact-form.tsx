@@ -58,8 +58,28 @@ export function ContactForm() {
     setErrors({});
 
     try {
-      // Direct inquiry simulation / placeholder API
-      await new Promise((resolve) => setTimeout(resolve, 800));
+      const apiBase = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1").replace(/\/$/, "");
+      const response = await fetch(`${apiBase}/contact`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          message: message.trim(),
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data?.success === false) {
+        setErrors({
+          general:
+            typeof data?.message === "string" && data.message.trim()
+              ? data.message
+              : "Unable to deliver your message right now. Please try again or contact us via direct email.",
+        });
+        return;
+      }
+
       setIsSuccess(true);
       setName("");
       setEmail("");
@@ -91,6 +111,7 @@ export function ContactForm() {
       {errors.general && (
         <ErrorAlert
           className="mt-4"
+          title="Message Could Not Be Sent"
           description={errors.general}
         />
       )}

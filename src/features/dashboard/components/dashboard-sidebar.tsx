@@ -105,7 +105,7 @@ export function DashboardSidebar({
           aria-label="PhuketTours Dashboard Home"
         >
           <Image
-            src="/images/logo/Logo.png"
+            src="/images/logo/Discover-PhuketTours-Logo.png"
             alt="PhuketTours"
             width={140}
             height={32}

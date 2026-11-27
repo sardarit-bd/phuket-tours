@@ -2,13 +2,14 @@ import { Container } from "@/components/layout/container";
 import { SectionHeader } from "@/components/shared/section-header";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowLeft, Phone, Mail, MapPin, Clock } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { ContactForm } from "@/features/contact/components/contact-form";
 
 export const metadata = {
   title: "Contact Us",
-  description: "Get in touch with the PhuketTours support team for custom charters and bookings.",
+  description: "Get in touch with the Discover Phuket Tours support team for custom charters and bookings.",
 };
 
 export default function ContactPage() {
@@ -53,6 +54,24 @@ export default function ContactPage() {
                   <Clock className="h-4 w-4 text-primary" />
                   <span className="text-muted-foreground">{siteConfig.contact.hours}</span>
                 </div>
+              </div>
+            </div>
+
+            {/* QBIC Travel Group Affiliation */}
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-xs flex flex-col sm:flex-row sm:items-center gap-4">
+              <div className="shrink-0">
+                <Image
+                  src="/images/logo/qbic-travel.png"
+                  alt="QBIC Travel Group"
+                  width={160}
+                  height={48}
+                  className="h-10 w-auto object-contain"
+                />
+              </div>
+              <div className="sm:border-l sm:border-border sm:pl-4">
+                <p className="text-sm font-semibold text-foreground">
+                  Part of the QBIC Travel Group
+                </p>
               </div>
             </div>
           </div>

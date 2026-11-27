@@ -37,7 +37,7 @@ export default function SignUpPage() {
               aria-label="PhuketTours Homepage"
             >
               <Image
-                src="/images/logo/Logo.png"
+                src="/images/logo/Discover-PhuketTours-Logo.png"
                 alt="PhuketTours"
                 width={160}
                 height={37}
