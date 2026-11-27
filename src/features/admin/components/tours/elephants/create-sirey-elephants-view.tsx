@@ -614,8 +614,8 @@ export function CreateSireyElephantsView({
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFB] py-4 sm:py-6 px-1 sm:px-2 lg:px-4" data-testid="create-sirey-elephants-page">
-      <div className="mx-auto w-full max-w-[1500px] space-y-6">
+    <div className="min-h-screen bg-[#F8FAFB] py-6 px-3 sm:px-6 lg:px-8" data-testid="create-sirey-elephants-page">
+      <div className="mx-auto max-w-5xl space-y-6">
         <div className="flex items-center justify-between">
           <Link
             href={toursHome}
@@ -642,17 +642,18 @@ export function CreateSireyElephantsView({
 
         <div className="sticky top-16 z-20 -mx-1 sm:-mx-2 lg:-mx-4 px-1 sm:px-2 lg:px-4 py-2 bg-[#F8FAFB]/95 backdrop-blur-xs">
           <WizardStepper
+            steps={ELEPHANT_WIZARD_STEPS}
             currentStep={currentStep}
-            highestStepReached={highestStepReached}
+            highestStepReached={isEditMode ? ELEPHANT_WIZARD_STEPS.length : highestStepReached}
             completedSteps={completedSteps}
             onSelectStep={(step) => {
-              if (canNavigateToStep(step)) {
+              if (isEditMode || canNavigateToStep(step)) {
                 setCurrentStep(step);
                 setHighestStepReached((prev) => Math.max(prev, step));
                 window.scrollTo({ top: 0, behavior: "smooth" });
               }
             }}
-            canNavigateToStep={canNavigateToStep}
+            canNavigateToStep={(step) => (isEditMode ? true : canNavigateToStep(step))}
           />
         </div>
 
@@ -660,9 +661,9 @@ export function CreateSireyElephantsView({
           <ErrorAlert title="Unable to Save Sanctuary Package" description={submitError} />
         )}
 
-        {/* Main Two-Column Layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start">
-          <div className="lg:col-span-7 xl:col-span-7 space-y-6">
+        {/* Full-Width Single-Column Form Layout */}
+        <div className="space-y-6">
+          <div className="w-full space-y-6">
             {/* Step 1: Sanctuary Info */}
             {currentStep === 1 && (
               <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-4">
@@ -674,7 +675,7 @@ export function CreateSireyElephantsView({
                   data={basicInfo}
                   onChange={(updates) => setBasicInfo((prev) => ({ ...prev, ...updates }))}
                   errors={{}}
-                  isEditMode={false}
+                  isEditMode={isEditMode}
                 />
               </div>
             )}
@@ -980,22 +981,11 @@ export function CreateSireyElephantsView({
               onNext={handleNext}
               onSaveDraft={() => handleSave("DRAFT")}
               onPublish={() => handleSave("PUBLISHED")}
+              isEditMode={isEditMode}
               isNextDisabled={!currentStepValidation.isValid}
               nextDisabledReason={currentStepValidation.reason}
               isSubmitting={isSubmitting}
               onCancel={() => router.push(toursHome)}
-            />
-          </div>
-
-          {/* Right Column: Live Customer Preview */}
-          <div className="hidden lg:block lg:col-span-5 xl:col-span-5 sticky top-36">
-            <SireyElephantsLivePreview
-              basicInfo={basicInfo}
-              pricing={pricing}
-              programs={programs}
-              itinerary={itinerary}
-              availability={availability}
-              media={media}
             />
           </div>
         </div>
