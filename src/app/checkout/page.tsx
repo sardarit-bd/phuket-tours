@@ -184,6 +184,9 @@ function CheckoutContent() {
   );
   const [selectedPackageId, setSelectedPackageId] = useState<string>("");
   const [packageQuantity, setPackageQuantity] = useState<number>(1);
+  const [selectedJetskiModels, setSelectedJetskiModels] = useState<
+    Record<string, { quantity: number; riders: number }>
+  >({});
   const effectivePackageQuantity = isJetskiTour ? packageQuantity : 1;
   const [selectedTimeSlotId, setSelectedTimeSlotId] = useState<string>("");
   const [selectedPickupZoneId, setSelectedPickupZoneId] = useState<string>("");
@@ -198,7 +201,12 @@ function CheckoutContent() {
   React.useEffect(() => {
     if (tour?.packages && tour.packages.length > 0 && !selectedPackageId) {
       const firstActive = tour.packages.find((p) => p.isActive) || tour.packages[0];
-      if (firstActive) setSelectedPackageId(firstActive.id);
+      if (firstActive) {
+        setSelectedPackageId(firstActive.id);
+        setSelectedJetskiModels((prev) =>
+          Object.keys(prev).length === 0 ? { [firstActive.id]: { quantity: 1, riders: 1 } } : prev
+        );
+      }
     }
     if (tour?.timeSlots && tour.timeSlots.length > 0 && !selectedTimeSlotId) {
       const firstActive = tour.timeSlots.find((s) => s.isActive) || tour.timeSlots[0];
@@ -349,18 +357,92 @@ function CheckoutContent() {
     return selectedZone?.morningPierArrival || "08:30 AM";
   }, [selectedZone, isAfternoonSession]);
 
+  const selectedMultiModels = useMemo(() => {
+    if (!isJetskiTour || !tour?.packages) return [];
+    return tour.packages
+      .filter((p) => Boolean(selectedJetskiModels[p.id]))
+      .map((p) => {
+        const entry = selectedJetskiModels[p.id];
+        const qty = Math.max(1, Math.min(20, entry.quantity));
+        const maxRiders = (p.maxCapacity || 2) * qty;
+        const riders = Math.max(1, Math.min(maxRiders, entry.riders));
+        return {
+          packageId: p.id,
+          name: p.name,
+          unitPrice: p.sellingPrice,
+          currency: p.currency || currency,
+          quantity: qty,
+          riders,
+          maxCapacity: p.maxCapacity || 2,
+          subtotal: Math.round(p.sellingPrice * qty * 100) / 100,
+        };
+      });
+  }, [isJetskiTour, tour?.packages, selectedJetskiModels, currency]);
+
+  const isMultiModelSelection = isJetskiTour && selectedMultiModels.length > 1;
+  const totalMultiQuantity = useMemo(
+    () => selectedMultiModels.reduce((sum, m) => sum + m.quantity, 0),
+    [selectedMultiModels]
+  );
+  const totalMultiRiders = useMemo(
+    () => selectedMultiModels.reduce((sum, m) => sum + m.riders, 0),
+    [selectedMultiModels]
+  );
+  const multiModelSubtotal = useMemo(
+    () => Math.round(selectedMultiModels.reduce((sum, m) => sum + m.subtotal, 0) * 100) / 100,
+    [selectedMultiModels]
+  );
+
   const pickupSurcharge = useMemo(() => {
     if (!selectedZone) return 0;
     if (isPrivateTransfer) {
       return selectedZone.hasPrivateTransfer ? (selectedZone.privateTransferCharge ?? 1600) : 0;
     }
     if (selectedZone.surchargeUnit === "PER_PERSON") {
-      return selectedZone.surchargeAmount * (adults + children + infants);
+      const paxCount =
+        isJetskiTour && selectedMultiModels.length > 0
+          ? totalMultiRiders
+          : adults + children + infants;
+      return selectedZone.surchargeAmount * paxCount;
     }
     return selectedZone.surchargeAmount;
-  }, [selectedZone, isPrivateTransfer, adults, children, infants]);
+  }, [selectedZone, isPrivateTransfer, isJetskiTour, selectedMultiModels.length, totalMultiRiders, adults, children, infants]);
+
+  const toggleJetskiModel = (pkgId: string) => {
+    setSelectedJetskiModels((prev) => {
+      const exists = Boolean(prev[pkgId]);
+      if (exists) {
+        const keys = Object.keys(prev);
+        if (keys.length <= 1) return prev; // keep at least 1 selected
+        const next = { ...prev };
+        delete next[pkgId];
+        const firstRemaining = Object.keys(next)[0];
+        if (firstRemaining) setSelectedPackageId(firstRemaining);
+        return next;
+      }
+      setSelectedPackageId(pkgId);
+      return { ...prev, [pkgId]: { quantity: 1, riders: 1 } };
+    });
+  };
+
+  const updateJetskiModelEntry = (
+    pkgId: string,
+    maxPerUnit: number,
+    updater: (cur: { quantity: number; riders: number }) => { quantity: number; riders: number }
+  ) => {
+    setSelectedJetskiModels((prev) => {
+      const cur = prev[pkgId] || { quantity: 1, riders: 1 };
+      const raw = updater(cur);
+      const quantity = Math.max(1, Math.min(20, raw.quantity));
+      const riders = Math.max(1, Math.min(maxPerUnit * quantity, raw.riders));
+      return { ...prev, [pkgId]: { quantity, riders } };
+    });
+  };
 
   const totalCalculatedPrice = useMemo(() => {
+    if (isJetskiTour && selectedMultiModels.length > 0) {
+      return Math.round((multiModelSubtotal + pickupSurcharge) * 100) / 100;
+    }
     if (isPackageTour && selectedPackage) {
       return Math.round((selectedPackage.sellingPrice * effectivePackageQuantity + pickupSurcharge) * 100) / 100;
     }
@@ -374,6 +456,9 @@ function CheckoutContent() {
       ) / 100
     );
   }, [
+    isJetskiTour,
+    selectedMultiModels.length,
+    multiModelSubtotal,
     isPackageTour,
     selectedPackage,
     effectivePackageQuantity,
@@ -550,8 +635,18 @@ function CheckoutContent() {
         const agentBookingRes = await createAgentBooking({
           customerId: resolvedCustomerId,
           serviceId: tour!.id,
-          packageId: isPackageTour && selectedPackageId ? selectedPackageId : undefined,
-          packageQuantity: isJetskiTour ? packageQuantity : undefined,
+          packageId: isPackageTour
+            ? (isJetskiTour && selectedMultiModels[0] ? selectedMultiModels[0].packageId : selectedPackageId || undefined)
+            : undefined,
+          packageQuantity: isJetskiTour ? totalMultiQuantity : undefined,
+          packageItems:
+            isJetskiTour && selectedMultiModels.length > 0
+              ? selectedMultiModels.map((m) => ({
+                  packageId: m.packageId,
+                  quantity: m.quantity,
+                  riders: m.riders,
+                }))
+              : undefined,
           timeSlotId: selectedTimeSlotId || undefined,
           pickupZoneId: selectedPickupZoneId || undefined,
           pickupLocation: pickupLocationCombined,
@@ -617,8 +712,18 @@ function CheckoutContent() {
             phone: phone.trim() || null,
           },
           serviceId: tour!.id,
-          packageId: isPackageTour && selectedPackageId ? selectedPackageId : undefined,
-          packageQuantity: isJetskiTour ? packageQuantity : undefined,
+          packageId: isPackageTour
+            ? (isJetskiTour && selectedMultiModels[0] ? selectedMultiModels[0].packageId : selectedPackageId || undefined)
+            : undefined,
+          packageQuantity: isJetskiTour ? totalMultiQuantity : undefined,
+          packageItems:
+            isJetskiTour && selectedMultiModels.length > 0
+              ? selectedMultiModels.map((m) => ({
+                  packageId: m.packageId,
+                  quantity: m.quantity,
+                  riders: m.riders,
+                }))
+              : undefined,
           timeSlotId: selectedTimeSlotId || undefined,
           pickupZoneId: selectedPickupZoneId || undefined,
           pickupLocation: pickupLocationCombined,
@@ -668,8 +773,18 @@ function CheckoutContent() {
         const bookingRes = await createCustomerBooking({
           customerId: currentUser!.id,
           serviceId: tour!.id,
-          packageId: isPackageTour && selectedPackageId ? selectedPackageId : undefined,
-          packageQuantity: isJetskiTour ? packageQuantity : undefined,
+          packageId: isPackageTour
+            ? (isJetskiTour && selectedMultiModels[0] ? selectedMultiModels[0].packageId : selectedPackageId || undefined)
+            : undefined,
+          packageQuantity: isJetskiTour ? totalMultiQuantity : undefined,
+          packageItems:
+            isJetskiTour && selectedMultiModels.length > 0
+              ? selectedMultiModels.map((m) => ({
+                  packageId: m.packageId,
+                  quantity: m.quantity,
+                  riders: m.riders,
+                }))
+              : undefined,
           timeSlotId: selectedTimeSlotId || undefined,
           pickupZoneId: selectedPickupZoneId || undefined,
           pickupLocation: pickupLocationCombined,
@@ -935,11 +1050,17 @@ function CheckoutContent() {
 
                   <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {tour.packages.map((pkg) => {
-                      const isSelected = selectedPackage?.id === pkg.id;
+                      const multiEntry = selectedJetskiModels[pkg.id];
+                      const isSelected = isJetski ? Boolean(multiEntry) : selectedPackage?.id === pkg.id;
+                      const entryQty = multiEntry?.quantity ?? 1;
+                      const entryRiders = multiEntry?.riders ?? 1;
+                      const entryMaxRiders = (pkg.maxCapacity || 2) * entryQty;
+
                       return (
                         <div
                           key={pkg.id}
-                          onClick={() => setSelectedPackageId(pkg.id)}
+                          onClick={() => (isJetski ? toggleJetskiModel(pkg.id) : setSelectedPackageId(pkg.id))}
+                          data-testid={`package-card-${pkg.id}`}
                           className={`rounded-xl border p-4 cursor-pointer transition-all ${
                             isSelected
                               ? "border-[#176779] bg-[#E8F8F5]/30 ring-1 ring-[#176779]"
@@ -947,72 +1068,140 @@ function CheckoutContent() {
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <div>
+                            <div className="min-w-0">
                               <span className="text-xs font-bold text-[#18282A] block">{pkg.name}</span>
-                              <span className="text-[11px] text-[#74818A] flex items-center gap-2 mt-1">
+                              <span className="text-[11px] text-[#74818A] flex flex-wrap items-center gap-1.5 mt-1">
                                 <span>Duration: {pkg.durationMinutes} min</span>
                                 <span>•</span>
                                 <span>Max {pkg.maxCapacity} {isJetski ? "Riders" : "Pax"}</span>
                               </span>
                             </div>
-                            <span className="text-xs font-bold text-[#176779]">
-                              {formatPrice(pkg.sellingPrice, pkg.currency || currency)}
-                            </span>
+                            <div className="text-right shrink-0">
+                              <span className="text-xs font-bold text-[#176779] block">
+                                {formatPrice(pkg.sellingPrice, pkg.currency || currency)}
+                              </span>
+                              {isJetski && (
+                                <span className={`text-[10px] font-semibold ${isSelected ? "text-[#176779]" : "text-[#8A9A9C]"}`}>
+                                  {isSelected ? "Selected" : "+ Add"}
+                                </span>
+                              )}
+                            </div>
                           </div>
+
+                          {isJetski && isSelected && (
+                            <div
+                              className="mt-3 pt-3 border-t border-[#176779]/20 space-y-2"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <div className="flex items-center justify-between gap-2 text-xs">
+                                <span className="font-medium text-[#18282A]">Qty</span>
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateJetskiModelEntry(pkg.id, pkg.maxCapacity || 2, (c) => ({
+                                        ...c,
+                                        quantity: c.quantity - 1,
+                                      }))
+                                    }
+                                    disabled={entryQty <= 1}
+                                    className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-[#18282A] disabled:opacity-40 cursor-pointer"
+                                    data-testid={selectedMultiModels.length === 1 ? "jetski-quantity-decrement" : `model-qty-dec-${pkg.id}`}
+                                    aria-label={`Decrease quantity for ${pkg.name}`}
+                                  >
+                                    -
+                                  </button>
+                                  <span
+                                    className="font-bold min-w-[20px] text-center"
+                                    data-testid={selectedMultiModels.length === 1 ? "jetski-quantity-count" : `model-qty-${pkg.id}`}
+                                  >
+                                    {entryQty}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateJetskiModelEntry(pkg.id, pkg.maxCapacity || 2, (c) => ({
+                                        ...c,
+                                        quantity: c.quantity + 1,
+                                      }))
+                                    }
+                                    disabled={entryQty >= 20}
+                                    className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-[#18282A] disabled:opacity-40 cursor-pointer"
+                                    data-testid={selectedMultiModels.length === 1 ? "jetski-quantity-increment" : `model-qty-inc-${pkg.id}`}
+                                    aria-label={`Increase quantity for ${pkg.name}`}
+                                  >
+                                    +
+                                  </button>
+                                </div>
+                              </div>
+                              <div className="flex items-center justify-between gap-2 text-xs">
+                                <span className="font-medium text-[#18282A]">
+                                  Riders <span className="text-[10px] text-[#74818A]">(max {entryMaxRiders})</span>
+                                </span>
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateJetskiModelEntry(pkg.id, pkg.maxCapacity || 2, (c) => ({
+                                        ...c,
+                                        riders: c.riders - 1,
+                                      }))
+                                    }
+                                    disabled={entryRiders <= 1}
+                                    className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-[#18282A] disabled:opacity-40 cursor-pointer"
+                                    data-testid={selectedMultiModels.length === 1 ? "passengers-decrement" : `model-riders-dec-${pkg.id}`}
+                                    aria-label={`Decrease riders for ${pkg.name}`}
+                                  >
+                                    -
+                                  </button>
+                                  <span
+                                    className="font-bold min-w-[20px] text-center"
+                                    data-testid={selectedMultiModels.length === 1 ? "passengers-count" : `model-riders-${pkg.id}`}
+                                  >
+                                    {entryRiders}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateJetskiModelEntry(pkg.id, pkg.maxCapacity || 2, (c) => ({
+                                        ...c,
+                                        riders: c.riders + 1,
+                                      }))
+                                    }
+                                    disabled={entryRiders >= entryMaxRiders}
+                                    className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-[#18282A] disabled:opacity-40 cursor-pointer"
+                                    data-testid={selectedMultiModels.length === 1 ? "passengers-increment" : `model-riders-inc-${pkg.id}`}
+                                    aria-label={`Increase riders for ${pkg.name}`}
+                                  >
+                                    +
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       );
                     })}
                   </div>
 
-                  {/* Jet Ski Quantity Selector (Jet Ski tours only) */}
-                  {isJetski && (
-                    <div className="mt-4 pt-4 border-t border-[#EEF2F3]">
-                      <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-4">
-                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                          <div>
-                            <span className="text-sm font-semibold text-[#18282A] block">
-                              Number of Jet Skis
-                            </span>
-                            <span className="text-xs text-[#74818A] block mt-0.5">
-                              {selectedPackage
-                                ? `${formatPrice(selectedPackage.sellingPrice, selectedPackage.currency || currency)} per Jet Ski`
-                                : "Select how many Jet Skis you need"}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-3">
-                            <button
-                              type="button"
-                              onClick={() => setPackageQuantity((q) => Math.max(1, q - 1))}
-                              disabled={packageQuantity <= 1}
-                              className="h-9 w-9 rounded-xl border border-[#E5EAED] bg-white font-bold text-sm text-[#18282A] hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center transition-colors shadow-2xs"
-                              data-testid="jetski-quantity-decrement"
-                              aria-label="Decrease jet ski quantity"
-                            >
-                              -
-                            </button>
-                            <span
-                              className="text-base font-bold text-[#18282A] min-w-[32px] text-center"
-                              data-testid="jetski-quantity-count"
-                            >
-                              {packageQuantity}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => setPackageQuantity((q) => Math.min(20, q + 1))}
-                              disabled={packageQuantity >= 20}
-                              className="h-9 w-9 rounded-xl border border-[#E5EAED] bg-white font-bold text-sm text-[#18282A] hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center transition-colors shadow-2xs"
-                              data-testid="jetski-quantity-increment"
-                              aria-label="Increase jet ski quantity"
-                            >
-                              +
-                            </button>
-                          </div>
-                        </div>
-                      </div>
+                  {/* Read-only Combined Totals Summary for Jet Ski (replaces legacy global controls) */}
+                  {isJetski && selectedMultiModels.length > 0 && (
+                    <div
+                      className="mt-4 pt-3 border-t border-[#EEF2F3] flex flex-wrap items-center justify-between gap-2 text-xs text-[#5C6C6E]"
+                      data-testid="jetski-combined-totals"
+                    >
+                      <span>
+                        Selected: <strong className="text-[#18282A]">{totalMultiQuantity} Jet Ski{totalMultiQuantity > 1 ? "s" : ""}</strong> •{" "}
+                        <strong className="text-[#18282A]">{totalMultiRiders} Rider{totalMultiRiders > 1 ? "s" : ""}</strong>
+                      </span>
+                      <span className="font-bold text-[#176779]" data-testid="package-subtotal-price">
+                        {formatPrice(multiModelSubtotal, currency)}
+                      </span>
                     </div>
                   )}
 
-                  {/* Passenger / Rider Count Selection for Selected Package */}
+                  {/* Passenger Count Selection for Non-Jet Ski Package Tours (e.g. AquaThrill) */}
+                  {!isJetski && (
                   <div className="mt-4 pt-4 border-t border-[#EEF2F3]">
                     <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-4">
                       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -1072,13 +1261,12 @@ function CheckoutContent() {
                       <p className="text-[11px] text-[#0E7A67] font-medium mt-3 pt-2.5 border-t border-[#EEF2F3] flex items-center gap-1.5">
                         <Sparkles className="h-3.5 w-3.5 shrink-0" />
                         <span>
-                          {isJetski
-                            ? "Vehicle-based rate includes the full jet ski for your party. Rider count is for safety and weight capacity."
-                            : "Private charter pricing includes the entire boat for your party. Passenger count is for safety and vessel capacity."}
+                          Private charter pricing includes the entire boat for your party. Passenger count is for safety and vessel capacity.
                         </span>
                       </p>
                     </div>
                   </div>
+                  )}
                 </div>
               );
             })()}
@@ -1799,7 +1987,38 @@ function CheckoutContent() {
 
               {/* Line items pricing breakdown */}
               <div className="mt-5 space-y-2.5 border-t border-[#EEF2F3] pt-4 text-xs">
-                {isPackageTour && selectedPackage ? (
+                {isJetskiTour && selectedMultiModels.length > 0 ? (
+                  <>
+                    <div className="space-y-1.5" data-testid="multi-model-summary">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#74818A] block">
+                        Selected Jet Ski Models ({totalMultiQuantity} total • {totalMultiRiders} riders)
+                      </span>
+                      {selectedMultiModels.map((m) => (
+                        <div key={m.packageId} className="flex items-start justify-between gap-2 text-[#74818A]">
+                          <span className="min-w-0">
+                            {m.name} — {m.quantity} × {formatPrice(m.unitPrice, m.currency)}
+                            <span className="block text-[10px] text-[#8A9A9C]">
+                              {m.riders} rider{m.riders > 1 ? "s" : ""}
+                            </span>
+                          </span>
+                          <span className="font-medium text-[#18282A] shrink-0">
+                            {formatPrice(m.subtotal, m.currency)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    {pickupSurcharge > 0 && (
+                      <div className="flex items-center justify-between text-[#74818A]">
+                        <span>
+                          {isPrivateTransfer ? "Private Transfer Option" : `Transfer Surcharge (${selectedZone?.zoneName})`}
+                        </span>
+                        <span className="font-medium text-[#18282A]">
+                          +{formatPrice(pickupSurcharge, currency)}
+                        </span>
+                      </div>
+                    )}
+                  </>
+                ) : isPackageTour && selectedPackage ? (
                   <>
                     <div className="flex items-center justify-between text-[#74818A]">
                       <span>

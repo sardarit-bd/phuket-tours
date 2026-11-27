@@ -57,6 +57,7 @@ export interface CustomerBookingRecord {
   outstandingBalance?: number;
   packageId?: string | null;
   packageQuantity?: number;
+  packageItems?: Array<{ packageId: string; quantity: number; riders: number }>;
   packagePriceSnapshot?: number | null;
   timeSlotId?: string | null;
   departureTime?: string | null;
@@ -109,6 +110,7 @@ export interface CreateCustomerBookingInput {
   availabilityId?: string;
   packageId?: string;
   packageQuantity?: number;
+  packageItems?: Array<{ packageId: string; quantity: number; riders: number }>;
   timeSlotId?: string;
   pickupZoneId?: string;
   departureTime?: string;
@@ -151,6 +153,7 @@ export interface CreateGuestBookingInput {
   availabilityId?: string;
   packageId?: string;
   packageQuantity?: number;
+  packageItems?: Array<{ packageId: string; quantity: number; riders: number }>;
   timeSlotId?: string;
   pickupZoneId?: string;
   departureTime?: string;
