@@ -62,7 +62,7 @@ export function RecentBookingsTable({
       className="rounded-xl border border-[#E5EAED] bg-white p-5 shadow-xs sm:p-6"
     >
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="flex items-center gap-2">
             <ReceiptText className="h-5 w-5 text-[#2B9BA8]" />
@@ -102,7 +102,7 @@ export function RecentBookingsTable({
           />
         </div>
       ) : (
-        <div className="mt-4 overflow-x-auto">
+        <div className="mt-4 -mx-5 px-5 sm:mx-0 sm:px-0 overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead>
               <tr className="border-b border-[#E5EAED] bg-[#F8FAFB] text-[11px] font-semibold uppercase tracking-wider text-[#74818A]">

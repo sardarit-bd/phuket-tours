@@ -158,7 +158,7 @@ export default function AdminOverviewPage() {
         <ErrorAlert
           data-testid="admin-overview-global-error"
           description={
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <span>
                 One or more report queries encountered an issue. Metrics below show available data.
               </span>
@@ -166,7 +166,7 @@ export default function AdminOverviewPage() {
                 onClick={handleRefreshAll}
                 variant="outline"
                 size="sm"
-                className="shrink-0 border-destructive/30 bg-white text-xs text-destructive hover:bg-destructive/10"
+                className="shrink-0 self-start sm:self-auto border-red-300 bg-white text-xs text-red-700 hover:bg-red-50"
               >
                 Retry All
               </Button>
@@ -191,7 +191,7 @@ export default function AdminOverviewPage() {
       />
 
       {/* Analytics charts: Revenue Trend + Booking Volume */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         <RevenueTrendChart
           revenueData={revenueResponse?.data}
           currency={null}
@@ -208,7 +208,7 @@ export default function AdminOverviewPage() {
       </div>
 
       {/* Secondary analytics: status donut + service-level performance */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         <BookingStatusDonut
           bookingsData={bookingsResponse?.data}
           isLoading={isBookingsFetching}

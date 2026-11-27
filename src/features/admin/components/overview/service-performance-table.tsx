@@ -76,7 +76,7 @@ export function ServiceLevelPerformance({
       className="flex h-full flex-col rounded-xl border border-[#E5EAED] bg-white p-5 shadow-xs sm:p-6"
     >
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="flex items-center gap-2">
             <BarChart3 className="h-5 w-5 text-[#2B9BA8]" />

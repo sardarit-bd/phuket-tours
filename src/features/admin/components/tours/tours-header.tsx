@@ -23,8 +23,8 @@ export function ToursHeader({
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E8F6F8] text-[#176779]">
             <Compass className="h-5 w-5" />
           </div>
-          <div className="flex items-center gap-2">
-            <h1 className="font-outfit text-2xl font-bold tracking-tight text-[#18282A]">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-outfit text-xl sm:text-2xl font-bold tracking-tight text-[#18282A]">
               Tours Management
             </h1>
             {totalCount !== undefined && (
