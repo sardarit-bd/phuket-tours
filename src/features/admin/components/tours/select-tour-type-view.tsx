@@ -13,11 +13,13 @@ import {
   Sparkles,
   Layers,
   ChevronRight,
+  Bike,
+  Car,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export interface TourTypeCardItem {
-  id: "standard" | "aquathrill" | "jetski" | "sirey-elephants";
+  id: "standard" | "aquathrill" | "jetski" | "atv" | "buggy" | "sirey-elephants";
   title: string;
   badge: string;
   badgeBg: string;
@@ -95,6 +97,48 @@ export const TOUR_TYPE_CARDS: TourTypeCardItem[] = [
     iconColor: "text-sky-700",
     borderHover: "hover:border-sky-500 hover:ring-2 hover:ring-sky-500/20",
     accentBg: "group-hover:bg-sky-500",
+  },
+  {
+    id: "atv",
+    title: "ATV Package",
+    badge: "Off-Road Adventure",
+    badgeBg: "bg-orange-50",
+    badgeColor: "text-orange-700",
+    description:
+      "Guided ATV jungle & viewpoint tours with configurable vehicle models, rider/passenger/child pricing, pickup schedules, and transfer zones.",
+    route: "/dashboard/admin/tours/create-atv",
+    highlights: [
+      "Configurable ATV models & independent vehicle quantity",
+      "Flexible pricing (per vehicle, rider, passenger & child)",
+      "Zone-based pickup schedules & transfer surcharges",
+      "Collect Online or Payable-on-the-Day transfer options",
+    ],
+    icon: <Bike className="h-6 w-6" />,
+    iconBg: "bg-orange-50",
+    iconColor: "text-orange-700",
+    borderHover: "hover:border-orange-500 hover:ring-2 hover:ring-orange-500/20",
+    accentBg: "group-hover:bg-orange-500",
+  },
+  {
+    id: "buggy",
+    title: "Buggy Package",
+    badge: "600cc Off-Road",
+    badgeBg: "bg-indigo-50",
+    badgeColor: "text-indigo-700",
+    description:
+      "Off-road 600cc Buggy adventures with independent buggy quantity, configurable passenger/child pricing, pickup zones, and transfer policies.",
+    route: "/dashboard/admin/tours/create-buggy",
+    highlights: [
+      "Configurable Buggy models & passenger capacity",
+      "Flexible pricing modes (per vehicle, adult/child, role-based)",
+      "Custom pickup schedules & minimum passenger transfer rules",
+      "Collect Online or Payable-on-the-Day transfer options",
+    ],
+    icon: <Car className="h-6 w-6" />,
+    iconBg: "bg-indigo-50",
+    iconColor: "text-indigo-700",
+    borderHover: "hover:border-indigo-500 hover:ring-2 hover:ring-indigo-500/20",
+    accentBg: "group-hover:bg-indigo-500",
   },
   {
     id: "sirey-elephants",

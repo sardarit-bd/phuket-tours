@@ -16,12 +16,10 @@ describe("ExploreExperienceSection component", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders the See All Experience CTA linking to /experiences", () => {
+  it("does not render the removed See All Experience CTA", () => {
     render(<ExploreExperienceSection />);
 
-    const cta = screen.getByRole("link", { name: /see all experience/i });
-    expect(cta).toBeInTheDocument();
-    expect(cta).toHaveAttribute("href", "/experiences");
+    expect(screen.queryByRole("link", { name: /see all experience/i })).not.toBeInTheDocument();
   });
 
   it("renders all five experience cards in exact order", () => {

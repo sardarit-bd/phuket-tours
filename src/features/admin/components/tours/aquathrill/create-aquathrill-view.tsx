@@ -644,8 +644,8 @@ export function CreateAquathrillView({ tourId, isEditMode = false }: CreateAquat
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFB] py-4 sm:py-6 px-1 sm:px-2 lg:px-4" data-testid="create-aquathrill-page">
-      <div className="mx-auto w-full max-w-[1600px] space-y-6">
+    <div className="min-h-screen bg-[#F8FAFB] py-6 px-3 sm:px-6 lg:px-8" data-testid="create-aquathrill-page">
+      <div className="mx-auto max-w-5xl space-y-6">
         {/* Navigation Breadcrumb */}
         <div className="flex items-center justify-between">
           <Link
@@ -687,11 +687,12 @@ export function CreateAquathrillView({ tourId, isEditMode = false }: CreateAquat
         {/* Sticky Stepper Progress Bar Navigation (sticks below fixed DashboardTopbar h-16 = 64px) */}
         <div className="sticky top-16 z-20 -mx-1 sm:-mx-2 lg:-mx-4 px-1 sm:px-2 lg:px-4 py-2 bg-[#F8FAFB]/95 backdrop-blur-xs transition-all">
           <WizardStepper
+            steps={WIZARD_STEPS}
             currentStep={currentStep}
-            highestStepReached={highestStepReached}
+            highestStepReached={isEditMode ? WIZARD_STEPS.length : highestStepReached}
             completedSteps={completedSteps}
             onSelectStep={handleSelectStep}
-            canNavigateToStep={canNavigateToStep}
+            canNavigateToStep={(step) => (isEditMode ? true : canNavigateToStep(step))}
           />
         </div>
 
@@ -703,41 +704,9 @@ export function CreateAquathrillView({ tourId, isEditMode = false }: CreateAquat
           />
         )}
 
-        {/* Mobile Collapsible Preview */}
-        {isMobilePreviewOpen && (
-          <div className="lg:hidden rounded-2xl border border-[#E5EAED] bg-white p-4 shadow-sm">
-            <div className="flex items-center justify-between pb-3 border-b border-[#EEF2F3] mb-3">
-              <h3 className="font-outfit text-sm font-bold text-[#18282A] flex items-center gap-1.5">
-                <Eye className="h-4 w-4 text-[#176779]" />
-                Customer Live Preview
-              </h3>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setIsMobilePreviewOpen(false)}
-                className="text-xs h-6 px-2 text-[#74818A]"
-              >
-                Close
-              </Button>
-            </div>
-            <AquaThrillLivePreview
-              basicInfo={basicInfo}
-              pricing={pricing}
-              boats={boats}
-              sessions={sessions}
-              zones={zones}
-              itinerary={itinerary}
-              availability={availability}
-              media={media}
-            />
-          </div>
-        )}
-
-        {/* Main Two-Column Layout (Optimized: Form ~60% col-span-7, Preview ~40% col-span-5) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start">
-          {/* Left Column: Current Wizard Step Only (~60% width) */}
-          <div className="lg:col-span-7 xl:col-span-7 space-y-6">
+        {/* Full-Width Single-Column Form Layout */}
+        <div className="space-y-6">
+          <div className="w-full space-y-6">
             {/* Step 1: Tour Information */}
             {currentStep === 1 && (
               <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-4" data-testid="wizard-step-1-content">
@@ -929,24 +898,11 @@ export function CreateAquathrillView({ tourId, isEditMode = false }: CreateAquat
               onNext={handleNext}
               onSaveDraft={() => handleSave("DRAFT")}
               onPublish={() => handleSave("PUBLISHED")}
+              isEditMode={isEditMode}
               isNextDisabled={!currentStepValidation.isValid}
               nextDisabledReason={currentStepValidation.reason}
               isSubmitting={isSubmitting}
               onCancel={() => router.push(toursHome)}
-            />
-          </div>
-
-          {/* Right Column: Live Tour Preview (Desktop Sticky - sticks below topbar 64px + stepper ~90px = top-40) */}
-          <div className="hidden lg:block lg:col-span-5 xl:col-span-5 sticky top-36">
-            <AquaThrillLivePreview
-              basicInfo={basicInfo}
-              pricing={pricing}
-              boats={boats}
-              sessions={sessions}
-              zones={zones}
-              itinerary={itinerary}
-              availability={availability}
-              media={media}
             />
           </div>
         </div>

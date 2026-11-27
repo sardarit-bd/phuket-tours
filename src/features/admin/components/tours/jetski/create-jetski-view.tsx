@@ -31,7 +31,6 @@ import { MediaTab, type MediaFormData } from "../tour-editor/media-tab";
 import { WizardStepper, type WizardStepDef } from "../aquathrill/wizard-stepper";
 import { WizardNavigationFooter } from "../aquathrill/wizard-navigation-footer";
 import { JetskiModelSection, type JetskiModelItem } from "./jetski-model-section";
-import { JetskiLivePreview } from "./jetski-live-preview";
 import { JetskiReviewStep } from "./jetski-review-step";
 import { AquaThrillSessionZoneSection } from "../aquathrill/aquathrill-session-zone-section";
 import type {
@@ -601,8 +600,8 @@ export function CreateJetskiView({ tourId, isEditMode = false }: CreateJetskiVie
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFB] py-4 sm:py-6 px-1 sm:px-2 lg:px-4" data-testid="create-jetski-page">
-      <div className="mx-auto w-full max-w-[1500px] space-y-6">
+    <div className="min-h-screen bg-[#F8FAFB] py-6 px-3 sm:px-6 lg:px-8" data-testid="create-jetski-page">
+      <div className="mx-auto max-w-5xl space-y-6">
         <div className="flex items-center justify-between">
           <Link
             href={toursHome}
@@ -630,17 +629,18 @@ export function CreateJetskiView({ tourId, isEditMode = false }: CreateJetskiVie
         {/* Wizard Stepper Bar */}
         <div className="sticky top-16 z-20 -mx-1 sm:-mx-2 lg:-mx-4 px-1 sm:px-2 lg:px-4 py-2 bg-[#F8FAFB]/95 backdrop-blur-xs">
           <WizardStepper
+            steps={JETSKI_WIZARD_STEPS}
             currentStep={currentStep}
-            highestStepReached={highestStepReached}
+            highestStepReached={isEditMode ? JETSKI_WIZARD_STEPS.length : highestStepReached}
             completedSteps={completedSteps}
             onSelectStep={(step) => {
-              if (canNavigateToStep(step)) {
+              if (isEditMode || canNavigateToStep(step)) {
                 setCurrentStep(step);
                 setHighestStepReached((prev) => Math.max(prev, step));
                 window.scrollTo({ top: 0, behavior: "smooth" });
               }
             }}
-            canNavigateToStep={canNavigateToStep}
+            canNavigateToStep={(step) => (isEditMode ? true : canNavigateToStep(step))}
           />
         </div>
 
@@ -649,8 +649,8 @@ export function CreateJetskiView({ tourId, isEditMode = false }: CreateJetskiVie
         )}
 
         {/* Two-Column Layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start">
-          <div className="lg:col-span-7 xl:col-span-7 space-y-6">
+        <div className="space-y-6">
+          <div className="w-full space-y-6">
             {/* Step 1: Tour Information */}
             {currentStep === 1 && (
               <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-4" data-testid="wizard-step-1-content">
@@ -779,24 +779,11 @@ export function CreateJetskiView({ tourId, isEditMode = false }: CreateJetskiVie
               onNext={handleNext}
               onSaveDraft={() => handleSave("DRAFT")}
               onPublish={() => handleSave("PUBLISHED")}
+              isEditMode={isEditMode}
               isNextDisabled={!currentStepValidation.isValid}
               nextDisabledReason={currentStepValidation.reason}
               isSubmitting={isSubmitting}
               onCancel={() => router.push(toursHome)}
-            />
-          </div>
-
-          {/* Right Column: Real-time Live Preview */}
-          <div className="hidden lg:block lg:col-span-5 xl:col-span-5 sticky top-36">
-            <JetskiLivePreview
-              basicInfo={basicInfo}
-              pricing={pricing}
-              jetskis={jetskis}
-              sessions={sessions}
-              zones={zones}
-              itinerary={itinerary}
-              availability={availability}
-              media={media}
             />
           </div>
         </div>

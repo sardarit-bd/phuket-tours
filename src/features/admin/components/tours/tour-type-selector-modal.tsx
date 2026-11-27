@@ -1,10 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { Compass, Ship, Waves, HeartHandshake, ArrowRight } from "lucide-react";
+import { Compass, Ship, Waves, HeartHandshake, ArrowRight, Bike, Car } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 
-export type TourCreationType = "TOUR_PACKAGE" | "AQUATHRILL" | "JETSKI" | "SIREY_ELEPHANTS";
+export type TourCreationType = "TOUR_PACKAGE" | "AQUATHRILL" | "JETSKI" | "ATV" | "BUGGY" | "SIREY_ELEPHANTS";
 
 export interface TourTypeOption {
   type: TourCreationType;
@@ -51,6 +51,28 @@ export const TOUR_CREATION_OPTIONS: TourTypeOption[] = [
     iconColor: "text-sky-700",
     borderColor: "border-[#E5EAED]",
     hoverBorderColor: "hover:border-sky-500 hover:ring-1 hover:ring-sky-500",
+  },
+  {
+    type: "ATV",
+    title: "ATV Package",
+    badge: "Off-Road",
+    description: "Create ATV adventure packages with configurable models, flexible rider/passenger/child pricing, pickup schedules, and transfer rules.",
+    icon: <Bike className="h-6 w-6" />,
+    iconBg: "bg-orange-50",
+    iconColor: "text-orange-700",
+    borderColor: "border-[#E5EAED]",
+    hoverBorderColor: "hover:border-orange-500 hover:ring-1 hover:ring-orange-500",
+  },
+  {
+    type: "BUGGY",
+    title: "Buggy Package",
+    badge: "600cc Off-Road",
+    description: "Create Buggy off-road packages with configurable vehicle capacity, flexible pricing modes, pickup schedules, and transfer zones.",
+    icon: <Car className="h-6 w-6" />,
+    iconBg: "bg-indigo-50",
+    iconColor: "text-indigo-700",
+    borderColor: "border-[#E5EAED]",
+    hoverBorderColor: "hover:border-indigo-500 hover:ring-1 hover:ring-indigo-500",
   },
   {
     type: "SIREY_ELEPHANTS",

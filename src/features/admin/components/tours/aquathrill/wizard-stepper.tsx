@@ -72,6 +72,7 @@ export const WIZARD_STEPS: WizardStepDef[] = [
 ];
 
 export interface WizardStepperProps {
+  steps?: WizardStepDef[];
   currentStep: number;
   highestStepReached: number;
   completedSteps: number[];
@@ -80,14 +81,19 @@ export interface WizardStepperProps {
 }
 
 export function WizardStepper({
+  steps,
   currentStep,
   highestStepReached,
   completedSteps,
   onSelectStep,
   canNavigateToStep,
 }: WizardStepperProps) {
-  const currentStepDef = WIZARD_STEPS.find((s) => s.number === currentStep) || WIZARD_STEPS[0];
-  const progressPercent = Math.round(((currentStep - 1) / (WIZARD_STEPS.length - 1)) * 100);
+  const activeSteps = steps && steps.length > 0 ? steps : WIZARD_STEPS;
+  const currentStepDef = activeSteps.find((s) => s.number === currentStep) || activeSteps[0];
+  const progressPercent =
+    activeSteps.length > 1
+      ? Math.round(((currentStep - 1) / (activeSteps.length - 1)) * 100)
+      : 100;
 
   return (
     <div className="rounded-2xl border border-[#E5EAED] bg-white p-4 sm:p-5 shadow-2xs space-y-4">
@@ -95,7 +101,7 @@ export function WizardStepper({
       <div className="flex items-center justify-between lg:hidden">
         <div>
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#176779]">
-            Step {currentStep} of {WIZARD_STEPS.length}
+            Step {currentStep} of {activeSteps.length}
           </span>
           <h2 className="text-base font-bold text-[#18282A]">{currentStepDef.title}</h2>
         </div>
@@ -113,8 +119,11 @@ export function WizardStepper({
       </div>
 
       {/* Desktop Stepper */}
-      <div className="hidden lg:grid lg:grid-cols-8 gap-2 relative">
-        {WIZARD_STEPS.map((step, idx) => {
+      <div
+        className="hidden lg:grid gap-2 relative"
+        style={{ gridTemplateColumns: `repeat(${activeSteps.length}, minmax(0, 1fr))` }}
+      >
+        {activeSteps.map((step, idx) => {
           const isCurrent = step.number === currentStep;
           const isCompleted = completedSteps.includes(step.number);
           const isNavigable = canNavigateToStep(step.number);

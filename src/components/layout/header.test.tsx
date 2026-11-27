@@ -103,7 +103,7 @@ describe("Header / Navbar component", () => {
       expect(tripLink).toHaveAttribute("target", "_blank");
       expect(tripLink).toHaveAttribute("rel", "noopener noreferrer");
 
-      const transferLink = screen.getByRole("menuitem", { name: /airport transfers/i });
+      const transferLink = screen.getByRole("menuitem", { name: /ferries & transfers/i });
       expect(transferLink).toBeInTheDocument();
       expect(transferLink).toHaveAttribute("href", "https://qblc-travel.12go.asia/en");
       expect(transferLink).toHaveAttribute("target", "_blank");
@@ -170,7 +170,7 @@ describe("Header / Navbar component", () => {
       expect(tripLink).toHaveAttribute("target", "_blank");
       expect(tripLink).toHaveAttribute("rel", "noopener noreferrer");
 
-      const transferLink = screen.getByText("Airport Transfers").closest("a");
+      const transferLink = screen.getByText("Ferries & Transfers").closest("a");
       expect(transferLink).not.toBeNull();
       expect(transferLink).toHaveAttribute("href", "https://qblc-travel.12go.asia/en");
       expect(transferLink).toHaveAttribute("target", "_blank");

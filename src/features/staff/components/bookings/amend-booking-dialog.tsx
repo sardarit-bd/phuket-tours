@@ -297,8 +297,20 @@ export function AmendBookingDialog({
       /elephant/i.test(serviceName)
   );
 
+  const isAtvTour = Boolean(
+    !isSireyElephants && (editorType === "ATV" || /\batv\b/i.test(serviceName))
+  );
+  const isBuggyTour = Boolean(
+    !isSireyElephants && (editorType === "BUGGY" || /\bbuggy\b/i.test(serviceName))
+  );
   const isJetskiTour = Boolean(
-    !isSireyElephants && (editorType === "JETSKI" || /jet\s*ski/i.test(serviceName))
+    !isSireyElephants &&
+      (editorType === "JETSKI" ||
+        editorType === "ATV" ||
+        editorType === "BUGGY" ||
+        isAtvTour ||
+        isBuggyTour ||
+        /jet\s*ski/i.test(serviceName))
   );
 
   const isAquaThrill = Boolean(

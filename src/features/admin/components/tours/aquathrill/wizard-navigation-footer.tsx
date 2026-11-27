@@ -11,6 +11,8 @@ export interface WizardNavigationFooterProps {
   onNext: () => void;
   onSaveDraft: () => void;
   onPublish: () => void;
+  onSaveChanges?: () => void;
+  isEditMode?: boolean;
   isNextDisabled: boolean;
   nextDisabledReason?: string;
   isSubmitting: boolean;
@@ -24,6 +26,8 @@ export function WizardNavigationFooter({
   onNext,
   onSaveDraft,
   onPublish,
+  onSaveChanges,
+  isEditMode = false,
   isNextDisabled,
   nextDisabledReason,
   isSubmitting,
@@ -85,16 +89,16 @@ export function WizardNavigationFooter({
         <div className="flex items-center gap-2.5">
           {!isFinalStep ? (
             <>
-              {/* Optional Quick Save as Draft button at any point */}
+              {/* Optional Quick Save button at any point */}
               <Button
                 type="button"
                 variant="ghost"
-                onClick={onSaveDraft}
+                onClick={isEditMode && onSaveChanges ? onSaveChanges : onSaveDraft}
                 disabled={isSubmitting}
                 className="text-xs font-semibold text-[#74818A] hover:text-[#18282A] hidden sm:inline-flex"
                 data-testid="wizard-quick-draft-btn"
               >
-                Save Draft
+                {isEditMode ? "Save Changes" : "Save Draft"}
               </Button>
 
               <Button
@@ -113,7 +117,7 @@ export function WizardNavigationFooter({
               <Button
                 type="button"
                 variant="outline"
-                onClick={onSaveDraft}
+                onClick={isEditMode && onSaveChanges ? onSaveChanges : onSaveDraft}
                 disabled={isSubmitting}
                 className="text-xs font-semibold text-[#18282A] border-[#E5EAED] hover:bg-[#F8FAFB]"
                 data-testid="aquathrill-save-draft-btn"
@@ -121,7 +125,7 @@ export function WizardNavigationFooter({
                 {isSubmitting ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
                 ) : null}
-                Save as Draft
+                {isEditMode ? "Save Changes" : "Save as Draft"}
               </Button>
 
               <Button
@@ -136,7 +140,7 @@ export function WizardNavigationFooter({
                 ) : (
                   <Check className="h-3.5 w-3.5 mr-1.5" />
                 )}
-                Create &amp; Publish
+                {isEditMode ? "Update & Publish" : "Create & Publish"}
               </Button>
             </>
           )}

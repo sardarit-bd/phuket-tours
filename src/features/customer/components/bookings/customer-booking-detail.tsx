@@ -229,10 +229,20 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
     parsedNotes.guests.adults +
     parsedNotes.guests.children +
     parsedNotes.guests.infants;
+  const isAtvBooking = Boolean(
+    /\batv\b/i.test(booking.service?.name || "") || /\batv\b/i.test(booking.package?.name || "")
+  );
+  const isBuggyBooking = Boolean(
+    /\bbuggy\b/i.test(booking.service?.name || "") || /\bbuggy\b/i.test(booking.package?.name || "")
+  );
   const isJetskiBooking = Boolean(
-    /jet\s*ski/i.test(booking.service?.name || "") ||
+    isAtvBooking ||
+      isBuggyBooking ||
+      /jet\s*ski/i.test(booking.service?.name || "") ||
       /jet\s*ski|sea-?doo/i.test(booking.package?.name || "")
   );
+  const vehicleUnitSingular = isAtvBooking ? "ATV" : isBuggyBooking ? "Buggy" : "Jet Ski";
+  const vehicleUnitPlural = isAtvBooking ? "ATVs" : isBuggyBooking ? "Buggies" : "Jet Skis";
   const packageQuantity = booking.packageQuantity ?? 1;
   const unitPackagePrice =
     booking.packagePriceSnapshot != null
@@ -382,13 +392,13 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
             >
               <h3 className="font-outfit text-xs font-bold uppercase tracking-wider text-[#176779] flex items-center gap-1.5 mb-3.5">
                 <Anchor className="h-3.5 w-3.5" />
-                <span>{isJetskiBooking ? "Jet Ski Package Details" : "Selected Package Details"}</span>
+                <span>{isJetskiBooking ? `${vehicleUnitSingular} Package Details` : "Selected Package Details"}</span>
               </h3>
               <dl className="grid grid-cols-1 gap-x-6 gap-y-2.5 text-xs sm:grid-cols-2">
                 {booking.package?.name && (
                   <div className="flex items-center justify-between border-b border-[#DCEEEE] pb-2">
                     <dt className="text-[#74818A]">
-                      {isJetskiBooking ? "Jet Ski Model" : "Package"}
+                      {isJetskiBooking ? `${vehicleUnitSingular} Model` : "Package"}
                     </dt>
                     <dd className="font-semibold text-[#18282A] text-right" data-testid="detail-package-name">
                       {booking.package.name}
@@ -399,7 +409,7 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
                   <div className="flex items-center justify-between border-b border-[#DCEEEE] pb-2">
                     <dt className="text-[#74818A]">Quantity</dt>
                     <dd className="font-semibold text-[#18282A] text-right" data-testid="detail-package-quantity">
-                      {packageQuantity} Jet Ski{packageQuantity > 1 ? "s" : ""}
+                      {packageQuantity} {packageQuantity > 1 ? vehicleUnitPlural : vehicleUnitSingular}
                     </dd>
                   </div>
                 )}
@@ -414,7 +424,7 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
                 {unitPackagePrice != null && (
                   <div className="flex items-center justify-between border-b border-[#DCEEEE] pb-2">
                     <dt className="text-[#74818A]">
-                      {isJetskiBooking ? "Price Per Jet Ski" : "Package Unit Price"}
+                      {isJetskiBooking ? `Price Per ${vehicleUnitSingular}` : "Package Unit Price"}
                     </dt>
                     <dd className="font-semibold text-[#18282A] text-right" data-testid="detail-unit-package-price">
                       {formatPrice(unitPackagePrice, currency)}

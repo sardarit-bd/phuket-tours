@@ -565,8 +565,9 @@ describe("CheckoutPage", () => {
     await screen.findByText("Sunrise 6 Islands Safari");
 
     expect(screen.getByText("Jet Ski Model & Safari Package")).toBeInTheDocument();
-    expect(screen.getByText("Number of Jet Skis")).toBeInTheDocument();
-    expect(screen.getByText("Number of Riders")).toBeInTheDocument();
+    expect(screen.getAllByText("Number of Jet Skis")).toHaveLength(1);
+    expect(screen.getAllByText("Number of Riders")).toHaveLength(1);
+    expect(screen.getByTestId("jetski-combined-totals")).toBeInTheDocument();
     expect(screen.queryByText("Speedboat Variant & Charter Duration")).not.toBeInTheDocument();
     expect(screen.queryByText("Number of Passengers")).not.toBeInTheDocument();
   });

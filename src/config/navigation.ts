@@ -28,7 +28,7 @@ export const travelServicesNav: TravelServiceItem[] = [
     category: "hotels-flights",
   },
   {
-    title: "Airport Transfers",
+    title: "Ferries & Transfers",
     provider: "12Go",
     href: "https://qblc-travel.12go.asia/en",
     description: "Taxis, ferries & seamless airport transit",

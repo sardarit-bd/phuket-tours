@@ -31,10 +31,10 @@ const variantStyles: Record<
   }
 > = {
   error: {
-    container: "border-destructive/30 bg-destructive/10 text-destructive",
-    icon: <AlertCircle className="h-4 w-4 shrink-0 text-destructive mt-0.5" aria-hidden="true" />,
-    title: "text-destructive font-semibold",
-    text: "text-destructive/90 text-xs",
+    container: "border-red-300 bg-red-50 text-red-900 shadow-xs ring-1 ring-red-200/70",
+    icon: <AlertCircle className="h-5 w-5 shrink-0 text-red-600 mt-0.5" aria-hidden="true" />,
+    title: "text-red-900 font-bold text-sm",
+    text: "text-red-800 text-sm font-medium",
   },
   warning: {
     container: "border-amber-500/30 bg-amber-500/10 text-amber-900",
@@ -81,8 +81,9 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
       <div
         ref={ref}
         role={variant === "error" ? "alert" : "status"}
+        aria-live={variant === "error" ? "assertive" : "polite"}
         className={cn(
-          "relative flex items-start gap-3 rounded-xl border p-3.5 transition-all text-xs",
+          "relative flex items-start gap-3.5 rounded-xl border p-4 transition-all text-sm",
           config.container,
           className
         )}
@@ -91,7 +92,7 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
         <div className="shrink-0">{icon ?? config.icon}</div>
 
         <div className="flex-1 min-w-0">
-          {title && <h5 className={cn("text-xs font-semibold leading-tight mb-1", config.title)}>{title}</h5>}
+          {title && <h5 className={cn("text-sm font-bold leading-snug mb-1", config.title)}>{title}</h5>}
           {content && <div className={cn("leading-relaxed", config.text)}>{content}</div>}
           {children && <div className={cn("leading-relaxed", config.text)}>{children}</div>}
           {action && <div className="mt-2.5">{action}</div>}

@@ -37,7 +37,7 @@ import type {
   TourItineraryItem,
 } from "../../../types/admin";
 
-export type TourEditorType = "TOUR_PACKAGE" | "AQUATHRILL" | "JETSKI" | "SIREY_ELEPHANTS";
+export type TourEditorType = "TOUR_PACKAGE" | "AQUATHRILL" | "JETSKI" | "ATV" | "BUGGY" | "SIREY_ELEPHANTS";
 
 export interface TourEditorModalProps {
   isOpen: boolean;

@@ -17,14 +17,14 @@ export function Footer() {
               <Link
                 href="/"
                 className="inline-block shrink-0 transition-opacity hover:opacity-95"
-                aria-label="PhuketTours Homepage"
+                aria-label="Discover Phuket Tours Homepage"
               >
                 <Image
-                  src="/images/logo/Logo.png"
-                  alt="PhuketTours"
-                  width={173}
-                  height={40}
-                  className="h-9 w-auto object-contain"
+                  src="/images/logo/Discover-PhuketTours-Logo.png"
+                  alt="Discover Phuket Tours"
+                  width={234}
+                  height={54}
+                  className="h-[50px] sm:h-[54px] w-auto object-contain"
                 />
               </Link>
 
@@ -211,13 +211,19 @@ export function Footer() {
 
           {/* Bottom Bar: Copyright on left, Legal links on right */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 py-7 font-outfit text-xs sm:text-[13px] text-[#74818A]">
-            <p>© 2026 Phuket Tours. All rights reserved.</p>
-            <div className="flex items-center gap-6 sm:gap-8">
+            <p>© 2026 Discover Phuket Tours. All rights reserved.</p>
+            <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-8">
               <Link
-                href="/cookies"
+                href="/terms-and-conditions"
                 className="hover:text-[#18282A] transition-colors"
               >
-                Cookies
+                Terms &amp; Conditions
+              </Link>
+              <Link
+                href="/privacy-policy"
+                className="hover:text-[#18282A] transition-colors"
+              >
+                Privacy Policy
               </Link>
             </div>
           </div>

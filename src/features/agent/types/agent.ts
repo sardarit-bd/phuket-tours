@@ -172,6 +172,7 @@ export interface CreateAgentBookingInput {
   availabilityId?: string;
   packageId?: string;
   packageQuantity?: number;
+  packageItems?: Array<{ packageId: string; quantity: number; riders: number }>;
   timeSlotId?: string;
   pickupZoneId?: string;
   departureTime?: string;

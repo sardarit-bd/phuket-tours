@@ -1,6 +1,6 @@
 export const siteConfig = {
-  name: "PhuketTours",
-  shortName: "Phuket Tours",
+  name: "Discover Phuket Tours",
+  shortName: "Discover Phuket Tours",
   description:
     "Discover the beauty of Phuket and the Andaman Sea. Premium island hopping, cultural explorations, and unforgettable experiences curated with local expertise.",
   url: process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
