@@ -5,48 +5,31 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Container } from "@/components/layout/container";
-import { Button } from "@/components/ui/button";
 import { experiencesData, type ExperienceItem } from "@/features/experiences/data/experiences";
 
 export function ExploreExperienceSection() {
   return (
     <section className="bg-white py-16 sm:py-20 lg:py-24" aria-labelledby="experience-heading">
       <Container className="max-w-[1320px] lg:px-0">
-        {/* Heading Block: ~120px tall on desktop, 12px gap in text stack, right-aligned CTA */}
-        <div className="mb-6 flex flex-col justify-between gap-5 sm:gap-6 lg:min-h-[120px] md:flex-row md:items-end">
-          {/* Left Text Stack */}
-          <div className="flex flex-col gap-3 max-w-[760px]">
-            {/* Eyebrow: Outfit 14px 600 line-height 16px tracking 2.4px #3297A3 */}
-            <span className="font-outfit text-xs sm:text-[14px] font-semibold uppercase leading-[16px] tracking-[2.4px] text-[#3297A3]">
-              EXPLORE BY EXPERIENCE
-            </span>
+        {/* Heading Block */}
+        <div className="mb-8 flex flex-col gap-3 max-w-[760px]">
+          {/* Eyebrow: Outfit 14px 600 line-height 16px tracking 2.4px #3297A3 */}
+          <span className="font-outfit text-xs sm:text-[14px] font-semibold uppercase leading-[16px] tracking-[2.4px] text-[#3297A3]">
+            EXPLORE BY EXPERIENCE
+          </span>
 
-            {/* Main Heading: Outfit 48px 700 line-height 48px tracking -1.2px #18282A */}
-            <h2
-              id="experience-heading"
-              className="font-outfit text-2xl font-bold tracking-tight text-[#18282A] sm:text-3xl md:text-4xl lg:text-[48px] lg:leading-[48px] lg:tracking-[-1.2px]"
-            >
-              Find Your Phuket Experience
-            </h2>
+          {/* Main Heading: Outfit 48px 700 line-height 48px tracking -1.2px #18282A */}
+          <h2
+            id="experience-heading"
+            className="font-outfit text-2xl font-bold tracking-tight text-[#18282A] sm:text-3xl md:text-4xl lg:text-[48px] lg:leading-[48px] lg:tracking-[-1.2px]"
+          >
+            Find Your Phuket Experience
+          </h2>
 
-            {/* Description: Outfit 18px 400 line-height 28px #5C6C6E */}
-            <p className="font-outfit text-sm text-[#5C6C6E] sm:text-base lg:text-[18px] lg:leading-[28px]">
-              From island adventures to private boat trips, explore the experiences available in Phuket.
-            </p>
-          </div>
-
-          {/* Right CTA Button: Teal #3297A3, white text, pill shape, ~52px height, 24px padding, 10px gap */}
-          <div className="shrink-0">
-            <Button
-              asChild
-              className="h-[48px] sm:h-[52px] rounded-full bg-[#3297A3] px-5 sm:px-6 text-sm sm:text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-[#2B8691] inline-flex items-center gap-[10px] cursor-pointer"
-            >
-              <Link href="/experiences">
-                <span>See All Experience</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Button>
-          </div>
+          {/* Description: Outfit 18px 400 line-height 28px #5C6C6E */}
+          <p className="font-outfit text-sm text-[#5C6C6E] sm:text-base lg:text-[18px] lg:leading-[28px]">
+            From island adventures to private boat trips, explore the experiences available in Phuket.
+          </p>
         </div>
 
         {/* Card Grid: Desktop Row 1 (2 wider cards), Row 2 (3 cards); Tablet 2-col; Mobile 1-col */}

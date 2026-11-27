@@ -212,12 +212,18 @@ export function Footer() {
           {/* Bottom Bar: Copyright on left, Legal links on right */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 py-7 font-outfit text-xs sm:text-[13px] text-[#74818A]">
             <p>© 2026 Phuket Tours. All rights reserved.</p>
-            <div className="flex items-center gap-6 sm:gap-8">
+            <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-8">
               <Link
-                href="/cookies"
+                href="/terms-and-conditions"
                 className="hover:text-[#18282A] transition-colors"
               >
-                Cookies
+                Terms &amp; Conditions
+              </Link>
+              <Link
+                href="/privacy-policy"
+                className="hover:text-[#18282A] transition-colors"
+              >
+                Privacy Policy
               </Link>
             </div>
           </div>
