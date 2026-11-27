@@ -160,7 +160,7 @@ export function PaymentsToolbar({
       {/* 2. Controls Row: Search & Filters */}
       <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
         {/* Booking ID Search Form */}
-        <form onSubmit={handleSearchSubmit} className="relative flex-1 min-w-[200px]">
+        <form onSubmit={handleSearchSubmit} className="relative flex-1 min-w-0 w-full">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#74818A]" aria-hidden="true" />
           <input
             type="text"
@@ -193,7 +193,7 @@ export function PaymentsToolbar({
         {/* Filter Controls Row */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
           {/* Method Select */}
-          <div className="w-[170px] sm:w-[180px]">
+          <div className="w-full sm:w-[180px]">
             <CustomSelect<string>
               options={METHOD_OPTIONS}
               value={methodFilter}

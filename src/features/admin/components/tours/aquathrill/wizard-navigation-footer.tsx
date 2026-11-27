@@ -86,7 +86,7 @@ export function WizardNavigationFooter({
         </div>
 
         {/* Right Side: Next or Publish Actions */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           {!isFinalStep ? (
             <>
               {/* Optional Quick Save button at any point */}

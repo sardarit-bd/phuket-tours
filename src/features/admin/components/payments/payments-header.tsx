@@ -20,7 +20,7 @@ export function PaymentsHeader({
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-[#176779] border border-teal-100">
             <CreditCard className="h-5 w-5" aria-hidden="true" />
           </div>
@@ -35,7 +35,7 @@ export function PaymentsHeader({
         </div>
       </div>
 
-      <div className="flex items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-2.5">
         <Button
           type="button"
           variant="outline"

@@ -77,7 +77,7 @@ export function MediaToolbar({
         {/* Filter and Refresh */}
         <div className="flex flex-wrap items-center gap-2">
           {/* Attachment status filter tabs */}
-          <div className="inline-flex rounded-xl bg-[#F0F4F6] p-1 text-xs font-medium text-[#74818A]">
+          <div className="inline-flex flex-wrap max-w-full rounded-xl bg-[#F0F4F6] p-1 text-xs font-medium text-[#74818A]">
             <button
               type="button"
               onClick={() => onFilterChange("all")}

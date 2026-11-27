@@ -627,7 +627,7 @@ export function CreateJetskiView({ tourId, isEditMode = false }: CreateJetskiVie
         </div>
 
         {/* Wizard Stepper Bar */}
-        <div className="sticky top-16 z-20 -mx-1 sm:-mx-2 lg:-mx-4 px-1 sm:px-2 lg:px-4 py-2 bg-[#F8FAFB]/95 backdrop-blur-xs">
+        <div className="sticky top-16 z-20 py-2 bg-[#F8FAFB]/95 backdrop-blur-xs">
           <WizardStepper
             steps={JETSKI_WIZARD_STEPS}
             currentStep={currentStep}

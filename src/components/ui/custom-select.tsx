@@ -337,7 +337,7 @@ export function CustomSelect<T extends string | number = string | number>({
   return (
     <div
       ref={containerRef}
-      className={cn("relative inline-block text-left", className)}
+      className={cn("relative block w-full min-w-0 max-w-full text-left", className)}
       data-testid={dataTestId}
       onChange={(e: React.FormEvent<HTMLDivElement>) => {
         const val = (e.target as unknown as { value?: unknown })?.value;
@@ -375,13 +375,13 @@ export function CustomSelect<T extends string | number = string | number>({
         onClick={toggleOpen}
         onKeyDown={handleKeyDown}
         className={cn(
-          "inline-flex w-full items-center justify-between border border-[#E5EAED] bg-white text-[#18282A] shadow-2xs hover:border-[#176779]/60 focus:border-[#176779] focus:outline-none focus:ring-1 focus:ring-[#176779] cursor-pointer transition-colors relative select-none disabled:opacity-40 disabled:cursor-not-allowed",
+          "inline-flex w-full min-w-0 max-w-full items-center justify-between border border-[#E5EAED] bg-white text-[#18282A] shadow-2xs hover:border-[#176779]/60 focus:border-[#176779] focus:outline-none focus:ring-1 focus:ring-[#176779] cursor-pointer transition-colors relative select-none disabled:opacity-40 disabled:cursor-not-allowed",
           currentSize.trigger,
           isOpen && "border-[#176779] ring-1 ring-[#176779]/30",
           triggerClassName
         )}
       >
-        <span className={cn("truncate flex-1 text-left", currentSize.text)}>
+        <span className={cn("truncate min-w-0 flex-1 text-left", currentSize.text)}>
           {selectedOption ? selectedOption.label : placeholder}
         </span>
         <div className="flex items-center gap-1 shrink-0 ml-1.5">
@@ -523,7 +523,7 @@ export function CustomSelect<T extends string | number = string | number>({
         ) : (
           <div
             className={cn(
-              "absolute z-50 min-w-full w-max max-w-[320px] rounded-xl border border-[#E5EAED] bg-white shadow-lg shadow-slate-900/10 focus:outline-none overflow-hidden",
+              "absolute z-50 w-full max-w-[calc(100vw-2rem)] rounded-xl border border-[#E5EAED] bg-white shadow-lg shadow-slate-900/10 focus:outline-none overflow-hidden",
               openUpwards ? "bottom-full mb-1.5" : "top-full mt-1.5",
               align === "right" ? "right-0" : "left-0",
               menuClassName

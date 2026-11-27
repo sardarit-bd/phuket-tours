@@ -216,7 +216,7 @@ export function BookingsToolbar({
       {/* 2. Primary Filter Controls Row */}
       <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
         {/* Search Input: full width on mobile/tablet, flex-1 on desktop */}
-        <div className="relative flex-1 min-w-[200px]">
+        <div className="relative flex-1 min-w-0 w-full">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#74818A]" />
           <input
             type="text"
@@ -241,7 +241,7 @@ export function BookingsToolbar({
         {/* Filter items row */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
           {/* Payment Status Filter */}
-          <div className="w-[150px] sm:w-[160px]">
+          <div className="w-full sm:w-[160px]">
             <CustomSelect
               options={PAYMENT_STATUS_OPTIONS}
               value={paymentStatus}
@@ -254,7 +254,7 @@ export function BookingsToolbar({
           </div>
 
           {/* Travel Date Filter */}
-          <div className="w-[145px] sm:w-[155px]">
+          <div className="w-full sm:w-[155px]">
             <SingleDatePicker
               value={travelDate}
               onChange={onTravelDateChange}
