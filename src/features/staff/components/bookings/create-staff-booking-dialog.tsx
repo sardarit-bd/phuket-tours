@@ -232,9 +232,27 @@ export function CreateStaffBookingDialog({
       (selectedTour?.pricingType === "PER_PACKAGE" ||
         (selectedTour?.packages && selectedTour.packages.length > 0))
   );
+  const selectedEditorType = String(
+    selectedTour?.editorType ||
+      (selectedTour?.metadata as Record<string, unknown> | undefined)?.editorType ||
+      ""
+  ).toUpperCase();
+  const isAtvTour = Boolean(
+    isPackageTour &&
+      (selectedEditorType === "ATV" || /\batv\b/i.test(selectedTour?.title || ""))
+  );
+  const isBuggyTour = Boolean(
+    isPackageTour &&
+      (selectedEditorType === "BUGGY" || /\bbuggy\b/i.test(selectedTour?.title || ""))
+  );
   const isJetskiTour = Boolean(
     isPackageTour &&
-      (/jet\s*ski/i.test(selectedTour?.title || "") ||
+      (selectedEditorType === "JETSKI" ||
+        selectedEditorType === "ATV" ||
+        selectedEditorType === "BUGGY" ||
+        isAtvTour ||
+        isBuggyTour ||
+        /jet\s*ski/i.test(selectedTour?.title || "") ||
         /jet\s*ski/i.test(selectedTour?.categoryName || ""))
   );
   const effectivePackageQuantity = isJetskiTour ? packageQuantity : 1;

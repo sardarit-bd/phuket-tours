@@ -60,10 +60,18 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
 
   // Check if tour is package/charter pricing
   const isPackageTour = tour.pricingType === "PER_PACKAGE" || (tour.packages && tour.packages.length > 0);
+  const editorTypeUpper = String(tour.editorType || (tour.metadata as Record<string, unknown> | undefined)?.editorType || "").toUpperCase();
 
-  // Build the price suffix. When PER_PACKAGE, label as per boat/charter instead of per person.
+  // Build the price suffix. When PER_PACKAGE, label according to vehicle/charter type.
   const priceUnitLabel = isPackageTour
-    ? (price.perPersonLabel || "per boat / charter")
+    ? (price.perPersonLabel ||
+        (editorTypeUpper === "ATV"
+          ? "per ATV"
+          : editorTypeUpper === "BUGGY"
+            ? "per Buggy"
+            : editorTypeUpper === "JETSKI"
+              ? "per Jet Ski"
+              : "per boat / charter"))
     : (price.perPersonLabel || "per person");
 
   // Package pricing tiers (child / infant / custom options) — compact list.

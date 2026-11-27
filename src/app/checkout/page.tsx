@@ -152,6 +152,8 @@ function CheckoutContent() {
   const isPackageTour = Boolean(
     !isElephantTour &&
     (editorType === "JETSKI" ||
+      editorType === "ATV" ||
+      editorType === "BUGGY" ||
       editorType === "AQUATHRILL" ||
       tour?.pricingType === "PER_PACKAGE" ||
       (tour?.packages && tour.packages.length > 0))
@@ -163,10 +165,16 @@ function CheckoutContent() {
       )
     )
   );
+  const isAtvTour = Boolean(isPackageTour && (editorType === "ATV" || /\batv\b/i.test(tour?.title || "")));
+  const isBuggyTour = Boolean(isPackageTour && (editorType === "BUGGY" || /\bbuggy\b/i.test(tour?.title || "")));
   const isJetskiTour = Boolean(
     isPackageTour &&
     editorType !== "AQUATHRILL" &&
     (editorType === "JETSKI" ||
+      editorType === "ATV" ||
+      editorType === "BUGGY" ||
+      isAtvTour ||
+      isBuggyTour ||
       operator.includes("JETSKI") ||
       operator.includes("JET_SKI") ||
       operator.includes("SUNRISE") ||

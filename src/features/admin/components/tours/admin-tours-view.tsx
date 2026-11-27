@@ -330,6 +330,10 @@ export function AdminToursView() {
 
       if (editorType === "AQUATHRILL" || operator.includes("AQUATHRILL")) {
         router.push(`${toursBasePath}/edit-aquathrill/${tour.id}`);
+      } else if (editorType === "ATV") {
+        router.push(`${toursBasePath}/edit-atv/${tour.id}`);
+      } else if (editorType === "BUGGY") {
+        router.push(`${toursBasePath}/edit-buggy/${tour.id}`);
       } else if (editorType === "JETSKI" || operator.includes("JETSKI") || operator.includes("SUNRISE")) {
         router.push(`${toursBasePath}/edit-jetski/${tour.id}`);
       } else if (
@@ -531,6 +535,12 @@ export function AdminToursView() {
               break;
             case "JETSKI":
               router.push(`${toursBasePath}/create-jetski`);
+              break;
+            case "ATV":
+              router.push(`${toursBasePath}/create-atv`);
+              break;
+            case "BUGGY":
+              router.push(`${toursBasePath}/create-buggy`);
               break;
             case "SIREY_ELEPHANTS":
               router.push(`${toursBasePath}/create-sirey-elephants`);
