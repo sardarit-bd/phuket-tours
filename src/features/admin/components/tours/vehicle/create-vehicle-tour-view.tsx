@@ -164,10 +164,15 @@ export function CreateVehicleTourView({ editorType, editId }: CreateVehicleTourV
   const isEditMode = Boolean(editId);
   const steps = React.useMemo(() => getWizardSteps(editorType), [editorType]);
 
-  const { data: existingService } = useGetAdminServiceByIdQuery(editId || "", { skip: !editId });
+  const { data: existingService, isLoading: isLoadingExisting } = useGetAdminServiceByIdQuery(
+    editId || "",
+    { skip: !editId }
+  );
   const [createService, { isLoading: isCreating }] = useCreateAdminServiceMutation();
   const [updateService, { isLoading: isUpdating }] = useUpdateAdminServiceMutation();
   const isSaving = isCreating || isUpdating;
+  const [existingStatus, setExistingStatus] = React.useState<"DRAFT" | "PUBLISHED">("DRAFT");
+  const existingMetaRef = React.useRef<Record<string, any>>({});
 
   const [currentStep, setCurrentStep] = React.useState(1);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
@@ -202,20 +207,34 @@ export function CreateVehicleTourView({ editorType, editId }: CreateVehicleTourV
   });
   const [media, setMedia] = React.useState<MediaFormData>({ featuredImage: undefined, images: [] });
 
-  // Hydrate when editing an existing ATV / Buggy tour
+  // Hydrate ALL fields when editing an existing ATV / Buggy tour
   React.useEffect(() => {
     const tour = existingService?.data;
     if (!tour) return;
     const meta = (tour.metadata || {}) as Record<string, any>;
+    existingMetaRef.current = meta;
+    if (tour.status === "PUBLISHED" || tour.status === "DRAFT") {
+      setExistingStatus(tour.status);
+    }
+
     setBasicInfo((prev) => ({
       ...prev,
       name: tour.name || prev.name,
       slug: meta.slug || slugify(tour.name || prev.name),
-      subtitle: meta.subtitle || prev.subtitle,
-      description: tour.description || prev.description,
-      providerName: tour.providerName || prev.providerName,
+      subtitle: meta.subtitle ?? prev.subtitle,
+      description: tour.description ?? prev.description,
+      destination: meta.destination || prev.destination,
+      city: meta.location?.city || meta.city || prev.city,
+      country: meta.location?.country || meta.country || prev.country,
+      departurePoint: meta.location?.departurePoint || meta.departurePoint || prev.departurePoint,
       duration: meta.duration || prev.duration,
-      departurePoint: meta.departurePoint || prev.departurePoint,
+      durationCategory: meta.durationCategory || prev.durationCategory,
+      tourType: meta.tourType || prev.tourType,
+      groupSize: meta.groupSize || prev.groupSize,
+      languages: Array.isArray(meta.languages) && meta.languages.length > 0 ? meta.languages : prev.languages,
+      providerName: tour.providerName || prev.providerName,
+      providerId: tour.providerId || prev.providerId,
+      badge: meta.badge ?? prev.badge,
     }));
 
     const pkgConfigs = Array.isArray(meta.packagePricingConfigs) ? meta.packagePricingConfigs : [];
@@ -245,6 +264,19 @@ export function CreateVehicleTourView({ editorType, editId }: CreateVehicleTourV
         })
       );
     }
+
+    const tourPricing = tour.pricing?.[0];
+    setPricing((prev) => ({
+      ...prev,
+      currency: tourPricing?.currency || meta.currency || prev.currency,
+      basePrice: tourPricing ? Number(tourPricing.basePrice) : prev.basePrice,
+      discountedPrice: tourPricing?.discountedPrice != null ? Number(tourPricing.discountedPrice) : null,
+      taxRate: tourPricing ? Number(tourPricing.taxRate) : prev.taxRate,
+      pricingTiers: Array.isArray(meta.pricingTiers) ? meta.pricingTiers : prev.pricingTiers,
+      highlights: Array.isArray(meta.highlights) ? meta.highlights : prev.highlights,
+      included: Array.isArray(meta.included) ? meta.included : prev.included,
+      excluded: Array.isArray(meta.excluded) ? meta.excluded : prev.excluded,
+    }));
 
     if (Array.isArray(tour.timeSlots) && tour.timeSlots.length > 0) {
       setSessions(
@@ -280,6 +312,44 @@ export function CreateVehicleTourView({ editorType, editId }: CreateVehicleTourV
         })
       );
     }
+
+    if (Array.isArray(meta.itinerary)) {
+      setItinerary(meta.itinerary);
+    }
+
+    const savedDates = Array.isArray(tour.availability)
+      ? tour.availability.map((av: any) => ({
+          date: typeof av.date === "string" ? av.date.slice(0, 10) : new Date(av.date).toISOString().slice(0, 10),
+          isAvailable: av.isAvailable !== false,
+          capacity: av.capacity != null ? Number(av.capacity) : undefined,
+        }))
+      : [];
+
+    setAvailability((prev) => ({
+      scheduleDetails: meta.scheduleDetails || prev.scheduleDetails,
+      capacity:
+        meta.capacity != null
+          ? Number(meta.capacity)
+          : savedDates[0]?.capacity ?? prev.capacity,
+      specificDates: savedDates,
+    }));
+
+    const mediaUrlsFromRelation = Array.isArray((tour as any).media)
+      ? (tour as any).media.map((m: any) => m.url).filter(Boolean)
+      : [];
+    const hydratedImages =
+      Array.isArray(meta.images) && meta.images.length > 0
+        ? meta.images
+        : mediaUrlsFromRelation;
+    const hydratedFeatured =
+      meta.featuredImage || hydratedImages[0] || undefined;
+
+    if (hydratedFeatured || hydratedImages.length > 0) {
+      setMedia({
+        featuredImage: hydratedFeatured,
+        images: hydratedImages,
+      });
+    }
   }, [existingService]);
 
   const handleSubmit = async (targetStatus: "DRAFT" | "PUBLISHED") => {
@@ -307,8 +377,14 @@ export function CreateVehicleTourView({ editorType, editId }: CreateVehicleTourV
       pricing: {
         currency: pricing.currency || "THB",
         basePrice: lowestPrice,
+        discountedPrice: pricing.discountedPrice ?? null,
         taxRate: pricing.taxRate || 0,
       },
+      availability: availability.specificDates.map((d) => ({
+        date: d.date,
+        isAvailable: d.isAvailable,
+        capacity: d.capacity !== undefined ? d.capacity : availability.capacity,
+      })),
       packages: activeModels.map((m, idx) => ({
         name: m.name.trim(),
         description: m.description.trim() || undefined,
@@ -346,12 +422,18 @@ export function CreateVehicleTourView({ editorType, editId }: CreateVehicleTourV
           sortOrder: idx,
         })),
       metadata: {
+        ...existingMetaRef.current,
         editorType,
         slug: basicInfo.slug || slugify(basicInfo.name),
         subtitle: basicInfo.subtitle,
         destination: basicInfo.destination,
         city: basicInfo.city,
         country: basicInfo.country,
+        location: {
+          city: basicInfo.city,
+          country: basicInfo.country,
+          departurePoint: basicInfo.departurePoint || undefined,
+        },
         departurePoint: basicInfo.departurePoint,
         duration: basicInfo.duration,
         durationCategory: basicInfo.durationCategory,
@@ -362,8 +444,10 @@ export function CreateVehicleTourView({ editorType, editId }: CreateVehicleTourV
         included: pricing.included,
         excluded: pricing.excluded,
         highlights: pricing.highlights,
+        pricingTiers: pricing.pricingTiers,
         itinerary,
         scheduleDetails: availability.scheduleDetails,
+        capacity: availability.capacity,
         featuredImage: media.featuredImage,
         images: media.images,
         packagePricingConfigs: activeModels.map((m) => ({
@@ -405,6 +489,14 @@ export function CreateVehicleTourView({ editorType, editId }: CreateVehicleTourV
       setErrorMsg(err?.data?.message || err?.message || `Failed to save ${editorType} package.`);
     }
   };
+
+  if (isEditMode && isLoadingExisting) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFB] py-12 px-4 flex items-center justify-center">
+        <p className="text-sm font-medium text-[#74818A]">Loading {editorType} package details...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F8FAFB] py-6 px-3 sm:px-6 lg:px-8" data-testid={`create-${editorType.toLowerCase()}-page`}>
@@ -483,7 +575,9 @@ export function CreateVehicleTourView({ editorType, editId }: CreateVehicleTourV
           onPrevious={() => setCurrentStep((s) => Math.max(1, s - 1))}
           onNext={() => setCurrentStep((s) => Math.min(steps.length, s + 1))}
           onSaveDraft={() => handleSubmit("DRAFT")}
+          onSaveChanges={() => handleSubmit(existingStatus)}
           onPublish={() => handleSubmit("PUBLISHED")}
+          isEditMode={isEditMode}
           isNextDisabled={false}
           isSubmitting={isSaving}
           onCancel={() => router.push(toursHome)}
