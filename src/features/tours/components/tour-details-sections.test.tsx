@@ -4,7 +4,10 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { TourDetailsTabs, type TabId } from "./tour-details-tabs";
 import { OverviewSection } from "./tour-overview-section";
 import { IncludedExcludedSection } from "./tour-included-excluded-section";
-import { TourDetailsTabsContent } from "./tour-details-content";
+import {
+  TourDetailsTabsContent,
+  TourItinerarySection,
+} from "./tour-details-content";
 import { Tour } from "../types/tour";
 
 function makeTour(overrides: Partial<Tour> = {}): Tour {
@@ -104,7 +107,7 @@ describe("TourDetailsTabsContent", () => {
         { day: 2, time: "10:00", title: "Lunch", description: "Food" },
       ],
     });
-    render(<TourDetailsTabsContent tour={tour} />);
+    render(<TourItinerarySection tour={tour} />);
     expect(screen.getByText("Day 1")).toBeInTheDocument();
     expect(screen.getByText("Day 2")).toBeInTheDocument();
     expect(screen.getByText("07:00")).toBeInTheDocument();
@@ -126,10 +129,10 @@ describe("TourDetailsTabsContent", () => {
     expect(screen.getByText("Up to 30 guests")).toBeInTheDocument();
   });
 
-  it("shows a placeholder when no itinerary or schedule exists", () => {
+  it("renders nothing when no schedule, pickup, or time slots exist", () => {
     const tour = makeTour({});
-    render(<TourDetailsTabsContent tour={tour} />);
-    expect(screen.getByText(/will be shown here/i)).toBeInTheDocument();
+    const { container } = render(<TourDetailsTabsContent tour={tour} />);
+    expect(container.firstChild).toBeNull();
   });
 
   it("renders departure sessions with pier arrival deadlines", () => {

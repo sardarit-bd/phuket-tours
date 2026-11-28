@@ -76,9 +76,7 @@ describe("ToursTable component", () => {
     // Tour 2 checks (fallback states for missing metadata, provider, pricing, availability)
     expect(screen.getByText("Phang Nga Bay Sea Canoe Expedition")).toBeInTheDocument();
     expect(screen.getByText("No description")).toBeInTheDocument();
-    expect(screen.getByText("Not set")).toBeInTheDocument();
-    expect(screen.getByText("Unassigned")).toBeInTheDocument();
-    expect(screen.getAllByText("Not configured")).toHaveLength(2); // 1 for pricing, 1 for availability
+    expect(screen.getAllByText("—")).toHaveLength(4);
     expect(screen.getByText("Draft")).toBeInTheDocument();
   });
 

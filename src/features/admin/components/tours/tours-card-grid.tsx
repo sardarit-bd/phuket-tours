@@ -24,6 +24,20 @@ export interface ToursCardGridProps {
   canDelete?: boolean;
 }
 
+function toPlainTextExcerpt(raw?: string | null): string {
+  if (!raw) return "";
+  return raw
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function ToursCardGrid({
   tours,
   selectedIds,
@@ -36,11 +50,12 @@ export function ToursCardGrid({
 }: ToursCardGridProps) {
   return (
     <div
-      className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+      className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3"
       data-testid="tours-card-grid"
     >
       {tours.map((tour) => {
         const isSelected = selectedIds.includes(tour.id);
+        const plainDescription = toPlainTextExcerpt(tour.description);
         const pricing = tour.pricingSummary
           ? resolveTourPricing(
               tour.pricingSummary.basePrice,
@@ -63,7 +78,7 @@ export function ToursCardGrid({
           <article
             key={tour.id}
             data-testid={`tour-card-${tour.id}`}
-            className={`group flex flex-col justify-between overflow-hidden rounded-xl border bg-white shadow-2xs transition-all hover:shadow-md ${
+            className={`group flex w-full max-w-[420px] flex-col justify-between overflow-hidden rounded-xl border bg-white shadow-2xs transition-all hover:shadow-md ${
               isSelected
                 ? "border-[#176779] ring-1 ring-[#176779]/20 bg-[#F4FBFB]/40"
                 : "border-[#E5EAED]"
@@ -112,9 +127,12 @@ export function ToursCardGrid({
                   {tour.name}
                 </button>
 
-                {tour.description && (
-                  <p className="mt-1 text-xs text-[#74818A] line-clamp-2">
-                    {tour.description}
+                {plainDescription && (
+                  <p
+                    className="mt-1 text-xs text-[#74818A] line-clamp-2"
+                    title={plainDescription}
+                  >
+                    {plainDescription}
                   </p>
                 )}
 

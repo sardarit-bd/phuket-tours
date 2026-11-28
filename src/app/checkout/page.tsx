@@ -141,13 +141,20 @@ function CheckoutContent() {
   const editorType = String(tour?.editorType || tourMetadata.editorType || "").toUpperCase();
   const operator = String(tour?.operator || tourMetadata.operator || "").toUpperCase();
 
+  const isExplicitNonElephantEditor =
+    editorType === "JETSKI" ||
+    editorType === "ATV" ||
+    editorType === "BUGGY" ||
+    editorType === "AQUATHRILL";
+
   const isElephantTour = Boolean(
-    editorType === "SIREY_ELEPHANTS" ||
-    operator.includes("ELEPHANT") ||
-    (tour?.pricingType === "PER_PERSON" && tour?.packages && tour.packages.length > 0) ||
-    tour?.title?.toLowerCase().includes("elephant") ||
-    tour?.title?.toLowerCase().includes("sirey") ||
-    tour?.categoryName?.toLowerCase().includes("elephant")
+    !isExplicitNonElephantEditor &&
+      (editorType === "SIREY_ELEPHANTS" ||
+        operator.includes("ELEPHANT") ||
+        (tour?.pricingType === "PER_PERSON" && tour?.packages && tour.packages.length > 0) ||
+        tour?.title?.toLowerCase().includes("elephant") ||
+        tour?.title?.toLowerCase().includes("sirey") ||
+        tour?.categoryName?.toLowerCase().includes("elephant"))
   );
   const isPackageTour = Boolean(
     !isElephantTour &&
@@ -328,9 +335,25 @@ function CheckoutContent() {
 
   const isAfternoonSession = useMemo(() => {
     if (!selectedTimeSlot) return false;
-    const name = selectedTimeSlot.name?.toLowerCase() || "";
-    const time = selectedTimeSlot.departureTime || "";
-    return name.includes("afternoon") || time >= "12:00";
+    const name = (selectedTimeSlot.name || "").toLowerCase();
+    const rawTime = (selectedTimeSlot.departureTime || "").trim().toUpperCase();
+
+    // 1. Explicit session name takes highest priority
+    if (name.includes("morning")) return false;
+    if (name.includes("afternoon") || name.includes("sunset")) return true;
+
+    // 2. Explicit AM/PM marker in departureTime
+    if (/\bAM\b/.test(rawTime)) return false;
+    if (/\bPM\b/.test(rawTime)) return true;
+
+    // 3. Parse numeric 24-hour hour (never use lexicographical string comparison like "6:30" >= "12:00")
+    const hourMatch = rawTime.match(/^(\d{1,2})/);
+    if (hourMatch) {
+      const hour = parseInt(hourMatch[1], 10);
+      return hour >= 12;
+    }
+
+    return false;
   }, [selectedTimeSlot]);
 
   const selectedZone = useMemo(() => {

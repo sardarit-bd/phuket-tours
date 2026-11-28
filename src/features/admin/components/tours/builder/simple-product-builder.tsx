@@ -1,0 +1,981 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Save,
+  Eye,
+  Archive,
+  RotateCcw,
+  AlertTriangle,
+  CheckCircle2,
+  Loader2,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
+import {
+  useCreateAdminServiceMutation,
+  useGetAdminServiceByIdQuery,
+  useGetOrCreateServiceRevisionMutation,
+  useSaveServiceRevisionMutation,
+  usePublishServiceRevisionMutation,
+  useDiscardServiceRevisionMutation,
+  useArchiveAdminServiceMutation,
+  useRestoreAdminServiceMutation,
+} from "../../../api/admin-api";
+import type {
+  BuilderDraftData,
+  BuilderOptionItem,
+  BuilderTimeSlotItem,
+  ServiceDraftRevision,
+} from "../../../types/product-builder";
+import { TourInfoSection } from "./tour-info-section";
+import { ItinerarySection } from "./itinerary-section";
+import { JetskiModelsSection } from "./jetski-models-section";
+import { PricingSection } from "./pricing-section";
+import { PickupTransfersSection } from "./pickup-transfers-section";
+import { PhotosMediaSection } from "./photos-media-section";
+import { AvailabilitySection } from "./availability-section";
+import {
+  PreviewPublishSection,
+  getPublishValidation,
+  type PreviewTargetStep,
+} from "./preview-publish-section";
+
+export interface SimpleProductBuilderProps {
+  serviceId?: string;
+  initialStep?: string;
+  basePath?: string;
+  onClose?: () => void;
+  onServiceCreated?: (serviceId: string) => void;
+  onStepChange?: (step: string) => void;
+}
+
+const STEPS = [
+  { id: "basic", number: 1, label: "Basic Information" },
+  { id: "itinerary", number: 2, label: "Itinerary" },
+  { id: "models", number: 3, label: "Jet Ski Models" },
+  { id: "pricing", number: 4, label: "Pricing" },
+  { id: "pickup", number: 5, label: "Pickup" },
+  { id: "photos", number: 6, label: "Photos & Gallery" },
+  { id: "availability", number: 7, label: "Availability" },
+  { id: "preview", number: 8, label: "Preview & Publish" },
+] as const;
+
+type StepId = (typeof STEPS)[number]["id"];
+
+const EMPTY_DRAFT: BuilderDraftData = {
+  name: "",
+  description: "",
+  itineraryContent: "",
+  itinerary: [],
+  importantInfo: [],
+  packages: [],
+  pricing: {
+    currency: "THB",
+    basePrice: 0,
+    discountedPrice: null,
+    taxRate: 0,
+  },
+  pickupAssignments: [],
+  featuredImage: null,
+  images: [],
+  imageAlts: {},
+  timeSlots: [],
+  scheduleDetails: {
+    isDaily: true,
+    daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+    operatingHours: "",
+  },
+  availability: [],
+  metadata: {},
+};
+
+function isConflictError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const record = err as Record<string, unknown>;
+  if (record.status === 409) return true;
+  if (record.data && typeof record.data === "object") {
+    const data = record.data as Record<string, unknown>;
+    if (data.statusCode === 409) return true;
+  }
+  return false;
+}
+
+function hydrateDraftFromRevision(revision: ServiceDraftRevision): BuilderDraftData {
+  const raw = revision.draftData ?? ({} as Partial<BuilderDraftData>);
+  const meta = (raw.metadata && typeof raw.metadata === "object"
+    ? raw.metadata
+    : {}) as Record<string, unknown>;
+
+  const rawPackages = Array.isArray(raw.packages) ? raw.packages : [];
+  const packages: BuilderOptionItem[] = rawPackages.map((p, idx) => ({
+    id: p.id,
+    name: p.name ?? "",
+    description: p.description ?? "",
+    boatSize: p.boatSize ?? "",
+    durationMinutes: Number(p.durationMinutes) || 180,
+    minPax: Number(p.minPax) || 1,
+    maxCapacity: Number(p.maxCapacity) || 2,
+    sellingPrice: Number(p.sellingPrice) || 0,
+    netPrice: p.netPrice !== undefined && p.netPrice !== null ? Number(p.netPrice) : null,
+    currency: p.currency || "THB",
+    isActive: p.isActive ?? true,
+    sortOrder: p.sortOrder ?? idx,
+  }));
+
+  const rawSlots = Array.isArray(raw.timeSlots) ? raw.timeSlots : [];
+  const timeSlots: BuilderTimeSlotItem[] = rawSlots.map((s, idx) => ({
+    id: s.id,
+    name: s.name ?? "",
+    departureTime: s.departureTime ?? "09:00",
+    capacity: s.capacity !== undefined && s.capacity !== null ? Number(s.capacity) : null,
+    isActive: s.isActive ?? true,
+    sortOrder: s.sortOrder ?? idx,
+  }));
+
+  const rawSchedule = (raw.scheduleDetails ?? meta.scheduleDetails) as
+    | Partial<BuilderDraftData["scheduleDetails"]>
+    | undefined;
+
+  const rawImportant: unknown = raw.importantInfo ?? meta.importantInfo;
+  const importantInfo: string[] = Array.isArray(rawImportant)
+    ? rawImportant.map(String).filter((s) => s.trim().length > 0)
+    : typeof rawImportant === "string" && rawImportant.trim()
+      ? rawImportant
+          .split("\n")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+
+  return {
+    ...EMPTY_DRAFT,
+    name: raw.name ?? "",
+    description: raw.description ?? "",
+    itineraryContent:
+      typeof raw.itineraryContent === "string"
+        ? raw.itineraryContent
+        : typeof meta.itineraryContent === "string"
+          ? meta.itineraryContent
+          : "",
+    itinerary: Array.isArray(raw.itinerary)
+      ? raw.itinerary
+      : Array.isArray(meta.itinerary)
+        ? (meta.itinerary as BuilderDraftData["itinerary"])
+        : [],
+    importantInfo,
+    packages,
+    pricing: {
+      currency: raw.pricing?.currency || "THB",
+      basePrice: Number(raw.pricing?.basePrice) || 0,
+      discountedPrice:
+        raw.pricing?.discountedPrice !== undefined && raw.pricing?.discountedPrice !== null
+          ? Number(raw.pricing.discountedPrice)
+          : null,
+      taxRate: Number(raw.pricing?.taxRate) || 0,
+    },
+    pickupAssignments: Array.isArray(raw.pickupAssignments) ? raw.pickupAssignments : [],
+    featuredImage:
+      raw.featuredImage !== undefined
+        ? raw.featuredImage
+        : ((meta.featuredImage as string | null | undefined) ?? null),
+    images: Array.isArray(raw.images)
+      ? raw.images
+      : Array.isArray(meta.images)
+        ? (meta.images as string[])
+        : [],
+    imageAlts:
+      raw.imageAlts && typeof raw.imageAlts === "object"
+        ? raw.imageAlts
+        : meta.imageAlts && typeof meta.imageAlts === "object"
+          ? (meta.imageAlts as Record<string, string>)
+          : {},
+    timeSlots,
+    scheduleDetails: {
+      isDaily: rawSchedule?.isDaily ?? true,
+      daysOfWeek: Array.isArray(rawSchedule?.daysOfWeek)
+        ? rawSchedule.daysOfWeek
+        : [0, 1, 2, 3, 4, 5, 6],
+      operatingHours: rawSchedule?.operatingHours ?? "",
+    },
+    availability: Array.isArray(raw.availability) ? raw.availability : [],
+    metadata: meta,
+  };
+}
+
+/**
+ * Merges edited fields into existing Service.metadata so legacy keys
+ * (slug, destination, location, pricingTiers, editorType, etc.) are never lost.
+ */
+function serializeDraftForApi(draft: BuilderDraftData): BuilderDraftData {
+  const existingMeta = draft.metadata ?? {};
+  return {
+    ...draft,
+    pricingType: "PER_PACKAGE",
+    metadata: {
+      ...existingMeta,
+      editorType: existingMeta.editorType || "JETSKI",
+      itineraryContent: draft.itineraryContent,
+      featuredImage: draft.featuredImage ?? null,
+      images: draft.images,
+      imageAlts: draft.imageAlts,
+      scheduleDetails: draft.scheduleDetails,
+    },
+  } as BuilderDraftData;
+}
+
+export function SimpleProductBuilder({
+  serviceId: initialServiceId,
+  initialStep,
+  basePath = "/dashboard/admin/tours",
+  onClose,
+  onServiceCreated,
+  onStepChange,
+}: SimpleProductBuilderProps) {
+  const validInitialStep: StepId = STEPS.some((s) => s.id === initialStep)
+    ? (initialStep as StepId)
+    : "basic";
+  const [activeStep, setActiveStepState] = React.useState<StepId>(validInitialStep);
+  const setActiveStep = React.useCallback(
+    (next: StepId) => {
+      setActiveStepState(next);
+      onStepChange?.(next);
+    },
+    [onStepChange]
+  );
+  const [serviceId, setServiceId] = React.useState<string | undefined>(initialServiceId);
+  const [revisionId, setRevisionId] = React.useState<string | undefined>(undefined);
+  const [revisionVersion, setRevisionVersion] = React.useState<number>(1);
+  const [baseServiceVersion, setBaseServiceVersion] = React.useState<number>(1);
+  const [draft, setDraft] = React.useState<BuilderDraftData>(EMPTY_DRAFT);
+  const [isDirty, setIsDirty] = React.useState(false);
+  const [saveState, setSaveState] = React.useState<
+    "idle" | "saving" | "saved" | "error" | "conflict"
+  >("idle");
+  const [lastSavedAt, setLastSavedAt] = React.useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = React.useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [isPublishConfirmOpen, setIsPublishConfirmOpen] = React.useState(false);
+  const [isArchiveConfirmOpen, setIsArchiveConfirmOpen] = React.useState(false);
+  const [isDiscardConfirmOpen, setIsDiscardConfirmOpen] = React.useState(false);
+  const [isInitialLoading, setIsInitialLoading] = React.useState<boolean>(
+    Boolean(initialServiceId)
+  );
+  const [isArchived, setIsArchived] = React.useState(false);
+
+  const { data: serviceResponse, refetch: refetchService } = useGetAdminServiceByIdQuery(
+    serviceId ?? "",
+    { skip: !serviceId }
+  );
+
+  const [createService] = useCreateAdminServiceMutation();
+  const [getOrCreateRevision] = useGetOrCreateServiceRevisionMutation();
+  const [saveRevision, { isLoading: isSavingRevision }] = useSaveServiceRevisionMutation();
+  const [publishRevision, { isLoading: isPublishing }] = usePublishServiceRevisionMutation();
+  const [discardRevision, { isLoading: isDiscarding }] = useDiscardServiceRevisionMutation();
+  const [archiveService, { isLoading: isArchiving }] = useArchiveAdminServiceMutation();
+  const [restoreService, { isLoading: isRestoring }] = useRestoreAdminServiceMutation();
+
+  const loadRevisionForService = React.useCallback(
+    async (targetServiceId: string) => {
+      try {
+        setErrorMessage(null);
+        const res = await getOrCreateRevision(targetServiceId).unwrap();
+        if (res?.data) {
+          setRevisionId(res.data.id);
+          setRevisionVersion(res.data.version);
+          setBaseServiceVersion(res.data.baseServiceVersion);
+          setDraft(hydrateDraftFromRevision(res.data));
+          setIsDirty(false);
+          setSaveState("saved");
+          setLastSavedAt(new Date().toLocaleTimeString());
+        }
+      } catch {
+        setErrorMessage("Failed to load draft revision for this package.");
+      } finally {
+        setIsInitialLoading(false);
+      }
+    },
+    [getOrCreateRevision]
+  );
+
+  const loadedServiceIdRef = React.useRef<string | undefined>(undefined);
+  const draftMutationSeqRef = React.useRef<number>(0);
+  const isSavingRef = React.useRef<boolean>(false);
+  const inFlightSavePromiseRef = React.useRef<Promise<unknown> | null>(null);
+
+  React.useEffect(() => {
+    if (initialServiceId && loadedServiceIdRef.current !== initialServiceId) {
+      loadedServiceIdRef.current = initialServiceId;
+      void loadRevisionForService(initialServiceId);
+    }
+  }, [initialServiceId, loadRevisionForService]);
+
+  React.useEffect(() => {
+    const svc = serviceResponse?.data as { archivedAt?: string | null } | undefined;
+    if (svc) {
+      setIsArchived(Boolean(svc.archivedAt));
+    }
+  }, [serviceResponse]);
+
+  const updateDraft = React.useCallback((updates: Partial<BuilderDraftData>) => {
+    draftMutationSeqRef.current += 1;
+    setDraft((prev) => ({ ...prev, ...updates }));
+    setIsDirty(true);
+    setStatusMessage(null);
+  }, []);
+
+  const persistDraft = React.useCallback(
+    async (
+      currentDraft: BuilderDraftData
+    ): Promise<{ serviceId: string; revisionId: string; version: number } | null> => {
+      if (saveState === "conflict") return null;
+      if (isSavingRef.current && inFlightSavePromiseRef.current) {
+        await inFlightSavePromiseRef.current;
+      }
+      if (isSavingRef.current) return null;
+
+      isSavingRef.current = true;
+      const saveSeq = draftMutationSeqRef.current;
+      setSaveState("saving");
+      setErrorMessage(null);
+
+      const runSave = async () => {
+
+      try {
+        let activeServiceId = serviceId;
+        let activeRevisionId = revisionId;
+        let activeVersion = revisionVersion;
+
+        if (!activeServiceId) {
+          const created = await createService({
+            name: currentDraft.name.trim() || "Untitled Draft Package",
+            description: currentDraft.description || "Draft package description",
+            type: "TOUR",
+            status: "DRAFT",
+            pricingType: "PER_PACKAGE",
+            metadata: { editorType: "JETSKI" },
+          }).unwrap();
+          activeServiceId = created.data.id;
+          setServiceId(activeServiceId);
+          onServiceCreated?.(activeServiceId);
+
+          const rev = await getOrCreateRevision(activeServiceId).unwrap();
+          activeRevisionId = rev.data.id;
+          activeVersion = rev.data.version;
+          setRevisionId(activeRevisionId);
+          setRevisionVersion(activeVersion);
+          setBaseServiceVersion(rev.data.baseServiceVersion);
+        } else if (!activeRevisionId) {
+          const rev = await getOrCreateRevision(activeServiceId).unwrap();
+          activeRevisionId = rev.data.id;
+          activeVersion = rev.data.version;
+          setRevisionId(activeRevisionId);
+          setRevisionVersion(activeVersion);
+          setBaseServiceVersion(rev.data.baseServiceVersion);
+        }
+
+        const saved = await saveRevision({
+          serviceId: activeServiceId,
+          revisionId: activeRevisionId,
+          draftData: serializeDraftForApi(currentDraft),
+          expectedVersion: activeVersion,
+        }).unwrap();
+
+        setRevisionVersion(saved.data.version);
+        // Only clear isDirty if no newer in-memory edits occurred while this save was in flight
+        if (draftMutationSeqRef.current === saveSeq) {
+          setIsDirty(false);
+          setSaveState("saved");
+          setLastSavedAt(new Date().toLocaleTimeString());
+        } else {
+          setSaveState("idle");
+        }
+        return {
+          serviceId: activeServiceId,
+          revisionId: activeRevisionId,
+          version: saved.data.version,
+        };
+      } catch (err) {
+        if (isConflictError(err)) {
+          setSaveState("conflict");
+          setErrorMessage(
+            "Conflict detected: another editor updated this package. Autosave has been paused to prevent overwriting their changes."
+          );
+        } else {
+          setSaveState("error");
+          const apiMsg =
+            (err as { data?: { message?: string }; message?: string })?.data?.message ||
+            (err as { message?: string })?.message;
+          setErrorMessage(apiMsg || "Could not save draft. Please try again.");
+        }
+        return null;
+      } finally {
+        isSavingRef.current = false;
+        inFlightSavePromiseRef.current = null;
+      }
+      };
+
+      const promise = runSave();
+      inFlightSavePromiseRef.current = promise;
+      return promise;
+    },
+    [
+      saveState,
+      serviceId,
+      revisionId,
+      revisionVersion,
+      createService,
+      getOrCreateRevision,
+      saveRevision,
+    ]
+  );
+
+  // Debounced autosave
+  React.useEffect(() => {
+    if (!isDirty || !serviceId || !revisionId || saveState === "conflict") return;
+    const timer = setTimeout(() => {
+      void persistDraft(draft);
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [draft, isDirty, serviceId, revisionId, saveState, persistDraft]);
+
+  const handleReloadLatest = async () => {
+    if (!serviceId) return;
+    setSaveState("idle");
+    setErrorMessage(null);
+    await refetchService();
+    await loadRevisionForService(serviceId);
+    setStatusMessage("Reloaded the latest version.");
+  };
+
+  const handleConfirmPublish = async () => {
+    if (saveState === "conflict") return;
+
+    try {
+      setErrorMessage(null);
+      let activeServiceId = serviceId;
+      let activeRevisionId = revisionId;
+      let activeVersion = revisionVersion;
+
+      if (!activeServiceId || !activeRevisionId || isDirty) {
+        const persisted = await persistDraft(draft);
+        if (!persisted) return;
+        activeServiceId = persisted.serviceId;
+        activeRevisionId = persisted.revisionId;
+        activeVersion = persisted.version;
+      }
+
+      if (!activeServiceId || !activeRevisionId) return;
+
+      await publishRevision({
+        serviceId: activeServiceId,
+        revisionId: activeRevisionId,
+        expectedVersion: activeVersion,
+        expectedServiceVersion: baseServiceVersion,
+      }).unwrap();
+
+      setIsPublishConfirmOpen(false);
+      setRevisionId(undefined);
+      setStatusMessage("Package published successfully.");
+      await refetchService();
+      await loadRevisionForService(activeServiceId);
+    } catch (err: unknown) {
+      if (isConflictError(err)) {
+        setIsPublishConfirmOpen(false);
+        setSaveState("conflict");
+        setErrorMessage(
+          "Conflict detected while publishing: the live package was updated by another user. Reload the latest version before publishing."
+        );
+      } else {
+        const apiMsg =
+          (err as { data?: { message?: string }; message?: string })?.data?.message ||
+          (err as { message?: string })?.message;
+        setErrorMessage(
+          apiMsg || "Failed to publish package. Please check required fields and try again."
+        );
+      }
+    }
+  };
+
+  const handleArchive = async () => {
+    if (!serviceId) return;
+    try {
+      await archiveService(serviceId).unwrap();
+      setIsArchived(true);
+      setIsArchiveConfirmOpen(false);
+      setStatusMessage("Package archived.");
+    } catch {
+      setErrorMessage("Failed to archive package.");
+    }
+  };
+
+  const handleRestore = async () => {
+    if (!serviceId) return;
+    try {
+      await restoreService(serviceId).unwrap();
+      setIsArchived(false);
+      setStatusMessage("Package restored.");
+    } catch {
+      setErrorMessage("Failed to restore package.");
+    }
+  };
+
+  const handleDiscardDraft = async () => {
+    if (!serviceId || !revisionId) return;
+    try {
+      await discardRevision({ serviceId, revisionId }).unwrap();
+      setIsDiscardConfirmOpen(false);
+      setStatusMessage("Draft changes discarded. Loaded latest live package.");
+      await loadRevisionForService(serviceId);
+    } catch {
+      setErrorMessage("Failed to discard draft revision.");
+    }
+  };
+
+  const activeStepIndex = STEPS.findIndex((s) => s.id === activeStep);
+  const liveStatus = (serviceResponse?.data as { status?: string } | undefined)?.status;
+  const publishValidation = React.useMemo(() => getPublishValidation(draft), [draft]);
+  const hasBlockingPublishErrors = publishValidation.requiredErrors.length > 0;
+
+  return (
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-white rounded-2xl border border-[#E5EAED]" data-testid="simple-product-builder">
+      {/* Top Header Bar */}
+      <header className="sticky top-16 z-20 border-b border-[#E5EAED] bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-3 py-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            {onClose ? (
+              <button
+                type="button"
+                onClick={onClose}
+                data-testid="back-to-tours-button"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-[#74818A] hover:bg-[#F8FAFC] hover:text-[#176779] cursor-pointer"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Tours</span>
+              </button>
+            ) : (
+              <Link
+                href={basePath}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-[#74818A] hover:bg-[#F8FAFC] hover:text-[#176779]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Tours</span>
+              </Link>
+            )}
+            <span className="text-[#CBD5E1]">/</span>
+            <div className="flex items-center gap-2">
+              <h1 className="text-sm sm:text-base font-bold text-[#18282A]">
+                {serviceId ? "Edit Package" : "Create Package"}
+              </h1>
+              {isArchived ? (
+                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                  Archived
+                </span>
+              ) : liveStatus ? (
+                <span className="rounded-full bg-[#E8F6F8] px-2.5 py-0.5 text-[11px] font-semibold text-[#176779]">
+                  {liveStatus}
+                </span>
+              ) : null}
+            </div>
+            <div
+              className="hidden sm:flex items-center gap-1.5 text-xs text-[#74818A]"
+              data-testid="save-status-indicator"
+            >
+              {saveState === "saving" && (
+                <span className="inline-flex items-center gap-1 text-[#176779] font-medium">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Saving...
+                </span>
+              )}
+              {saveState === "saved" && lastSavedAt && (
+                <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Saved {lastSavedAt}
+                </span>
+              )}
+              {isDirty && saveState !== "saving" && saveState !== "conflict" && (
+                <span className="text-amber-700 font-medium">Unsaved changes</span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {serviceId && revisionId && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsDiscardConfirmOpen(true)}
+                disabled={isDiscarding}
+                data-testid="discard-draft-button"
+                className="inline-flex items-center gap-1.5 rounded-xl border-[#E5EAED] px-3 py-2 text-xs font-semibold text-[#74818A] hover:bg-[#F8FAFC] cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Discard</span>
+              </Button>
+            )}
+            {serviceId && !isArchived && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsArchiveConfirmOpen(true)}
+                data-testid="archive-product-button"
+                className="inline-flex items-center gap-1.5 rounded-xl border-[#E5EAED] px-3 py-2 text-xs font-semibold text-[#74818A] hover:bg-[#F8FAFC] cursor-pointer"
+              >
+                <Archive className="h-3.5 w-3.5" />
+                <span>Archive</span>
+              </Button>
+            )}
+            {serviceId && isArchived && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleRestore}
+                disabled={isRestoring}
+                data-testid="restore-product-button"
+                className="inline-flex items-center gap-1.5 rounded-xl border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>{isRestoring ? "Restoring..." : "Restore"}</span>
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void persistDraft(draft)}
+              disabled={isSavingRevision || saveState === "conflict"}
+              data-testid="manual-save-button"
+              className="inline-flex items-center gap-1.5 rounded-xl border-[#E5EAED] px-3.5 py-2 text-xs font-semibold text-[#176779] hover:bg-[#E8F6F8] cursor-pointer"
+            >
+              <Save className="h-3.5 w-3.5" />
+              <span>Save Draft</span>
+            </Button>
+            <Button
+              type="button"
+              onClick={() => setActiveStep("preview")}
+              disabled={saveState === "conflict"}
+              data-testid="preview-publish-button"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#176779] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125261] cursor-pointer"
+            >
+              <Eye className="h-3.5 w-3.5" />
+              <span>Preview &amp; Publish</span>
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content Layout: Left Sidebar Steps + Focused Content */}
+      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-8">
+        {/* Alerts */}
+        {saveState === "conflict" && (
+          <div
+            data-testid="conflict-warning-banner"
+            className="mb-6 flex flex-col gap-3 rounded-2xl border border-red-300 bg-red-50 p-4 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex items-start gap-2.5 text-xs text-red-900">
+              <AlertTriangle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold">Version Conflict Detected (409)</p>
+                <p className="mt-0.5">{errorMessage}</p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              onClick={() => void handleReloadLatest()}
+              data-testid="reload-latest-button"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-700 cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Reload Latest Version</span>
+            </Button>
+          </div>
+        )}
+
+        {errorMessage && saveState !== "conflict" && (
+          <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800">
+            {errorMessage}
+          </div>
+        )}
+
+        {statusMessage && (
+          <div
+            data-testid="builder-status-message"
+            className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-900"
+          >
+            {statusMessage}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
+          {/* Left-Side 8-Step Navigation (Sticky on Desktop) */}
+          <aside className="lg:col-span-3 lg:sticky lg:top-36 lg:self-start">
+            <nav
+              aria-label="Package Creator Steps"
+              className="flex gap-1.5 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible"
+            >
+              {STEPS.map((step) => {
+                const isActive = activeStep === step.id;
+                const hasError =
+                  step.id !== "preview" &&
+                  publishValidation.invalidSteps.has(step.id as PreviewTargetStep);
+                return (
+                  <button
+                    key={step.id}
+                    type="button"
+                    data-testid={`tab-${step.id}`}
+                    aria-current={isActive ? "step" : undefined}
+                    onClick={() => setActiveStep(step.id)}
+                    className={`flex shrink-0 items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition-colors cursor-pointer ${
+                      isActive
+                        ? "bg-[#E8F6F8] text-[#125261] font-semibold"
+                        : "text-[#475569] hover:bg-[#F8FAFC] hover:text-[#18282A]"
+                    }`}
+                  >
+                    <span className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                          isActive
+                            ? "bg-[#176779] text-white"
+                            : "bg-[#F1F5F9] text-[#74818A]"
+                        }`}
+                      >
+                        {step.number}
+                      </span>
+                      <span className="truncate">{step.label}</span>
+                    </span>
+                    {hasError && (
+                      <span
+                        title="Missing required fields"
+                        className="h-2 w-2 shrink-0 rounded-full bg-red-500"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          </aside>
+
+          {/* Focused Active Step Content */}
+          <main className="min-w-0 lg:col-span-9 space-y-6">
+            {isInitialLoading ? (
+              <div
+                data-testid="builder-loading-state"
+                className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-[#E5EAED] bg-white py-16 text-xs text-[#74818A]"
+              >
+                <Loader2 className="h-5 w-5 animate-spin text-[#176779]" />
+                <span>Loading package draft...</span>
+              </div>
+            ) : (
+              <>
+                {activeStep === "basic" && (
+                  <TourInfoSection data={draft} onChange={updateDraft} />
+                )}
+                {activeStep === "itinerary" && (
+                  <ItinerarySection
+                    value={draft.itineraryContent}
+                    onChange={(itineraryContent) => updateDraft({ itineraryContent })}
+                  />
+                )}
+                {activeStep === "models" && (
+                  <JetskiModelsSection
+                    packages={draft.packages}
+                    defaultCurrency={draft.pricing.currency}
+                    onChange={(packages) => updateDraft({ packages })}
+                  />
+                )}
+                {activeStep === "pricing" && (
+                  <PricingSection
+                    pricing={draft.pricing}
+                    packages={draft.packages}
+                    onChangePricing={(patch) =>
+                      updateDraft({ pricing: { ...draft.pricing, ...patch } })
+                    }
+                  />
+                )}
+                {activeStep === "pickup" && (
+                  <PickupTransfersSection
+                    assignments={draft.pickupAssignments}
+                    timeSlots={draft.timeSlots}
+                    onChange={(pickupAssignments) => updateDraft({ pickupAssignments })}
+                    onChangeTimeSlots={(timeSlots) => updateDraft({ timeSlots })}
+                  />
+                )}
+                {activeStep === "photos" && (
+                  <PhotosMediaSection
+                    featuredImage={draft.featuredImage}
+                    images={draft.images}
+                    imageAlts={draft.imageAlts}
+                    onChange={(updates) => updateDraft(updates)}
+                  />
+                )}
+                {activeStep === "availability" && (
+                  <AvailabilitySection
+                    timeSlots={draft.timeSlots}
+                    scheduleDetails={draft.scheduleDetails}
+                    availability={draft.availability}
+                    onChangeTimeSlots={(timeSlots) => updateDraft({ timeSlots })}
+                    onChangeScheduleDetails={(scheduleDetails) =>
+                      updateDraft({ scheduleDetails })
+                    }
+                    onChangeAvailability={(availability) => updateDraft({ availability })}
+                  />
+                )}
+                {activeStep === "preview" && (
+                  <PreviewPublishSection
+                    draft={draft}
+                    isPublishing={isPublishing}
+                    hasConflict={saveState === "conflict"}
+                    onOpenConfirmPublish={() => setIsPublishConfirmOpen(true)}
+                    onNavigateToStep={(step) => setActiveStep(step)}
+                  />
+                )}
+
+                {/* Bottom Step Navigation */}
+                <div className="flex items-center justify-between border-t border-[#F1F5F9] pt-5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={activeStepIndex <= 0}
+                    onClick={() => setActiveStep(STEPS[activeStepIndex - 1].id)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border-[#E5EAED] px-4 py-2 text-xs font-semibold text-[#475569] disabled:opacity-40 cursor-pointer"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>Previous</span>
+                  </Button>
+
+                  <span className="text-xs font-medium text-[#74818A]">
+                    Step {activeStepIndex + 1} of {STEPS.length}
+                  </span>
+
+                  {activeStepIndex < STEPS.length - 1 ? (
+                    <Button
+                      type="button"
+                      onClick={() => setActiveStep(STEPS[activeStepIndex + 1].id)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#176779] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125261] cursor-pointer"
+                    >
+                      <span>Next</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      onClick={() => setIsPublishConfirmOpen(true)}
+                      disabled={saveState === "conflict" || isPublishing || hasBlockingPublishErrors}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#176779] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125261] disabled:opacity-50 cursor-pointer"
+                    >
+                      <span>Publish Package</span>
+                    </Button>
+                  )}
+                </div>
+              </>
+            )}
+          </main>
+        </div>
+      </div>
+
+      {/* Confirm Publish Modal */}
+      <Dialog
+        isOpen={isPublishConfirmOpen}
+        onClose={() => setIsPublishConfirmOpen(false)}
+        title="Confirm Publish"
+        size="sm"
+      >
+        <div className="space-y-4" data-testid="confirm-publish-modal">
+          <p className="text-xs text-[#475569]">
+            Publishing will apply your draft changes to the live PhuketTours package while preserving existing package, time slot, and booking references.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsPublishConfirmOpen(false)}
+              disabled={isPublishing}
+              className="rounded-xl border-[#E5EAED] px-3.5 py-2 text-xs font-semibold text-[#475569] cursor-pointer"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void handleConfirmPublish()}
+              disabled={isPublishing}
+              data-testid="confirm-publish-button"
+              className="rounded-xl bg-[#176779] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125261] cursor-pointer"
+            >
+              {isPublishing ? "Publishing..." : "Confirm & Publish"}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      {/* Discard Draft Confirmation Modal */}
+      <Dialog
+        isOpen={isDiscardConfirmOpen}
+        onClose={() => setIsDiscardConfirmOpen(false)}
+        title="Discard Draft Changes"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-[#475569]">
+            Are you sure you want to discard your unpublished draft changes? The live package will remain unchanged.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsDiscardConfirmOpen(false)}
+              className="rounded-xl border-[#E5EAED] px-3.5 py-2 text-xs font-semibold text-[#475569] cursor-pointer"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void handleDiscardDraft()}
+              disabled={isDiscarding}
+              data-testid="confirm-discard-button"
+              className="rounded-xl bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-700 cursor-pointer"
+            >
+              {isDiscarding ? "Discarding..." : "Discard Draft"}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      {/* Archive Confirmation Modal */}
+      <Dialog
+        isOpen={isArchiveConfirmOpen}
+        onClose={() => setIsArchiveConfirmOpen(false)}
+        title="Archive Package"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-[#475569]">
+            Are you sure you want to archive this package? Its prior status will be preserved if you restore it later.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsArchiveConfirmOpen(false)}
+              className="rounded-xl border-[#E5EAED] px-3.5 py-2 text-xs font-semibold text-[#475569] cursor-pointer"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void handleArchive()}
+              disabled={isArchiving}
+              data-testid="confirm-archive-button"
+              className="rounded-xl bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-700 cursor-pointer"
+            >
+              {isArchiving ? "Archiving..." : "Confirm Archive"}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+    </div>
+  );
+}
