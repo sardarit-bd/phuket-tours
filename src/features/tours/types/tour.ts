@@ -133,6 +133,7 @@ export interface Tour {
   reviews?: TourReviewSummary;
   highlights?: string[];
   itinerary?: TourItineraryItem[];
+  itineraryContent?: string;
   included?: string[];
   excluded?: string[];
   editorType?: string;

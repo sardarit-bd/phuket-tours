@@ -71,7 +71,9 @@ type StepId = (typeof STEPS)[number]["id"];
 const EMPTY_DRAFT: BuilderDraftData = {
   name: "",
   description: "",
+  itineraryContent: "",
   itinerary: [],
+  importantInfo: [],
   packages: [],
   pricing: {
     currency: "THB",
@@ -140,15 +142,32 @@ function hydrateDraftFromRevision(revision: ServiceDraftRevision): BuilderDraftD
     | Partial<BuilderDraftData["scheduleDetails"]>
     | undefined;
 
+  const rawImportant: unknown = raw.importantInfo ?? meta.importantInfo;
+  const importantInfo: string[] = Array.isArray(rawImportant)
+    ? rawImportant.map(String).filter((s) => s.trim().length > 0)
+    : typeof rawImportant === "string" && rawImportant.trim()
+      ? rawImportant
+          .split("\n")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+
   return {
     ...EMPTY_DRAFT,
     name: raw.name ?? "",
     description: raw.description ?? "",
+    itineraryContent:
+      typeof raw.itineraryContent === "string"
+        ? raw.itineraryContent
+        : typeof meta.itineraryContent === "string"
+          ? meta.itineraryContent
+          : "",
     itinerary: Array.isArray(raw.itinerary)
       ? raw.itinerary
       : Array.isArray(meta.itinerary)
         ? (meta.itinerary as BuilderDraftData["itinerary"])
         : [],
+    importantInfo,
     packages,
     pricing: {
       currency: raw.pricing?.currency || "THB",
@@ -197,7 +216,7 @@ function serializeDraftForApi(draft: BuilderDraftData): BuilderDraftData {
     ...draft,
     metadata: {
       ...(draft.metadata ?? {}),
-      itinerary: draft.itinerary,
+      itineraryContent: draft.itineraryContent,
       featuredImage: draft.featuredImage ?? null,
       images: draft.images,
       imageAlts: draft.imageAlts,
@@ -717,8 +736,8 @@ export function SimpleProductBuilder({
                 )}
                 {activeStep === "itinerary" && (
                   <ItinerarySection
-                    itinerary={draft.itinerary}
-                    onChange={(itinerary) => updateDraft({ itinerary })}
+                    value={draft.itineraryContent}
+                    onChange={(itineraryContent) => updateDraft({ itineraryContent })}
                   />
                 )}
                 {activeStep === "models" && (

@@ -33,7 +33,8 @@ export interface BuilderPickupAssignment {
 }
 
 export interface BuilderItineraryStop {
-  day?: number;
+  id?: string;
+  day?: number | null;
   time?: string;
   title: string;
   description: string;
@@ -65,8 +66,10 @@ export interface BuilderDraftData {
   name: string;
   description: string;
 
-  // Step 2: Itinerary (Service.metadata.itinerary)
+  // Step 2: Itinerary (Service.metadata.itineraryContent — rich text; legacy metadata.itinerary preserved)
+  itineraryContent: string;
   itinerary: BuilderItineraryStop[];
+  importantInfo: string[];
 
   // Step 3: Jet Ski Models (ServicePackage[])
   packages: BuilderOptionItem[];

@@ -401,6 +401,10 @@ function mapServiceToTour(
     itinerary: metadata.itinerary as
       | import("../types/tour").TourItineraryItem[]
       | undefined,
+    itineraryContent:
+      typeof metadata.itineraryContent === "string"
+        ? metadata.itineraryContent
+        : undefined,
     included: metadata.included as string[] | undefined,
     excluded: metadata.excluded as string[] | undefined,
     editorType: (metadata.editorType as string | undefined) || undefined,

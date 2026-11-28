@@ -16,7 +16,11 @@ import { formatPrice } from "@/lib/utils";
 export function TourDetailsTabsContent({ tour }: { tour: Tour }) {
   const hasTimeSlots = tour.timeSlots && tour.timeSlots.length > 0;
   const hasPickupZones = tour.pickupZones && tour.pickupZones.length > 0;
-  const hasItinerary = tour.itinerary && tour.itinerary.length > 0;
+  const hasRichItinerary = Boolean(
+    tour.itineraryContent && tour.itineraryContent.replace(/<[^>]*>/g, "").trim().length > 0
+  );
+  const hasLegacyItinerary = Boolean(tour.itinerary && tour.itinerary.length > 0);
+  const hasItinerary = hasRichItinerary || hasLegacyItinerary;
   const hasSchedule = tour.scheduleDetails;
 
   if (!hasTimeSlots && !hasPickupZones && !hasItinerary && !hasSchedule) {
@@ -40,8 +44,24 @@ export function TourDetailsTabsContent({ tour }: { tour: Tour }) {
         />
       )}
 
-      {/* 3. Itinerary Timeline */}
-      {hasItinerary && <ItineraryTimeline itinerary={tour.itinerary!} />}
+      {/* 3. Itinerary (Rich Text takes precedence; falls back to legacy timeline — never both) */}
+      {hasRichItinerary ? (
+        <section className="space-y-4">
+          <div className="flex items-center gap-2.5">
+            <Compass className="h-5 w-5 text-[#176779]" />
+            <h3 className="font-outfit text-lg font-bold text-[#18282A]">
+              Tour itinerary
+            </h3>
+          </div>
+          <div
+            data-testid="rich-text-itinerary"
+            className="rounded-2xl border border-[#E5EAED] bg-white p-5 sm:p-6 text-sm leading-relaxed text-[#334155] [&_h2]:font-outfit [&_h2]:text-base [&_h2]:font-bold [&_h2]:text-[#18282A] [&_h2]:mt-4 [&_h2]:mb-1.5 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-[#18282A] [&_h3]:mt-3 [&_h3]:mb-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1 [&_a]:text-[#176779] [&_a]:underline"
+            dangerouslySetInnerHTML={{ __html: tour.itineraryContent! }}
+          />
+        </section>
+      ) : hasLegacyItinerary ? (
+        <ItineraryTimeline itinerary={tour.itinerary!} />
+      ) : null}
 
       {/* 4. Availability & General Operating Schedule */}
       {hasSchedule && <AvailabilitySchedule tour={tour} />}

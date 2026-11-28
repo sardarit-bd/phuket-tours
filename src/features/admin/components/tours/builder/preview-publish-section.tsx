@@ -109,10 +109,14 @@ export function getPublishValidation(draft: BuilderDraftData): {
     {
       label: "Itinerary",
       status:
-        draft.itinerary.length > 0
-          ? `${draft.itinerary.length} activities`
-          : "Not added (recommended)",
-      isMissing: draft.itinerary.length === 0,
+        draft.itineraryContent.replace(/<[^>]*>/g, "").trim().length > 0
+          ? "Added"
+          : draft.itinerary.length > 0
+            ? `${draft.itinerary.length} legacy stops`
+            : "Not added (recommended)",
+      isMissing:
+        draft.itineraryContent.replace(/<[^>]*>/g, "").trim().length === 0 &&
+        draft.itinerary.length === 0,
       isRequired: false,
       step: "itinerary",
     },
@@ -346,14 +350,22 @@ export function PreviewPublishSection({
             </div>
           )}
 
-          {draft.itinerary.length > 0 && (
+          {draft.itineraryContent.replace(/<[^>]*>/g, "").trim().length > 0 ? (
+            <div className="border-t border-[#F1F5F9] pt-4 space-y-2">
+              <h4 className="text-sm font-bold text-[#18282A]">Itinerary</h4>
+              <div
+                className="text-sm leading-relaxed text-[#334155] [&_h2]:text-base [&_h2]:font-bold [&_h2]:mt-2 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:mt-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:text-[#176779] [&_a]:underline"
+                dangerouslySetInnerHTML={{ __html: draft.itineraryContent }}
+              />
+            </div>
+          ) : draft.itinerary.length > 0 ? (
             <div className="border-t border-[#F1F5F9] pt-4 space-y-2">
               <h4 className="text-sm font-bold text-[#18282A]">Itinerary</h4>
               <ol className="space-y-2">
                 {draft.itinerary.map((stop, idx) => (
                   <li key={idx} className="text-xs text-[#334155]">
                     <span className="font-semibold text-[#176779]">
-                      {stop.time ? `${stop.time} — ` : `Stop ${idx + 1}: `}
+                      {stop.time ? `${stop.time} — ` : `• `}
                     </span>
                     <span className="font-semibold text-[#18282A]">{stop.title}</span>
                     {stop.description && (
@@ -362,6 +374,17 @@ export function PreviewPublishSection({
                   </li>
                 ))}
               </ol>
+            </div>
+          ) : null}
+
+          {draft.importantInfo.length > 0 && (
+            <div className="border-t border-[#F1F5F9] pt-4 space-y-2">
+              <h4 className="text-sm font-bold text-[#18282A]">Additional Tour Information</h4>
+              <ul className="space-y-1 text-xs text-[#334155]">
+                {draft.importantInfo.map((note, idx) => (
+                  <li key={idx}>• {note}</li>
+                ))}
+              </ul>
             </div>
           )}
         </div>
