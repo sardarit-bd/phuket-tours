@@ -215,6 +215,7 @@ function serializeDraftForApi(draft: BuilderDraftData): BuilderDraftData {
   const existingMeta = draft.metadata ?? {};
   return {
     ...draft,
+    pricingType: "PER_PACKAGE",
     metadata: {
       ...existingMeta,
       editorType: existingMeta.editorType || "JETSKI",
@@ -224,7 +225,7 @@ function serializeDraftForApi(draft: BuilderDraftData): BuilderDraftData {
       imageAlts: draft.imageAlts,
       scheduleDetails: draft.scheduleDetails,
     },
-  };
+  } as BuilderDraftData;
 }
 
 export function SimpleProductBuilder({
@@ -356,6 +357,7 @@ export function SimpleProductBuilder({
             description: currentDraft.description || "Draft package description",
             type: "TOUR",
             status: "DRAFT",
+            pricingType: "PER_PACKAGE",
             metadata: { editorType: "JETSKI" },
           }).unwrap();
           activeServiceId = created.data.id;
