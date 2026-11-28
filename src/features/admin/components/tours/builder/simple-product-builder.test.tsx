@@ -187,4 +187,122 @@ describe("SimpleProductBuilder (8-Step Simplified Creator)", () => {
       );
     });
   });
+
+  it("Test 1 & 2: preserves Package Name, Description rich text, and Itinerary rich text across step switches", async () => {
+    render(<SimpleProductBuilder />);
+
+    // Enter Package Name and Description on Step 1
+    const nameInput = screen.getByTestId("input-tour-name") as HTMLInputElement;
+    fireEvent.change(nameInput, { target: { value: "8 Islands Safari" } });
+    const descEditor = screen.getByTestId("input-tour-description");
+    descEditor.innerHTML = "<p><strong>Thrilling</strong> island tour</p>";
+    fireEvent.input(descEditor);
+
+    // Navigate to Step 2 (Itinerary) and enter itinerary rich text
+    fireEvent.click(screen.getByTestId("tab-itinerary"));
+    const itinEditor = screen.getByTestId("input-itinerary-content");
+    itinEditor.innerHTML = "<ul><li>Koh Pae</li><li>Koh Yao</li></ul>";
+    fireEvent.input(itinEditor);
+
+    // Navigate to Step 3 (Jet Ski Models) then back to Step 1 and Step 2
+    fireEvent.click(screen.getByTestId("tab-models"));
+    fireEvent.click(screen.getByTestId("tab-basic"));
+
+    expect((screen.getByTestId("input-tour-name") as HTMLInputElement).value).toBe("8 Islands Safari");
+    expect(screen.getByTestId("input-tour-description").innerHTML).toBe(
+      "<p><strong>Thrilling</strong> island tour</p>"
+    );
+
+    fireEvent.click(screen.getByTestId("tab-itinerary"));
+    expect(screen.getByTestId("input-itinerary-content").innerHTML).toBe(
+      "<ul><li>Koh Pae</li><li>Koh Yao</li></ul>"
+    );
+  });
+
+  it("Test 3 & 4 & 6: preserves multiple Jet Ski models and Pickup selections across all 8 steps", async () => {
+    render(<SimpleProductBuilder serviceId="svc-1" />);
+    await waitFor(() => expect(mockGetOrCreateRevision).toHaveBeenCalled());
+
+    // Step 3: Add a second Jet Ski model
+    fireEvent.click(screen.getByTestId("tab-models"));
+    fireEvent.click(screen.getByTestId("add-option-button"));
+    fireEvent.change(screen.getByTestId("option-name-1"), { target: { value: "Sea-Doo GTX 1630" } });
+    fireEvent.change(screen.getByTestId("option-price-1"), { target: { value: "6900" } });
+
+    // Step 4 -> Step 5 (Pickup) -> Step 6 -> Step 7 -> Step 8 -> back to Step 3 & Step 5
+    fireEvent.click(screen.getByTestId("tab-pricing"));
+    fireEvent.click(screen.getByTestId("tab-pickup"));
+    fireEvent.click(screen.getByTestId("customize-pickup-button"));
+    fireEvent.change(screen.getByTestId("override-am-zone-patong"), { target: { value: "08:15 AM" } });
+
+    fireEvent.click(screen.getByTestId("tab-photos"));
+    fireEvent.click(screen.getByTestId("tab-availability"));
+    fireEvent.click(screen.getByTestId("tab-preview"));
+
+    // Return to Step 3: both models remain
+    fireEvent.click(screen.getByTestId("tab-models"));
+    expect((screen.getByTestId("option-name-0") as HTMLInputElement).value).toBe("Yamaha VX 1100");
+    expect((screen.getByTestId("option-name-1") as HTMLInputElement).value).toBe("Sea-Doo GTX 1630");
+
+    // Return to Step 5: override remains
+    fireEvent.click(screen.getByTestId("tab-pickup"));
+    fireEvent.click(screen.getByTestId("customize-pickup-button"));
+    expect((screen.getByTestId("override-am-zone-patong") as HTMLInputElement).value).toBe("08:15 AM");
+  });
+
+  it("Test 5 & 7: restores persisted gallery photos and alt text after reload", async () => {
+    mockGetOrCreateRevision.mockResolvedValueOnce(
+      makeRevision({
+        draftData: {
+          name: "Saved Gallery Tour",
+          description: "<p>Saved desc</p>",
+          packages: [],
+          pricing: { currency: "THB", basePrice: 5000, discountedPrice: null, taxRate: 0 },
+          pickupAssignments: [],
+          timeSlots: [],
+          availability: [],
+          metadata: {
+            featuredImage: "https://res.cloudinary.com/demo/image/upload/p1.jpg",
+            images: ["https://res.cloudinary.com/demo/image/upload/p1.jpg"],
+            imageAlts: { "https://res.cloudinary.com/demo/image/upload/p1.jpg": "Cover alt" },
+          },
+        },
+      })
+    );
+
+    render(<SimpleProductBuilder serviceId="svc-1" />);
+    await waitFor(() => expect(mockGetOrCreateRevision).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByTestId("tab-photos"));
+    expect(screen.getByTestId("gallery-thumb-0")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("tab-basic"));
+    fireEvent.click(screen.getByTestId("tab-photos"));
+    expect(screen.getByTestId("gallery-thumb-0")).toBeTruthy();
+  });
+
+  it("Test 8: slow autosave response never overwrites newer in-memory edits", async () => {
+    let resolveSlowSave!: (val: unknown) => void;
+    mockSaveRevision.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveSlowSave = resolve; })
+    );
+
+    render(<SimpleProductBuilder serviceId="svc-1" />);
+    await waitFor(() => expect(mockGetOrCreateRevision).toHaveBeenCalled());
+
+    // Trigger a manual save (in-flight)
+    fireEvent.click(screen.getByTestId("manual-save-button"));
+
+    // While save is in-flight, user makes a newer edit
+    const nameInput = screen.getByTestId("input-tour-name") as HTMLInputElement;
+    fireEvent.change(nameInput, { target: { value: "Newer In-Memory Title" } });
+
+    // Resolve the older slow save
+    resolveSlowSave(makeRevision({ version: 3 }));
+
+    await waitFor(() => {
+      expect((screen.getByTestId("input-tour-name") as HTMLInputElement).value).toBe(
+        "Newer In-Memory Title"
+      );
+    });
+  });
 });

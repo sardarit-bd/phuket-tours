@@ -301,6 +301,8 @@ export function SimpleProductBuilder({
   );
 
   const loadedServiceIdRef = React.useRef<string | undefined>(undefined);
+  const draftMutationSeqRef = React.useRef<number>(0);
+  const isSavingRef = React.useRef<boolean>(false);
 
   React.useEffect(() => {
     if (initialServiceId && loadedServiceIdRef.current !== initialServiceId) {
@@ -317,6 +319,7 @@ export function SimpleProductBuilder({
   }, [serviceResponse]);
 
   const updateDraft = React.useCallback((updates: Partial<BuilderDraftData>) => {
+    draftMutationSeqRef.current += 1;
     setDraft((prev) => ({ ...prev, ...updates }));
     setIsDirty(true);
     setStatusMessage(null);
@@ -326,8 +329,10 @@ export function SimpleProductBuilder({
     async (
       currentDraft: BuilderDraftData
     ): Promise<{ serviceId: string; revisionId: string; version: number } | null> => {
-      if (saveState === "conflict") return null;
+      if (saveState === "conflict" || isSavingRef.current) return null;
 
+      isSavingRef.current = true;
+      const saveSeq = draftMutationSeqRef.current;
       setSaveState("saving");
       setErrorMessage(null);
 
@@ -370,9 +375,14 @@ export function SimpleProductBuilder({
         }).unwrap();
 
         setRevisionVersion(saved.data.version);
-        setIsDirty(false);
-        setSaveState("saved");
-        setLastSavedAt(new Date().toLocaleTimeString());
+        // Only clear isDirty if no newer in-memory edits occurred while this save was in flight
+        if (draftMutationSeqRef.current === saveSeq) {
+          setIsDirty(false);
+          setSaveState("saved");
+          setLastSavedAt(new Date().toLocaleTimeString());
+        } else {
+          setSaveState("idle");
+        }
         return {
           serviceId: activeServiceId,
           revisionId: activeRevisionId,
@@ -389,6 +399,8 @@ export function SimpleProductBuilder({
           setErrorMessage("Could not save draft. Please try again.");
         }
         return null;
+      } finally {
+        isSavingRef.current = false;
       }
     },
     [

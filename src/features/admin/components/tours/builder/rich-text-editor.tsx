@@ -29,13 +29,13 @@ export function RichTextEditor({
   "data-testid": testId,
 }: RichTextEditorProps) {
   const editorRef = React.useRef<HTMLDivElement>(null);
-  const lastHtmlRef = React.useRef<string>(value);
+  const lastHtmlRef = React.useRef<string | null>(null);
 
-  // Sync external value changes (e.g. initial hydration or reload latest) without breaking cursor
+  // Sync external value on initial mount (remount after step switch) and on external updates
   React.useEffect(() => {
     const el = editorRef.current;
     if (!el) return;
-    if (value !== lastHtmlRef.current && el.innerHTML !== value) {
+    if (lastHtmlRef.current === null || (value !== lastHtmlRef.current && el.innerHTML !== value)) {
       el.innerHTML = value;
       lastHtmlRef.current = value;
     }
