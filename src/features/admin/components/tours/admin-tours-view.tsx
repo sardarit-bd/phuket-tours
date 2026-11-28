@@ -343,7 +343,7 @@ export function AdminToursView() {
       } else if (editorType === "BUGGY") {
         router.push(`${toursBasePath}/edit-buggy/${tour.id}`);
       } else if (editorType === "JETSKI" || operator.includes("JETSKI") || operator.includes("SUNRISE")) {
-        router.push(`${toursBasePath}/edit-jetski/${tour.id}`);
+        router.push(`${toursBasePath}?mode=builder&type=jetski&serviceId=${tour.id}`);
       } else if (
         editorType === "SIREY_ELEPHANTS" ||
         operator.includes("ELEPHANT") ||

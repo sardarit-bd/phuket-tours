@@ -125,14 +125,25 @@ export function ToursTable({
                     >
                       {tour.name}
                     </button>
-                    {tour.description ? (
-                      <p
-                        className="mt-0.5 text-[11px] text-[#74818A] line-clamp-1"
-                        title={tour.description}
-                      >
-                        {tour.description}
-                      </p>
-                    ) : (
+                    {tour.description ? (() => {
+                      const plainDesc = tour.description
+                        .replace(/<[^>]*>/g, " ")
+                        .replace(/&nbsp;/gi, " ")
+                        .replace(/\s+/g, " ")
+                        .trim();
+                      return plainDesc ? (
+                        <p
+                          className="mt-0.5 text-[11px] text-[#74818A] line-clamp-1"
+                          title={plainDesc}
+                        >
+                          {plainDesc}
+                        </p>
+                      ) : (
+                        <p className="mt-0.5 text-[11px] text-[#B0BCC2] italic">
+                          No description
+                        </p>
+                      );
+                    })() : (
                       <p className="mt-0.5 text-[11px] text-[#B0BCC2] italic">
                         No description
                       </p>

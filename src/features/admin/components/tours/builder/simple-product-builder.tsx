@@ -212,10 +212,12 @@ function hydrateDraftFromRevision(revision: ServiceDraftRevision): BuilderDraftD
  * (slug, destination, location, pricingTiers, editorType, etc.) are never lost.
  */
 function serializeDraftForApi(draft: BuilderDraftData): BuilderDraftData {
+  const existingMeta = draft.metadata ?? {};
   return {
     ...draft,
     metadata: {
-      ...(draft.metadata ?? {}),
+      ...existingMeta,
+      editorType: existingMeta.editorType || "JETSKI",
       itineraryContent: draft.itineraryContent,
       featuredImage: draft.featuredImage ?? null,
       images: draft.images,
@@ -303,6 +305,7 @@ export function SimpleProductBuilder({
   const loadedServiceIdRef = React.useRef<string | undefined>(undefined);
   const draftMutationSeqRef = React.useRef<number>(0);
   const isSavingRef = React.useRef<boolean>(false);
+  const inFlightSavePromiseRef = React.useRef<Promise<unknown> | null>(null);
 
   React.useEffect(() => {
     if (initialServiceId && loadedServiceIdRef.current !== initialServiceId) {
@@ -329,12 +332,18 @@ export function SimpleProductBuilder({
     async (
       currentDraft: BuilderDraftData
     ): Promise<{ serviceId: string; revisionId: string; version: number } | null> => {
-      if (saveState === "conflict" || isSavingRef.current) return null;
+      if (saveState === "conflict") return null;
+      if (isSavingRef.current && inFlightSavePromiseRef.current) {
+        await inFlightSavePromiseRef.current;
+      }
+      if (isSavingRef.current) return null;
 
       isSavingRef.current = true;
       const saveSeq = draftMutationSeqRef.current;
       setSaveState("saving");
       setErrorMessage(null);
+
+      const runSave = async () => {
 
       try {
         let activeServiceId = serviceId;
@@ -347,6 +356,7 @@ export function SimpleProductBuilder({
             description: currentDraft.description || "Draft package description",
             type: "TOUR",
             status: "DRAFT",
+            metadata: { editorType: "JETSKI" },
           }).unwrap();
           activeServiceId = created.data.id;
           setServiceId(activeServiceId);
@@ -396,12 +406,21 @@ export function SimpleProductBuilder({
           );
         } else {
           setSaveState("error");
-          setErrorMessage("Could not save draft. Please try again.");
+          const apiMsg =
+            (err as { data?: { message?: string }; message?: string })?.data?.message ||
+            (err as { message?: string })?.message;
+          setErrorMessage(apiMsg || "Could not save draft. Please try again.");
         }
         return null;
       } finally {
         isSavingRef.current = false;
+        inFlightSavePromiseRef.current = null;
       }
+      };
+
+      const promise = runSave();
+      inFlightSavePromiseRef.current = promise;
+      return promise;
     },
     [
       saveState,
@@ -459,9 +478,11 @@ export function SimpleProductBuilder({
       }).unwrap();
 
       setIsPublishConfirmOpen(false);
+      setRevisionId(undefined);
       setStatusMessage("Package published successfully.");
       await refetchService();
-    } catch (err) {
+      await loadRevisionForService(activeServiceId);
+    } catch (err: unknown) {
       if (isConflictError(err)) {
         setIsPublishConfirmOpen(false);
         setSaveState("conflict");
@@ -469,7 +490,12 @@ export function SimpleProductBuilder({
           "Conflict detected while publishing: the live package was updated by another user. Reload the latest version before publishing."
         );
       } else {
-        setErrorMessage("Failed to publish package. Please check required fields and try again.");
+        const apiMsg =
+          (err as { data?: { message?: string }; message?: string })?.data?.message ||
+          (err as { message?: string })?.message;
+        setErrorMessage(
+          apiMsg || "Failed to publish package. Please check required fields and try again."
+        );
       }
     }
   };

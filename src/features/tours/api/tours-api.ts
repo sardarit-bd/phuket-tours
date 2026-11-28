@@ -237,32 +237,31 @@ function mapServiceToTour(
 ): import("../types/tour").Tour {
   const metadata = record.metadata || {};
 
-  // Extract destination info from metadata
+  // Extract destination info from metadata (never fabricate a default)
   const destination =
     (metadata.destination as string) ||
     (metadata.destinationCategory as string) ||
-    record.providerName ||
-    "Phuket";
+    "";
   const destinationCategory =
     (metadata.destinationCategory as string) ||
     (metadata.destination as string) ||
-    "phuket";
+    "";
 
   // Extract tour type from metadata
   const tourType =
     (metadata.tourType as string) ||
     (metadata.type as string) ||
-    "island-tours";
+    "";
 
-  // Extract duration from metadata
+  // Extract duration from metadata (never fabricate "Full Day")
   const duration =
     (metadata.duration as string) ||
     (metadata.durationCategory as string) ||
-    "Full Day";
+    "";
   const durationCategory =
     (metadata.durationCategory as string) ||
     (metadata.duration as string) ||
-    "full-day";
+    "";
 
   // Extract category from metadata
   const categoryId =

@@ -3,12 +3,13 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-export type TabId = "overview" | "included" | "details";
+export type TabId = "overview" | "included" | "details" | "itinerary";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "included", label: "What's Included" },
   { id: "details", label: "Tour Details" },
+  { id: "itinerary", label: "Tour Itinerary" },
 ];
 
 /**
@@ -19,17 +20,25 @@ const TABS: { id: TabId; label: string }[] = [
 export function TourDetailsTabs({
   activeTab,
   onTabChange,
+  visibleTabs,
 }: {
   activeTab: TabId;
   onTabChange: (tab: TabId) => void;
+  visibleTabs?: TabId[];
 }) {
+  const tabsToRender = visibleTabs
+    ? TABS.filter((t) => visibleTabs.includes(t.id))
+    : TABS;
+
+  if (tabsToRender.length === 0) return null;
+
   return (
     <div
       role="tablist"
       aria-label="Tour information"
       className="flex gap-1 overflow-x-auto border-b border-[#E5EAED] scrollbar-none"
     >
-      {TABS.map((tab) => {
+      {tabsToRender.map((tab) => {
         const active = tab.id === activeTab;
         return (
           <button

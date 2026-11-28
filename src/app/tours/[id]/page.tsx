@@ -13,7 +13,10 @@ import { TourGallery } from "@/features/tours/components/tour-gallery";
 import { BookingSummaryCard } from "@/features/tours/components/booking-summary-card";
 import { OverviewSection } from "@/features/tours/components/tour-overview-section";
 import { IncludedExcludedSection } from "@/features/tours/components/tour-included-excluded-section";
-import { TourDetailsTabsContent } from "@/features/tours/components/tour-details-content";
+import {
+  TourDetailsTabsContent,
+  TourItinerarySection,
+} from "@/features/tours/components/tour-details-content";
 import { useTourFavorites } from "@/features/tours/hooks/use-tour-favorites";
 
 /**
@@ -34,6 +37,35 @@ export default function TourDetailsPage() {
 
   const [lightboxIndex, setLightboxIndex] = React.useState<number | undefined>(undefined);
   const [activeTab, setActiveTab] = React.useState<TabId>("overview");
+  const visibleTabs = React.useMemo<TabId[]>(() => {
+    if (!tour) return ["overview"];
+    const tabs: TabId[] = ["overview"];
+    const hasIncludedOrExcluded = Boolean(
+      (tour.included && tour.included.length > 0) ||
+        (tour.excluded && tour.excluded.length > 0)
+    );
+    if (hasIncludedOrExcluded) tabs.push("included");
+
+    const hasDetails = Boolean(
+      (tour.pickupZones && tour.pickupZones.length > 0) ||
+        (tour.timeSlots && tour.timeSlots.length > 0) ||
+        tour.scheduleDetails
+    );
+    if (hasDetails) tabs.push("details");
+
+    const hasItinerary = Boolean(
+      (tour.itineraryContent &&
+        tour.itineraryContent.replace(/<[^>]*>/g, "").trim().length > 0) ||
+        (tour.itinerary && tour.itinerary.length > 0)
+    );
+    if (hasItinerary) tabs.push("itinerary");
+
+    return tabs;
+  }, [tour]);
+
+  const effectiveTab: TabId = visibleTabs.includes(activeTab)
+    ? activeTab
+    : visibleTabs[0] ?? "overview";
   const { favorites, toggleFavorite } = useTourFavorites();
   const isFavorite = tour ? favorites.includes(tour.id) : false;
 
@@ -129,19 +161,26 @@ export default function TourDetailsPage() {
 
         {/* ── Tab Navigation ──────────────────────────────────────────── */}
         <div className="mt-10">
-          <TourDetailsTabs activeTab={activeTab} onTabChange={setActiveTab} />
+          <TourDetailsTabs
+            activeTab={effectiveTab}
+            onTabChange={setActiveTab}
+            visibleTabs={visibleTabs}
+          />
         </div>
 
         {/* ── Tab Content ─────────────────────────────────────────────── */}
         <div className="mt-6 pb-10">
-          {activeTab === "overview" && (
+          {effectiveTab === "overview" && (
             <OverviewSection tour={tour} />
           )}
-          {activeTab === "included" && (
+          {effectiveTab === "included" && (
             <IncludedExcludedSection tour={tour} />
           )}
-          {activeTab === "details" && (
+          {effectiveTab === "details" && (
             <TourDetailsTabsContent tour={tour} />
+          )}
+          {effectiveTab === "itinerary" && (
+            <TourItinerarySection tour={tour} />
           )}
         </div>
       </div>
