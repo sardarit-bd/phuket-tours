@@ -11,6 +11,7 @@ vi.mock("next/navigation", () => ({
     push: mockPush,
   }),
   usePathname: () => "/dashboard/admin/tours",
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock("@/features/admin/api/admin-api", () => {

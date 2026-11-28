@@ -103,6 +103,16 @@ import type {
   SendTestEmailInput,
   SendTestEmailResult,
 } from "../types/admin-settings";
+import type {
+  ServiceDraftRevision,
+  SaveServiceRevisionInput,
+  PublishServiceRevisionInput,
+  DiscardServiceRevisionInput,
+  GlobalPickupZone,
+  SetServicePickupAssignmentsInput,
+  ArchiveRestoreServiceResult,
+  BuilderPickupAssignment,
+} from "../types/product-builder";
 
 export const adminApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -509,6 +519,107 @@ export const adminApi = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { serviceId }) => [
         { type: "AdminPickupZone" as const, id: serviceId || "LIST" },
         { type: "AdminPickupZone" as const, id: "LIST" },
+      ],
+    }),
+
+    // Simple Product Builder — Draft Revisions, Archive/Restore, Global Pickup Library
+    getOrCreateServiceRevision: builder.mutation<
+      AdminApiResponse<ServiceDraftRevision>,
+      string
+    >({
+      query: (serviceId) => ({
+        url: `/admin/services/${serviceId}/revisions`,
+        method: "POST",
+      }),
+    }),
+
+    saveServiceRevision: builder.mutation<
+      AdminApiResponse<ServiceDraftRevision>,
+      SaveServiceRevisionInput
+    >({
+      query: ({ serviceId, revisionId, draftData, expectedVersion }) => ({
+        url: `/admin/services/${serviceId}/revisions/${revisionId}`,
+        method: "PATCH",
+        body: { draftData, expectedVersion },
+      }),
+    }),
+
+    publishServiceRevision: builder.mutation<
+      AdminApiResponse<AdminServiceDetail>,
+      PublishServiceRevisionInput
+    >({
+      query: ({ serviceId, revisionId, expectedVersion, expectedServiceVersion }) => ({
+        url: `/admin/services/${serviceId}/revisions/${revisionId}/publish`,
+        method: "POST",
+        body: { expectedVersion, expectedServiceVersion },
+      }),
+      invalidatesTags: (_result, _error, { serviceId }) => [
+        { type: "AdminService", id: serviceId },
+        { type: "AdminService", id: "LIST" },
+      ],
+    }),
+
+    discardServiceRevision: builder.mutation<
+      AdminApiResponse<ServiceDraftRevision>,
+      DiscardServiceRevisionInput
+    >({
+      query: ({ serviceId, revisionId }) => ({
+        url: `/admin/services/${serviceId}/revisions/${revisionId}/discard`,
+        method: "POST",
+      }),
+    }),
+
+    archiveAdminService: builder.mutation<
+      AdminApiResponse<ArchiveRestoreServiceResult>,
+      string
+    >({
+      query: (serviceId) => ({
+        url: `/admin/services/${serviceId}/archive`,
+        method: "POST",
+      }),
+      invalidatesTags: (_result, _error, serviceId) => [
+        { type: "AdminService", id: serviceId },
+        { type: "AdminService", id: "LIST" },
+      ],
+    }),
+
+    restoreAdminService: builder.mutation<
+      AdminApiResponse<ArchiveRestoreServiceResult>,
+      string
+    >({
+      query: (serviceId) => ({
+        url: `/admin/services/${serviceId}/restore`,
+        method: "POST",
+      }),
+      invalidatesTags: (_result, _error, serviceId) => [
+        { type: "AdminService", id: serviceId },
+        { type: "AdminService", id: "LIST" },
+      ],
+    }),
+
+    getGlobalPickupZones: builder.query<
+      AdminApiResponse<GlobalPickupZone[]>,
+      void
+    >({
+      query: () => ({
+        url: "/admin/pickup-zones/global",
+        method: "GET",
+      }),
+      providesTags: [{ type: "AdminPickupZone" as const, id: "GLOBAL" }],
+    }),
+
+    setServicePickupAssignments: builder.mutation<
+      AdminApiResponse<BuilderPickupAssignment[]>,
+      SetServicePickupAssignmentsInput
+    >({
+      query: ({ serviceId, assignments }) => ({
+        url: `/admin/services/${serviceId}/pickup-assignments`,
+        method: "PUT",
+        body: { assignments },
+      }),
+      invalidatesTags: (_result, _error, { serviceId }) => [
+        { type: "AdminService", id: serviceId },
+        { type: "AdminPickupZone" as const, id: serviceId },
       ],
     }),
 
@@ -1850,10 +1961,20 @@ export const {
   useGetAdminDiscountsSummaryQuery,
   useLazyGetAdminDiscountsSummaryQuery,
   useReviewAdminDiscountMutation,
+  // Simple Product Builder Hooks
+  useGetOrCreateServiceRevisionMutation,
+  useSaveServiceRevisionMutation,
+  usePublishServiceRevisionMutation,
+  useDiscardServiceRevisionMutation,
+  useArchiveAdminServiceMutation,
+  useRestoreAdminServiceMutation,
+  useGetGlobalPickupZonesQuery,
+  useSetServicePickupAssignmentsMutation,
 } = adminApi;
 
 export * from "../types/admin";
 export * from "../types/admin-settings";
+export * from "../types/product-builder";
 export * from "@/features/operations/types/operations";
 
 

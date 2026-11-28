@@ -1,0 +1,268 @@
+"use client";
+
+import * as React from "react";
+import { Plus, Trash2, ArrowUp, ArrowDown, Lock } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import type { BuilderOptionItem } from "../../../types/product-builder";
+
+export interface JetskiModelsSectionProps {
+  packages: BuilderOptionItem[];
+  defaultCurrency?: string;
+  onChange: (packages: BuilderOptionItem[]) => void;
+}
+
+export function JetskiModelsSection({
+  packages,
+  defaultCurrency = "THB",
+  onChange,
+}: JetskiModelsSectionProps) {
+  const handleAdd = () => {
+    const next: BuilderOptionItem = {
+      name: "",
+      boatSize: "",
+      description: "",
+      durationMinutes: 180,
+      minPax: 1,
+      maxCapacity: 2,
+      sellingPrice: 0,
+      netPrice: null,
+      currency: defaultCurrency || "THB",
+      isActive: true,
+      sortOrder: packages.length,
+    };
+    onChange([...packages, next]);
+  };
+
+  const handleUpdate = (idx: number, patch: Partial<BuilderOptionItem>) => {
+    onChange(packages.map((pkg, i) => (i === idx ? { ...pkg, ...patch } : pkg)));
+  };
+
+  const handleRemove = (idx: number) => {
+    onChange(
+      packages
+        .filter((_, i) => i !== idx)
+        .map((pkg, i) => ({ ...pkg, sortOrder: i }))
+    );
+  };
+
+  const handleMove = (idx: number, delta: -1 | 1) => {
+    const target = idx + delta;
+    if (target < 0 || target >= packages.length) return;
+    const copy = [...packages];
+    const tmp = copy[idx];
+    copy[idx] = copy[target];
+    copy[target] = tmp;
+    onChange(copy.map((pkg, i) => ({ ...pkg, sortOrder: i })));
+  };
+
+  return (
+    <div className="space-y-6" data-testid="section-jetski-models">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1">
+          <h2 className="text-xl font-bold text-[#18282A]">Jet Ski Models</h2>
+          <p className="text-sm text-[#74818A]">
+            Add the Jet Ski models or package options guests can choose from. Existing option IDs are preserved on publish.
+          </p>
+        </div>
+        <Button
+          type="button"
+          onClick={handleAdd}
+          data-testid="add-option-button"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#176779] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125261] cursor-pointer"
+        >
+          <Plus className="h-4 w-4" />
+          <span>Add Model Option</span>
+        </Button>
+      </div>
+
+      {packages.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-[#CBD5E1] bg-white p-8 text-center">
+          <p className="text-sm font-medium text-[#334155]">No Jet Ski models added yet.</p>
+          <p className="mt-1 text-xs text-[#74818A]">
+            Add at least one model option with its duration, passenger capacity, and selling price.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {packages.map((pkg, idx) => (
+            <div
+              key={pkg.id ?? `model-${idx}`}
+              data-testid={`option-card-${idx}`}
+              className="rounded-2xl border border-[#E5EAED] bg-white p-5 space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] pb-3">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#E8F6F8] text-xs font-bold text-[#176779]">
+                    {idx + 1}
+                  </span>
+                  <span className="text-sm font-semibold text-[#18282A]">
+                    {pkg.name.trim() || `Model Option ${idx + 1}`}
+                  </span>
+                  {pkg.id && (
+                    <span
+                      data-testid={`option-id-badge-${idx}`}
+                      className="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-mono text-[#74818A]"
+                    >
+                      ID: {pkg.id}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#475569] mr-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={pkg.isActive}
+                      onChange={(e) => handleUpdate(idx, { isActive: e.target.checked })}
+                      className="h-4 w-4 rounded border-[#CBD5E1] accent-[#176779]"
+                    />
+                    <span>Active</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => handleMove(idx, -1)}
+                    disabled={idx === 0}
+                    aria-label="Move option up"
+                    className="rounded-lg border border-[#E5EAED] p-1.5 text-[#475569] hover:bg-[#F8FAFC] disabled:opacity-40 cursor-pointer"
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleMove(idx, 1)}
+                    disabled={idx === packages.length - 1}
+                    aria-label="Move option down"
+                    className="rounded-lg border border-[#E5EAED] p-1.5 text-[#475569] hover:bg-[#F8FAFC] disabled:opacity-40 cursor-pointer"
+                  >
+                    <ArrowDown className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRemove(idx)}
+                    aria-label="Remove option"
+                    data-testid={`remove-option-${idx}`}
+                    className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-[#334155]">
+                    Option Name <span className="text-red-500">*</span>
+                  </label>
+                  <Input
+                    value={pkg.name}
+                    onChange={(e) => handleUpdate(idx, { name: e.target.value })}
+                    placeholder="e.g., Yamaha 1100 Single/Double"
+                    data-testid={`option-name-${idx}`}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-[#334155]">
+                    Jet Ski Model
+                  </label>
+                  <Input
+                    value={pkg.boatSize ?? ""}
+                    onChange={(e) => handleUpdate(idx, { boatSize: e.target.value })}
+                    placeholder="e.g., Yamaha VX 1100 / Sea-Doo GTX"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-[#334155]">
+                    Duration (minutes) <span className="text-red-500">*</span>
+                  </label>
+                  <Input
+                    type="number"
+                    min={15}
+                    value={pkg.durationMinutes ?? 180}
+                    onChange={(e) =>
+                      handleUpdate(idx, { durationMinutes: Math.max(1, Number(e.target.value) || 60) })
+                    }
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-[#334155]">
+                    Min Passengers
+                  </label>
+                  <Input
+                    type="number"
+                    min={1}
+                    value={pkg.minPax ?? 1}
+                    onChange={(e) =>
+                      handleUpdate(idx, { minPax: Math.max(1, Number(e.target.value) || 1) })
+                    }
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-[#334155]">
+                    Max Capacity
+                  </label>
+                  <Input
+                    type="number"
+                    min={1}
+                    value={pkg.maxCapacity ?? 2}
+                    onChange={(e) =>
+                      handleUpdate(idx, { maxCapacity: Math.max(1, Number(e.target.value) || 2) })
+                    }
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-[#334155]">
+                    Selling Price ({pkg.currency || "THB"}) <span className="text-red-500">*</span>
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={Number.isFinite(pkg.sellingPrice) ? pkg.sellingPrice : 0}
+                    onChange={(e) =>
+                      handleUpdate(idx, { sellingPrice: Math.max(0, Number(e.target.value) || 0) })
+                    }
+                    data-testid={`option-price-${idx}`}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="flex items-center gap-1 text-xs font-semibold text-[#74818A]">
+                    <Lock className="h-3 w-3 text-[#176779]" />
+                    <span>Internal Cost (Admin-only)</span>
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={pkg.netPrice ?? ""}
+                    onChange={(e) =>
+                      handleUpdate(idx, {
+                        netPrice: e.target.value === "" ? null : Math.max(0, Number(e.target.value)),
+                      })
+                    }
+                    placeholder="Optional net cost"
+                  />
+                </div>
+
+                <div className="sm:col-span-2 space-y-1">
+                  <label className="block text-xs font-semibold text-[#334155]">
+                    Model Specifications &amp; Rider Notes
+                  </label>
+                  <Input
+                    value={pkg.description ?? ""}
+                    onChange={(e) => handleUpdate(idx, { description: e.target.value })}
+                    placeholder="e.g., 1,049cc TR-1 High Output, great for solo or couples"
+                  />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { formatErrorMessage } from "@/features/auth/utils/error-mapper";
 import { ErrorAlert, SuccessAlert, WarningAlert } from "@/components/ui/alert";
 import {
@@ -27,6 +27,7 @@ import {
   TourTypeSelectorModal,
   type TourCreationType,
 } from "./tour-type-selector-modal";
+import { SimpleProductBuilder } from "./builder/simple-product-builder";
 import { usePermissions } from "../../hooks/use-permissions";
 import type {
   AdminServiceRecord,
@@ -43,6 +44,13 @@ interface ActionFeedback {
 export function AdminToursView() {
   const router = useRouter();
   const pathname = usePathname() || "";
+  const searchParams = useSearchParams();
+
+  // URL query-param source of truth for in-page Jet Ski Builder (persists across browser reload)
+  const isJetskiBuilderOpen =
+    searchParams?.get("mode") === "builder" && searchParams?.get("type") === "jetski";
+  const builderServiceId = searchParams?.get("serviceId") || undefined;
+  const builderStep = searchParams?.get("step") || undefined;
   const { hasPermission, isAdmin } = usePermissions();
   const isStaffPortal = pathname.startsWith("/dashboard/staff");
   const toursBasePath = isStaffPortal ? "/dashboard/staff/tours" : "/dashboard/admin/tours";
@@ -351,6 +359,34 @@ export function AdminToursView() {
 
   const isFiltered = Boolean(search.trim() || status !== "ALL");
 
+  if (isJetskiBuilderOpen) {
+    return (
+      <SimpleProductBuilder
+        serviceId={builderServiceId}
+        initialStep={builderStep}
+        basePath={toursBasePath}
+        onServiceCreated={(newId) => {
+          const next = new URLSearchParams(searchParams?.toString() || "");
+          next.set("mode", "builder");
+          next.set("type", "jetski");
+          next.set("serviceId", newId);
+          router.replace(`${toursBasePath}?${next.toString()}`);
+        }}
+        onStepChange={(nextStep) => {
+          const next = new URLSearchParams(searchParams?.toString() || "");
+          next.set("mode", "builder");
+          next.set("type", "jetski");
+          next.set("step", nextStep);
+          router.replace(`${toursBasePath}?${next.toString()}`);
+        }}
+        onClose={() => {
+          router.push(toursBasePath);
+          refetchList();
+        }}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Page Header */}
@@ -534,7 +570,7 @@ export function AdminToursView() {
               router.push(`${toursBasePath}/create-aquathrill`);
               break;
             case "JETSKI":
-              router.push(`${toursBasePath}/create-jetski`);
+              router.push(`${toursBasePath}?mode=builder&type=jetski`);
               break;
             case "ATV":
               router.push(`${toursBasePath}/create-atv`);
