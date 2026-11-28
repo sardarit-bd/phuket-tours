@@ -61,7 +61,7 @@ export function DashboardShell({
   return (
     <DashboardGuard>
       <DashboardEventsListener />
-      <div className="relative min-h-screen w-full bg-[#F8FAFB] overflow-x-hidden">
+      <div className="relative min-h-screen w-full bg-[#F8FAFB] overflow-x-clip">
         {/* 1. Desktop Fixed Sidebar: 270px */}
         <div className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-[270px]">
           <DashboardSidebar config={activeConfig} />

@@ -103,7 +103,7 @@ function makeRevision(overrides: Record<string, unknown> = {}) {
           },
         ],
         pricing: { currency: "THB", basePrice: 5900, discountedPrice: null, taxRate: 7 },
-        pickupAssignments: [],
+        pickupAssignments: [{ pickupZoneId: "zone-patong", isActive: true, sortOrder: 0 }],
         timeSlots: [],
         availability: [],
         metadata: { itinerary: [], images: [], imageAlts: {} },

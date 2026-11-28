@@ -40,7 +40,11 @@ import { PricingSection } from "./pricing-section";
 import { PickupTransfersSection } from "./pickup-transfers-section";
 import { PhotosMediaSection } from "./photos-media-section";
 import { AvailabilitySection } from "./availability-section";
-import { PreviewPublishSection } from "./preview-publish-section";
+import {
+  PreviewPublishSection,
+  getPublishValidation,
+  type PreviewTargetStep,
+} from "./preview-publish-section";
 
 export interface SimpleProductBuilderProps {
   serviceId?: string;
@@ -476,11 +480,13 @@ export function SimpleProductBuilder({
 
   const activeStepIndex = STEPS.findIndex((s) => s.id === activeStep);
   const liveStatus = (serviceResponse?.data as { status?: string } | undefined)?.status;
+  const publishValidation = React.useMemo(() => getPublishValidation(draft), [draft]);
+  const hasBlockingPublishErrors = publishValidation.requiredErrors.length > 0;
 
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-clip bg-white rounded-2xl border border-[#E5EAED]" data-testid="simple-product-builder">
       {/* Top Header Bar */}
-      <header className="sticky top-0 z-20 border-b border-[#E5EAED] bg-white/95 backdrop-blur">
+      <header className="sticky top-16 z-20 border-b border-[#E5EAED] bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-3 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             {onClose ? (
@@ -647,13 +653,16 @@ export function SimpleProductBuilder({
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
           {/* Left-Side 8-Step Navigation (Sticky on Desktop) */}
-          <aside className="lg:col-span-3 lg:sticky lg:top-24 lg:self-start">
+          <aside className="lg:col-span-3 lg:sticky lg:top-36 lg:self-start">
             <nav
               aria-label="Package Creator Steps"
               className="flex gap-1.5 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible"
             >
               {STEPS.map((step) => {
                 const isActive = activeStep === step.id;
+                const hasError =
+                  step.id !== "preview" &&
+                  publishValidation.invalidSteps.has(step.id as PreviewTargetStep);
                 return (
                   <button
                     key={step.id}
@@ -661,22 +670,30 @@ export function SimpleProductBuilder({
                     data-testid={`tab-${step.id}`}
                     aria-current={isActive ? "step" : undefined}
                     onClick={() => setActiveStep(step.id)}
-                    className={`flex shrink-0 items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition-colors cursor-pointer ${
+                    className={`flex shrink-0 items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition-colors cursor-pointer ${
                       isActive
                         ? "bg-[#E8F6F8] text-[#125261] font-semibold"
                         : "text-[#475569] hover:bg-[#F8FAFC] hover:text-[#18282A]"
                     }`}
                   >
-                    <span
-                      className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                        isActive
-                          ? "bg-[#176779] text-white"
-                          : "bg-[#F1F5F9] text-[#74818A]"
-                      }`}
-                    >
-                      {step.number}
+                    <span className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                          isActive
+                            ? "bg-[#176779] text-white"
+                            : "bg-[#F1F5F9] text-[#74818A]"
+                        }`}
+                      >
+                        {step.number}
+                      </span>
+                      <span className="truncate">{step.label}</span>
                     </span>
-                    <span className="truncate">{step.label}</span>
+                    {hasError && (
+                      <span
+                        title="Missing required fields"
+                        className="h-2 w-2 shrink-0 rounded-full bg-red-500"
+                      />
+                    )}
                   </button>
                 );
               })}
@@ -788,8 +805,8 @@ export function SimpleProductBuilder({
                     <Button
                       type="button"
                       onClick={() => setIsPublishConfirmOpen(true)}
-                      disabled={saveState === "conflict" || isPublishing}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#176779] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125261] cursor-pointer"
+                      disabled={saveState === "conflict" || isPublishing || hasBlockingPublishErrors}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#176779] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125261] disabled:opacity-50 cursor-pointer"
                     >
                       <span>Publish Package</span>
                     </Button>

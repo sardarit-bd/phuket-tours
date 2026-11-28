@@ -22,83 +22,108 @@ export interface PreviewPublishSectionProps {
   onNavigateToStep?: (step: PreviewTargetStep) => void;
 }
 
-export function PreviewPublishSection({
-  draft,
-  isPublishing,
-  hasConflict,
-  onOpenConfirmPublish,
-  onNavigateToStep,
-}: PreviewPublishSectionProps) {
+export interface PublishValidationItem {
+  label: string;
+  status: string;
+  isMissing: boolean;
+  isRequired: boolean;
+  step: PreviewTargetStep;
+}
+
+export function getPublishValidation(draft: BuilderDraftData): {
+  requiredErrors: PublishValidationItem[];
+  recommendedWarnings: PublishValidationItem[];
+  allItems: PublishValidationItem[];
+  invalidSteps: Set<PreviewTargetStep>;
+} {
   const plainDescription = draft.description.replace(/<[^>]*>/g, "").trim();
+  const activePackages = draft.packages.filter((p) => p.isActive);
+  const hasValidActivePackage =
+    activePackages.length > 0 &&
+    activePackages.every(
+      (p) =>
+        p.name.trim().length > 0 &&
+        Number.isFinite(p.durationMinutes) &&
+        p.durationMinutes >= 1 &&
+        Number.isFinite(p.maxCapacity) &&
+        p.maxCapacity >= 1 &&
+        Number.isFinite(p.sellingPrice) &&
+        p.sellingPrice > 0
+    );
+  const hasValidCurrency = (draft.pricing.currency || "").trim().length === 3;
+  const hasValidPrice =
+    draft.pricing.basePrice > 0 || activePackages.some((p) => p.sellingPrice > 0);
+  const hasPickupConfig =
+    draft.pickupAssignments.length > 0 || draft.timeSlots.length > 0;
 
-  // 1. System-required (genuine backend constraints in validateDraftRevisionData / Prisma)
-  const blockingErrors: { message: string; step: PreviewTargetStep }[] = [];
-  if (draft.name.trim().length < 3) {
-    blockingErrors.push({
-      message: "Package Name must be at least 3 characters (required by backend).",
+  const allItems: PublishValidationItem[] = [
+    {
+      label: "Package Name",
+      status:
+        draft.name.trim().length >= 3
+          ? "Complete"
+          : "Missing (at least 3 characters required)",
+      isMissing: draft.name.trim().length < 3,
+      isRequired: true,
       step: "basic",
-    });
-  }
-  if (draft.packages.some((p) => !p.name.trim())) {
-    blockingErrors.push({
-      message: "Every added Jet Ski model option must have a name.",
-      step: "models",
-    });
-  }
-  if (draft.packages.some((p) => !Number.isFinite(p.sellingPrice) || p.sellingPrice < 0)) {
-    blockingErrors.push({
-      message: "Every added Jet Ski model option must have a valid non-negative price.",
-      step: "models",
-    });
-  }
-
-  // 2. Recommended (non-blocking warnings — user can still save draft and publish)
-  const sectionStatuses: {
-    label: string;
-    status: string;
-    isMissing: boolean;
-    step: PreviewTargetStep;
-  }[] = [
+    },
     {
       label: "Description",
-      status: plainDescription ? "Added" : "Not added (recommended)",
+      status: plainDescription ? "Complete" : "Missing package description",
       isMissing: !plainDescription,
+      isRequired: true,
       step: "basic",
+    },
+    {
+      label: "Jet Ski Models",
+      status: hasValidActivePackage
+        ? `${activePackages.length} active option${activePackages.length > 1 ? "s" : ""}`
+        : activePackages.length === 0
+          ? "Missing active package option"
+          : "Incomplete option (name, duration, capacity & price > 0 required)",
+      isMissing: !hasValidActivePackage,
+      isRequired: true,
+      step: "models",
+    },
+    {
+      label: "Pricing",
+      status:
+        hasValidCurrency && hasValidPrice
+          ? "Complete"
+          : !hasValidCurrency
+            ? "Missing valid 3-letter currency"
+            : "Missing valid selling price",
+      isMissing: !(hasValidCurrency && hasValidPrice),
+      isRequired: true,
+      step: "pricing",
+    },
+    {
+      label: "Pickup",
+      status: hasPickupConfig
+        ? `${draft.pickupAssignments.length} zones configured`
+        : "Missing pickup schedule (apply Standard Schedule or add custom time)",
+      isMissing: !hasPickupConfig,
+      isRequired: true,
+      step: "pickup",
     },
     {
       label: "Itinerary",
       status:
         draft.itinerary.length > 0
           ? `${draft.itinerary.length} activities`
-          : "Not added",
+          : "Not added (recommended)",
       isMissing: draft.itinerary.length === 0,
+      isRequired: false,
       step: "itinerary",
     },
     {
-      label: "Jet Ski Models",
-      status:
-        draft.packages.length > 0
-          ? `${draft.packages.length} options`
-          : "Not added",
-      isMissing: draft.packages.length === 0,
-      step: "models",
-    },
-    {
-      label: "Pickup Schedule",
-      status:
-        draft.pickupAssignments.length > 0
-          ? `${draft.pickupAssignments.length} zones`
-          : "Not configured",
-      isMissing: draft.pickupAssignments.length === 0,
-      step: "pickup",
-    },
-    {
-      label: "Gallery Photos",
+      label: "Cover & Gallery Photos",
       status:
         draft.images.length > 0
           ? `${draft.images.length} photos`
-          : "Not added",
+          : "Not added (recommended)",
       isMissing: draft.images.length === 0,
+      isRequired: false,
       step: "photos",
     },
     {
@@ -106,13 +131,31 @@ export function PreviewPublishSection({
       status:
         draft.timeSlots.length > 0
           ? `${draft.timeSlots.length} sessions`
-          : "Not added",
+          : "Not added (optional)",
       isMissing: draft.timeSlots.length === 0,
+      isRequired: false,
       step: "availability",
     },
   ];
 
-  const missingRecommended = sectionStatuses.filter((s) => s.isMissing);
+  const requiredErrors = allItems.filter((i) => i.isRequired && i.isMissing);
+  const recommendedWarnings = allItems.filter((i) => !i.isRequired && i.isMissing);
+  const invalidSteps = new Set<PreviewTargetStep>(requiredErrors.map((e) => e.step));
+
+  return { requiredErrors, recommendedWarnings, allItems, invalidSteps };
+}
+
+export function PreviewPublishSection({
+  draft,
+  isPublishing,
+  hasConflict,
+  onOpenConfirmPublish,
+  onNavigateToStep,
+}: PreviewPublishSectionProps) {
+  const { requiredErrors, recommendedWarnings, allItems } = getPublishValidation(draft);
+  const blockingErrors = requiredErrors;
+  const sectionStatuses = allItems;
+  const missingRecommended = recommendedWarnings;
 
   const lowestPrice =
     draft.packages.length > 0
@@ -139,7 +182,7 @@ export function PreviewPublishSection({
         </Button>
       </div>
 
-      {/* Blocking System-Required Errors */}
+      {/* Blocking Required Validation Errors */}
       {blockingErrors.length > 0 && (
         <div
           data-testid="blocking-validation-errors"
@@ -147,19 +190,21 @@ export function PreviewPublishSection({
         >
           <div className="flex items-center gap-2 text-xs font-bold text-red-900">
             <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span>Required before publishing:</span>
+            <span>Your package is not ready to publish.</span>
           </div>
-          <ul className="space-y-1 text-xs text-red-800">
+          <ul className="space-y-1.5 text-xs text-red-800">
             {blockingErrors.map((err) => (
-              <li key={err.message} className="flex items-center justify-between gap-2">
-                <span>• {err.message}</span>
+              <li key={err.label} className="flex items-center justify-between gap-2">
+                <span>
+                  • <strong>{err.label}:</strong> {err.status}
+                </span>
                 {onNavigateToStep && (
                   <button
                     type="button"
                     onClick={() => onNavigateToStep(err.step)}
                     className="shrink-0 font-semibold underline hover:text-red-950 cursor-pointer"
                   >
-                    Fix
+                    Go to step
                   </button>
                 )}
               </li>
