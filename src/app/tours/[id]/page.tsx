@@ -8,6 +8,7 @@ import { useGetTourByIdQuery } from "@/features/tours/api/tours-api";
 import { cn } from "@/lib/utils";
 import type { Tour } from "@/features/tours/types/tour";
 import { Lightbox } from "@/features/tours/components/lightbox";
+import { resolveTourDuration } from "@/features/tours/utils/format-tour-duration";
 import { TourDetailsTabs, type TabId } from "@/features/tours/components/tour-details-tabs";
 import { TourGallery } from "@/features/tours/components/tour-gallery";
 import { BookingSummaryCard } from "@/features/tours/components/booking-summary-card";
@@ -40,11 +41,6 @@ export default function TourDetailsPage() {
   const visibleTabs = React.useMemo<TabId[]>(() => {
     if (!tour) return ["overview"];
     const tabs: TabId[] = ["overview"];
-    const hasIncludedOrExcluded = Boolean(
-      (tour.included && tour.included.length > 0) ||
-        (tour.excluded && tour.excluded.length > 0)
-    );
-    if (hasIncludedOrExcluded) tabs.push("included");
 
     const hasDetails = Boolean(
       (tour.pickupZones && tour.pickupZones.length > 0) ||
@@ -231,13 +227,16 @@ function TourHeader({
     }
   }, [tour.title]);
 
+  const durationLabel = resolveTourDuration(tour);
   const metaItems: React.ReactNode[] = [];
-  metaItems.push(
-    <span key="duration" className="inline-flex items-center gap-1.5">
-      <Clock className="h-3.5 w-3.5 shrink-0" />
-      {tour.duration}
-    </span>
-  );
+  if (durationLabel) {
+    metaItems.push(
+      <span key="duration" className="inline-flex items-center gap-1.5">
+        <Clock className="h-3.5 w-3.5 shrink-0" />
+        {durationLabel}
+      </span>
+    );
+  }
   if (tour.destination) {
     metaItems.push(
       <span key="destination" className="truncate">

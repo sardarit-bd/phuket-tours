@@ -23,6 +23,7 @@ export interface CreateStaffBookingInput {
   departureTime?: string;
   pickupLocation?: string;
   isPrivateTransfer?: boolean;
+  includeLanguageGuide?: boolean;
   travelDate: string;
   adults: number;
   children?: number;

@@ -6,14 +6,20 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type {
   BuilderAvailabilityDate,
+  BuilderOperatingHoursItem,
+  BuilderPackageType,
   BuilderScheduleDetails,
   BuilderTimeSlotItem,
+  SireyProgramConfig,
 } from "../../../types/product-builder";
 
 export interface AvailabilitySectionProps {
   timeSlots: BuilderTimeSlotItem[];
   scheduleDetails: BuilderScheduleDetails;
   availability: BuilderAvailabilityDate[];
+  packageType?: BuilderPackageType;
+  sireyPrograms?: SireyProgramConfig[];
+  onChangeSireyPrograms?: (programs: SireyProgramConfig[]) => void;
   onChangeTimeSlots: (timeSlots: BuilderTimeSlotItem[]) => void;
   onChangeScheduleDetails: (scheduleDetails: BuilderScheduleDetails) => void;
   onChangeAvailability: (availability: BuilderAvailabilityDate[]) => void;
@@ -33,10 +39,24 @@ export function AvailabilitySection({
   timeSlots,
   scheduleDetails,
   availability,
+  packageType = "JETSKI",
+  sireyPrograms,
+  onChangeSireyPrograms,
   onChangeTimeSlots,
   onChangeScheduleDetails,
   onChangeAvailability,
 }: AvailabilitySectionProps) {
+  const isSirey = packageType === "SIREY_ELEPHANTS";
+  const sessionHeading =
+    packageType === "JETSKI"
+      ? "Safari Departure Sessions"
+      : packageType === "AQUATHRILL"
+        ? "Boat Departure Sessions"
+        : packageType === "ATV"
+          ? "ATV Departure Sessions"
+          : packageType === "BUGGY"
+            ? "Buggy Departure Sessions"
+            : "Departure Sessions";
   const handleAddSlot = () => {
     onChangeTimeSlots([
       ...timeSlots,
@@ -97,11 +117,201 @@ export function AvailabilitySection({
         </p>
       </div>
 
-      {/* Departure Sessions (ServiceTimeSlot) */}
+      {/* Dynamic Repeatable Program-Specific Operating Hours Cards (persisted in scheduleDetails.programOperatingHours) */}
+      {isSirey ? (() => {
+        const DEFAULT_SIREY_OPERATING_HOURS: BuilderOperatingHoursItem[] = [
+          {
+            id: "sirey-oh-program-a",
+            programName: "Program A — Feed and Care",
+            duration: "45 minutes – 1 hour",
+            daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+            startTime: "09:00",
+            endTime: "17:00",
+          },
+          {
+            id: "sirey-oh-program-b",
+            programName: "Program B — Feed and Bathe at the Private Beach",
+            duration: "2.5 hours",
+            daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+            startTime: "09:30",
+            endTime: "13:30",
+          },
+        ];
+
+        const items: BuilderOperatingHoursItem[] =
+          scheduleDetails.programOperatingHours !== undefined
+            ? scheduleDetails.programOperatingHours
+            : DEFAULT_SIREY_OPERATING_HOURS;
+
+        const updateItems = (next: BuilderOperatingHoursItem[]) => {
+          onChangeScheduleDetails({
+            ...scheduleDetails,
+            programOperatingHours: next,
+          });
+        };
+
+        const addOperatingHoursCard = () => {
+          updateItems([
+            ...items,
+            {
+              id: `oh-${Date.now()}-${items.length}`,
+              programName: "",
+              duration: "",
+              daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+              startTime: "",
+              endTime: "",
+            },
+          ]);
+        };
+
+        const updateCard = (idx: number, patch: Partial<BuilderOperatingHoursItem>) => {
+          updateItems(items.map((item, i) => (i === idx ? { ...item, ...patch } : item)));
+        };
+
+        const removeCard = (idx: number) => {
+          updateItems(items.filter((_, i) => i !== idx));
+        };
+
+        const toggleCardDay = (idx: number, day: number) => {
+          const cur = items[idx]?.daysOfWeek ?? [];
+          const nextDays = cur.includes(day)
+            ? cur.filter((d) => d !== day)
+            : [...cur, day].sort();
+          updateCard(idx, { daysOfWeek: nextDays });
+        };
+
+        return (
+          <div className="space-y-4" data-testid="program-operating-hours-section">
+            <div className="space-y-1">
+              <h3 className="text-base font-bold text-[#18282A]">
+                Program-Specific Operating Hours
+              </h3>
+              <p className="text-xs text-[#74818A]">
+                Configure operating days, start time, and end time for each program. Morning and Afternoon pickup schedules remain separate in Step 5.
+              </p>
+            </div>
+
+            {items.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[#CBD5E1] bg-white p-6 text-center text-xs text-[#74818A]">
+                No operating hours configured yet. Click &ldquo;+ Add Operating Hours&rdquo; below to add a configuration.
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {items.map((card, idx) => (
+                  <div
+                    key={card.id || idx}
+                    data-testid={`operating-hours-card-${idx}`}
+                    className="rounded-2xl border border-[#E5EAED] bg-white p-5 space-y-4"
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b border-[#F1F5F9] pb-3">
+                      <span className="text-sm font-bold text-[#18282A]">
+                        {card.programName.trim() || `Operating Hours #${idx + 1}`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removeCard(idx)}
+                        aria-label="Remove operating hours"
+                        data-testid={`remove-operating-hours-${idx}`}
+                        className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                      <div className="space-y-1">
+                        <label className="block text-xs font-semibold text-[#334155]">
+                          Program Name / Title
+                        </label>
+                        <Input
+                          value={card.programName}
+                          onChange={(e) => updateCard(idx, { programName: e.target.value })}
+                          placeholder="e.g., Feed and Care"
+                          data-testid={`operating-hours-name-${idx}`}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block text-xs font-semibold text-[#334155]">
+                          Duration
+                        </label>
+                        <Input
+                          value={card.duration ?? ""}
+                          onChange={(e) => updateCard(idx, { duration: e.target.value })}
+                          placeholder="e.g., 45 minutes – 1 hour"
+                          data-testid={`operating-hours-duration-${idx}`}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block text-xs font-semibold text-[#334155]">
+                          Start Time
+                        </label>
+                        <Input
+                          type="time"
+                          value={card.startTime}
+                          onChange={(e) => updateCard(idx, { startTime: e.target.value })}
+                          data-testid={`operating-hours-start-${idx}`}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block text-xs font-semibold text-[#334155]">
+                          End Time
+                        </label>
+                        <Input
+                          type="time"
+                          value={card.endTime}
+                          onChange={(e) => updateCard(idx, { endTime: e.target.value })}
+                          data-testid={`operating-hours-end-${idx}`}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold text-[#334155]">
+                        Operating Days (Sun–Sat)
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {DAYS.map((d) => {
+                          const active = (card.daysOfWeek || []).includes(d.value);
+                          return (
+                            <button
+                              key={d.value}
+                              type="button"
+                              onClick={() => toggleCardDay(idx, d.value)}
+                              className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                                active
+                                  ? "border-[#176779] bg-[#176779] text-white"
+                                  : "border-[#E5EAED] bg-[#F8FAFC] text-[#475569] hover:bg-[#F1F5F9]"
+                              }`}
+                            >
+                              {d.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={addOperatingHoursCard}
+              data-testid="add-operating-hours-btn"
+              className="inline-flex items-center gap-1.5 rounded-xl border-[#176779] text-[#176779] hover:bg-[#E8F6F8] text-xs font-semibold cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Add Operating Hours</span>
+            </Button>
+          </div>
+        );
+      })() : (
+      /* Departure Sessions (ServiceTimeSlot) */
       <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-bold text-[#18282A]">Departure Sessions</h3>
+            <h3 className="text-sm font-bold text-[#18282A]">{sessionHeading}</h3>
             <p className="text-xs text-[#74818A]">
               Morning or afternoon departure times (existing session IDs are preserved).
             </p>
@@ -178,6 +388,7 @@ export function AvailabilitySection({
           </div>
         )}
       </div>
+      )}
 
       {/* Operating Days & Hours */}
       <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 space-y-4">

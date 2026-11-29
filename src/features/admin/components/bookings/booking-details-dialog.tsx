@@ -1,6 +1,12 @@
 "use client";
 
 import * as React from "react";
+import { TourPackageSnapshotCard } from "@/features/bookings/components/tour-package-snapshot-card";
+import type { TourPackagePricingSnapshot } from "@/features/tours/utils/tour-package-pricing";
+import {
+  resolveBookingPackageType,
+  BOOKING_PACKAGE_TYPE_LABELS,
+} from "@/features/staff/utils/booking-package-type";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -527,6 +533,283 @@ export function BookingDetailsDialog({
             )}
           </div>
           <div className="rounded-xl border border-[#E5EAED] bg-white p-3.5 text-xs space-y-3">
+            {/* Historical Sirey Elephants Pricing Snapshot (if present) */}
+            {(() => {
+              const snap = (
+                booking as {
+                  metadata?: {
+                    sireyElephantsSnapshot?: {
+                      currency?: string;
+                      programName: string;
+                      programDuration?: string;
+                      adultQuantity: number;
+                      adultPrice: number;
+                      adultSubtotal: number;
+                      childQuantity: number;
+                      childPrice: number;
+                      childSubtotal: number;
+                      infantQuantity: number;
+                      photographySelected: boolean;
+                      photographyPrice: number;
+                      subtotal: number;
+                    };
+                  };
+                }
+              )?.metadata?.sireyElephantsSnapshot;
+              if (!snap) return null;
+              const cur = snap.currency || booking.currency || "THB";
+              return (
+                <div
+                  data-testid="admin-sirey-pricing-snapshot"
+                  className="rounded-lg border border-[#E5EAED] bg-[#F8FAFC] p-3 space-y-1.5"
+                >
+                  <div className="font-bold text-[#176779]">
+                    {snap.programName}
+                    {snap.programDuration ? ` (${snap.programDuration})` : ""}
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Adults ({snap.adultQuantity} × {formatReportMoney(snap.adultPrice, cur)})</span>
+                    <span className="font-semibold">{formatReportMoney(snap.adultSubtotal, cur)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Children ({snap.childQuantity} × {formatReportMoney(snap.childPrice, cur)})</span>
+                    <span className="font-semibold">{formatReportMoney(snap.childSubtotal, cur)}</span>
+                  </div>
+                  {snap.infantQuantity > 0 && (
+                    <div className="flex justify-between">
+                      <span>Infants ({snap.infantQuantity} · 0–3 yrs)</span>
+                      <span className="font-semibold text-emerald-700">Free</span>
+                    </div>
+                  )}
+                  {snap.photographySelected && (
+                    <div className="flex justify-between">
+                      <span>Optional Photography Service</span>
+                      <span className="font-semibold">{formatReportMoney(snap.photographyPrice, cur)}</span>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+            {/* Historical AquaThrill Pricing Snapshot (if present) */}
+            {(() => {
+              const snap = (
+                booking as {
+                  metadata?: {
+                    aquaThrillSnapshot?: {
+                      currency?: string;
+                      durationLabel: string;
+                      boatModel: string;
+                      boatLengthFt: number;
+                      passengers: number;
+                      maxPassengers: number;
+                      maxWeightKg?: number;
+                      sellingPrice: number;
+                      discountedPrice?: number | null;
+                      discountAmount?: number;
+                      effectiveBoatPrice: number;
+                      transferType: string;
+                      transferRuleLabel?: string | null;
+                      pickupArea?: string | null;
+                      transferSurcharge: number;
+                      subtotal: number;
+                    };
+                  };
+                }
+              )?.metadata?.aquaThrillSnapshot;
+              if (!snap) return null;
+              const cur = snap.currency || booking.currency || "THB";
+              return (
+                <div
+                  data-testid="admin-aquathrill-pricing-snapshot"
+                  className="rounded-lg border border-[#E5EAED] bg-[#F8FAFC] p-3 space-y-1.5"
+                >
+                  <div className="font-bold text-[#176779]">
+                    {snap.boatModel} ({snap.boatLengthFt} FT) — {snap.durationLabel}
+                  </div>
+                  <div className="flex justify-between">
+                    <span>
+                      Passengers ({snap.passengers} / {snap.maxPassengers} max
+                      {snap.maxWeightKg ? ` · ${snap.maxWeightKg} KG max` : ""})
+                    </span>
+                    <span className="font-semibold">
+                      {formatReportMoney(snap.sellingPrice, cur)}
+                    </span>
+                  </div>
+                  {snap.discountAmount && snap.discountAmount > 0 ? (
+                    <div className="flex justify-between text-emerald-700">
+                      <span>Discount</span>
+                      <span className="font-semibold">
+                        -{formatReportMoney(snap.discountAmount, cur)}
+                      </span>
+                    </div>
+                  ) : null}
+                  <div className="flex justify-between">
+                    <span>
+                      Transfer:{" "}
+                      {snap.transferType === "SELF_TRANSFER"
+                        ? "Self-transfer to the pier"
+                        : `${snap.pickupArea || "Hotel Transfer"}${snap.transferRuleLabel ? ` (${snap.transferRuleLabel})` : ""}`}
+                    </span>
+                    <span className="font-semibold">
+                      {snap.transferSurcharge > 0
+                        ? formatReportMoney(snap.transferSurcharge, cur)
+                        : "Complimentary / Included"}
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
+            {/* Historical TOUR_PACKAGE Pricing Snapshot (if present) */}
+            {(() => {
+              const snap = (
+                booking as {
+                  metadata?: {
+                    tourPackageSnapshot?: TourPackagePricingSnapshot;
+                  };
+                }
+              )?.metadata?.tourPackageSnapshot;
+              if (!snap) return null;
+              return (
+                <TourPackageSnapshotCard
+                  snapshot={snap}
+                  fallbackPackageName={booking.service?.name}
+                />
+              );
+            })()}
+            {/* Historical Jet Ski Multi-Model Breakdown (if present) */}
+            {(() => {
+              const items = (
+                booking as {
+                  metadata?: {
+                    packageItems?: Array<{
+                      packageId: string;
+                      name: string;
+                      unitPrice: number;
+                      quantity: number;
+                      riders: number;
+                      subtotal: number;
+                    }>;
+                  };
+                }
+              )?.metadata?.packageItems;
+              if (!Array.isArray(items) || items.length === 0) return null;
+              const cur = booking.currency || "THB";
+              const totalUnits = items.reduce((s, i) => s + Number(i.quantity || 0), 0);
+              const totalRiders = items.reduce((s, i) => s + Number(i.riders || 0), 0);
+              return (
+                <div
+                  data-testid="admin-jetski-package-items"
+                  className="rounded-lg border border-[#E5EAED] bg-[#F8FAFC] p-3 space-y-1.5"
+                >
+                  <div className="font-bold text-[#176779]">
+                    Jet Ski Models ({totalUnits} unit{totalUnits > 1 ? "s" : ""} · {totalRiders} rider{totalRiders > 1 ? "s" : ""})
+                  </div>
+                  {items.map((item, idx) => (
+                    <div key={item.packageId || idx} className="flex justify-between gap-2">
+                      <span>
+                        {item.name} ({item.quantity} × {formatReportMoney(item.unitPrice, cur)} · {item.riders} rider{item.riders > 1 ? "s" : ""})
+                      </span>
+                      <span className="font-semibold shrink-0">
+                        {formatReportMoney(item.subtotal, cur)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+            {/* Historical ATV Pricing Snapshot (if present) */}
+            {(() => {
+              const snap = (
+                booking as {
+                  metadata?: {
+                    atvPricingSnapshot?: {
+                      currency?: string;
+                      atvQuantity: number;
+                      atvCharterPrice: number;
+                      adultQuantity: number;
+                      adultPrice: number;
+                      childQuantity: number;
+                      childPrice: number;
+                      atvSubtotal: number;
+                      adultSubtotal: number;
+                      childSubtotal: number;
+                      subtotal: number;
+                    };
+                  };
+                }
+              )?.metadata?.atvPricingSnapshot;
+              if (!snap) return null;
+              const cur = snap.currency || booking.currency || "THB";
+              return (
+                <div
+                  data-testid="admin-atv-pricing-snapshot"
+                  className="rounded-lg border border-[#E5EAED] bg-[#F8FAFC] p-3 space-y-1.5"
+                >
+                  <div className="font-bold text-[#176779]">
+                    ATV Booking Breakdown ({snap.atvQuantity} ATV)
+                  </div>
+                  <div className="flex justify-between">
+                    <span>ATV Charter ({snap.atvQuantity} × {formatReportMoney(snap.atvCharterPrice, cur)})</span>
+                    <span className="font-semibold">{formatReportMoney(snap.atvSubtotal, cur)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Adults ({snap.adultQuantity} × {formatReportMoney(snap.adultPrice, cur)})</span>
+                    <span className="font-semibold">{formatReportMoney(snap.adultSubtotal, cur)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Children ({snap.childQuantity} × {formatReportMoney(snap.childPrice, cur)})</span>
+                    <span className="font-semibold">{formatReportMoney(snap.childSubtotal, cur)}</span>
+                  </div>
+                </div>
+              );
+            })()}
+            {/* Historical Buggy Pricing Snapshot (if present) */}
+            {(() => {
+              const snap = (
+                booking as {
+                  metadata?: {
+                    buggyPricingSnapshot?: {
+                      currency?: string;
+                      buggyQuantity: number;
+                      riderQuantity: number;
+                      riderPrice: number;
+                      adultPassengerQuantity: number;
+                      adultPassengerPrice: number;
+                      childPassengerQuantity: number;
+                      childPassengerPrice: number;
+                      riderSubtotal: number;
+                      adultPassengerSubtotal: number;
+                      childPassengerSubtotal: number;
+                      subtotal: number;
+                    };
+                  };
+                }
+              )?.metadata?.buggyPricingSnapshot;
+              if (!snap) return null;
+              const cur = snap.currency || booking.currency || "THB";
+              return (
+                <div
+                  data-testid="admin-buggy-pricing-snapshot"
+                  className="rounded-lg border border-[#E5EAED] bg-[#F8FAFC] p-3 space-y-1.5"
+                >
+                  <div className="font-bold text-[#176779]">
+                    Buggy Booking Breakdown ({snap.buggyQuantity} Buggy)
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Riders ({snap.riderQuantity} × {formatReportMoney(snap.riderPrice, cur)})</span>
+                    <span className="font-semibold">{formatReportMoney(snap.riderSubtotal, cur)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Adult Passengers ({snap.adultPassengerQuantity} × {formatReportMoney(snap.adultPassengerPrice, cur)})</span>
+                    <span className="font-semibold">{formatReportMoney(snap.adultPassengerSubtotal, cur)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Child Passengers ({snap.childPassengerQuantity} × {formatReportMoney(snap.childPassengerPrice, cur)})</span>
+                    <span className="font-semibold">{formatReportMoney(snap.childPassengerSubtotal, cur)}</span>
+                  </div>
+                </div>
+              );
+            })()}
             {/* Financial summary overview */}
             <div className="grid grid-cols-3 gap-2 pb-2.5 border-b border-[#E5EAED] text-xs">
               <div>

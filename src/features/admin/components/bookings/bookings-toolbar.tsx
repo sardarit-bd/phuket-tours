@@ -214,9 +214,9 @@ export function BookingsToolbar({
       </div>
 
       {/* 2. Primary Filter Controls Row */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
-        {/* Search Input: full width on mobile/tablet, flex-1 on desktop */}
-        <div className="relative flex-1 min-w-0 w-full">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+        {/* Search Input: full width on mobile/tablet, balanced compact width on desktop */}
+        <div className="relative w-full lg:w-[280px] xl:w-[320px] shrink-0">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#74818A]" />
           <input
             type="text"
@@ -313,7 +313,7 @@ export function BookingsToolbar({
                 role="dialog"
                 aria-label="Secondary booking filters"
                 data-testid="bookings-more-filters-popover"
-                className="absolute right-0 sm:right-auto sm:left-0 top-full mt-1.5 z-40 w-[290px] sm:w-[320px] rounded-2xl border border-[#E5EAED] bg-white p-3.5 shadow-xl animate-in fade-in zoom-in-95 duration-100 flex flex-col gap-3"
+                className="absolute right-0 left-auto top-full mt-1.5 z-40 w-[min(320px,calc(100vw-2rem))] rounded-2xl border border-[#E5EAED] bg-white p-3.5 shadow-xl animate-in fade-in zoom-in-95 duration-100 flex flex-col gap-3"
               >
                 <div className="flex items-center justify-between border-b border-[#E5EAED] pb-2">
                   <span className="text-xs font-bold text-[#18282A] tracking-tight">Secondary Filters</span>

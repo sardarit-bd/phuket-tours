@@ -104,9 +104,10 @@ describe("AmendBookingDialog Component", () => {
       />
     );
 
-    // Travel Date should be 2026-11-19
-    const dateInput = screen.getByDisplayValue("2026-11-19");
+    // Travel Date should be formatted as Nov 19, 2026 in SingleDatePicker
+    const dateInput = screen.getByTestId("edit-travel-date-input");
     expect(dateInput).toBeInTheDocument();
+    expect(dateInput).toHaveTextContent("2026-11-19");
 
     // Pickup should be Karon Sea Sands Resort
     expect(screen.getByDisplayValue("Karon Sea Sands Resort")).toBeInTheDocument();

@@ -35,6 +35,14 @@ export interface TourDetailsDialogProps {
   onEdit?: (tour: AdminServiceRecord) => void;
 }
 
+function sanitizeRichHtml(html: string): string {
+  return html
+    .replace(/<(script|iframe|object|embed|style|form)[^>]*>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<(script|iframe|object|embed|style|form)[^>]*\/?>/gi, "")
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/(href|src)\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*')/gi, '$1="#"');
+}
+
 export function TourDetailsDialog({
   isOpen,
   onClose,
@@ -49,9 +57,31 @@ export function TourDetailsDialog({
 
   if (!tour) return null;
 
-  const detail = detailResponse?.data;
+  // Strict package isolation: ignore stale detail response from a previously opened package
+  const detail = detailResponse?.data?.id === tour.id ? detailResponse.data : undefined;
   const currentRecord = detail || tour;
-  const metadata = (currentRecord.metadata || {}) as TourMetadata;
+  const metadata = (currentRecord.metadata || {}) as TourMetadata & {
+    editorType?: string;
+    atvPricingConfig?: {
+      atvCharterPrice?: number;
+      adultPrice?: number;
+      childPrice?: number;
+    };
+    buggyPricingConfig?: {
+      riderPrice?: number;
+      adultPassengerPrice?: number;
+      childPassengerPrice?: number;
+    };
+  };
+  const editorType = String(metadata.editorType || "").toUpperCase();
+  const isAtv = editorType === "ATV";
+  const isBuggy = editorType === "BUGGY";
+  const isJetski = editorType === "JETSKI";
+  const servicePackages = (
+    (detail as { packages?: Array<{ id?: string; name: string; boatSize?: string | null; durationMinutes?: number; maxCapacity?: number; sellingPrice: number; currency?: string; isActive?: boolean }> } | undefined)?.packages ?? []
+  ).filter((p) => p.isActive !== false);
+  const atvPricing = metadata.atvPricingConfig;
+  const buggyPricing = metadata.buggyPricingConfig;
 
   // Attributes
   const destination =
@@ -143,9 +173,25 @@ export function TourDetailsDialog({
           <h4 className="text-xs font-bold uppercase tracking-wider text-[#74818A]">
             Tour Description
           </h4>
-          <p className="mt-2 text-xs sm:text-sm leading-relaxed text-[#18282A]">
-            {currentRecord.description || "No description provided for this tour package."}
-          </p>
+          {currentRecord.description ? (
+            /<[a-z][\s\S]*>/i.test(currentRecord.description) ? (
+              <div
+                data-testid="tour-details-html-description"
+                className="mt-2 prose prose-sm max-w-none text-xs sm:text-sm leading-relaxed text-[#18282A] [&_h2]:text-sm [&_h2]:font-bold [&_h2]:mt-3 [&_h2]:mb-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-2"
+                dangerouslySetInnerHTML={{
+                  __html: sanitizeRichHtml(currentRecord.description),
+                }}
+              />
+            ) : (
+              <p className="mt-2 text-xs sm:text-sm leading-relaxed text-[#18282A] whitespace-pre-line">
+                {currentRecord.description}
+              </p>
+            )
+          ) : (
+            <p className="mt-2 text-xs sm:text-sm leading-relaxed text-[#74818A]">
+              No description provided for this tour package.
+            </p>
+          )}
         </div>
 
         {/* Key Attributes Grid */}
@@ -298,49 +344,166 @@ export function TourDetailsDialog({
         )}
 
         {/* Pricing & Packages */}
-        <div className="rounded-xl border border-[#E5EAED] p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#176779]">
-              <DollarSign className="h-4 w-4 text-[#176779]" />
-              <span>Pricing & Package Variations</span>
-            </div>
-            {currentRecord.pricingSummary && (
-              <div className="flex items-baseline gap-2">
-                <span className="text-lg font-bold text-[#18282A]">
-                  {currentRecord.pricingSummary.currency} {currentRecord.pricingSummary.basePrice.toLocaleString()}
-                </span>
-                {currentRecord.pricingSummary.discountedPrice != null && (
-                  <span className="text-xs font-semibold text-[#0E7A67] bg-[#E8F8F5] px-2 py-0.5 rounded">
-                    Promo: {currentRecord.pricingSummary.currency} {currentRecord.pricingSummary.discountedPrice.toLocaleString()}
+        {(() => {
+          const hasAtvPricing =
+            isAtv &&
+            Boolean(
+              atvPricing &&
+                ((atvPricing.atvCharterPrice ?? 0) > 0 ||
+                  (atvPricing.adultPrice ?? 0) > 0 ||
+                  (atvPricing.childPrice ?? 0) > 0)
+            );
+          const hasBuggyPricing =
+            isBuggy &&
+            Boolean(
+              buggyPricing &&
+                ((buggyPricing.riderPrice ?? 0) > 0 ||
+                  (buggyPricing.adultPassengerPrice ?? 0) > 0 ||
+                  (buggyPricing.childPassengerPrice ?? 0) > 0)
+            );
+          const hasAnyPricing =
+            Boolean(currentRecord.pricingSummary) ||
+            pricingTiers.length > 0 ||
+            servicePackages.length > 0 ||
+            hasAtvPricing ||
+            hasBuggyPricing;
+
+          if (!hasAnyPricing) return null;
+
+          const currency =
+            currentRecord.pricingSummary?.currency ||
+            servicePackages[0]?.currency ||
+            "THB";
+
+          return (
+            <div className="rounded-xl border border-[#E5EAED] p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#176779]">
+                  <DollarSign className="h-4 w-4 text-[#176779]" />
+                  <span>
+                    {isAtv
+                      ? "ATV Pricing & Configuration Options"
+                      : isBuggy
+                        ? "Buggy Pricing & Configuration Options"
+                        : isJetski
+                          ? "Jet Ski Pricing & Model Options"
+                          : "Pricing & Package Variations"}
                   </span>
+                </div>
+                {currentRecord.pricingSummary && currentRecord.pricingSummary.basePrice > 0 && (
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-lg font-bold text-[#18282A]">
+                      {currentRecord.pricingSummary.currency}{" "}
+                      {currentRecord.pricingSummary.basePrice.toLocaleString()}
+                    </span>
+                    {currentRecord.pricingSummary.discountedPrice != null && (
+                      <span className="text-xs font-semibold text-[#0E7A67] bg-[#E8F8F5] px-2 py-0.5 rounded">
+                        Promo: {currentRecord.pricingSummary.currency}{" "}
+                        {currentRecord.pricingSummary.discountedPrice.toLocaleString()}
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
-            )}
-          </div>
 
-          {pricingTiers.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
-              {pricingTiers.map((tier, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-lg border border-[#E5EAED] bg-[#F8FAFB] p-2.5 text-xs"
-                >
-                  <div className="flex items-center justify-between font-bold text-[#18282A]">
-                    <span>{tier.tierName}</span>
-                    <span className="text-[#176779]">
-                      {currentRecord.pricingSummary?.currency || "USD"} {tier.price.toLocaleString()}
+              {hasAtvPricing && atvPricing && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1" data-testid="atv-pricing-details">
+                  <div className="rounded-lg border border-[#E5EAED] bg-[#F8FAFB] p-2.5 text-xs">
+                    <span className="text-[11px] text-[#74818A] block">ATV Charter Price</span>
+                    <span className="font-bold text-[#176779]">
+                      {currency} {Number(atvPricing.atvCharterPrice ?? 0).toLocaleString()} / ATV
                     </span>
                   </div>
-                  {tier.description && (
-                    <p className="text-[11px] text-[#74818A] mt-1">
-                      {tier.description}
-                    </p>
-                  )}
+                  <div className="rounded-lg border border-[#E5EAED] bg-[#F8FAFB] p-2.5 text-xs">
+                    <span className="text-[11px] text-[#74818A] block">Adult Price</span>
+                    <span className="font-bold text-[#176779]">
+                      {currency} {Number(atvPricing.adultPrice ?? 0).toLocaleString()} / Person
+                    </span>
+                  </div>
+                  <div className="rounded-lg border border-[#E5EAED] bg-[#F8FAFB] p-2.5 text-xs">
+                    <span className="text-[11px] text-[#74818A] block">Child Price</span>
+                    <span className="font-bold text-[#176779]">
+                      {currency} {Number(atvPricing.childPrice ?? 0).toLocaleString()} / Person
+                    </span>
+                  </div>
                 </div>
-              ))}
+              )}
+
+              {hasBuggyPricing && buggyPricing && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1" data-testid="buggy-pricing-details">
+                  <div className="rounded-lg border border-[#E5EAED] bg-[#F8FAFB] p-2.5 text-xs">
+                    <span className="text-[11px] text-[#74818A] block">Rider Price</span>
+                    <span className="font-bold text-[#176779]">
+                      {currency} {Number(buggyPricing.riderPrice ?? 0).toLocaleString()} / Rider
+                    </span>
+                  </div>
+                  <div className="rounded-lg border border-[#E5EAED] bg-[#F8FAFB] p-2.5 text-xs">
+                    <span className="text-[11px] text-[#74818A] block">Adult Passenger Price</span>
+                    <span className="font-bold text-[#176779]">
+                      {currency} {Number(buggyPricing.adultPassengerPrice ?? 0).toLocaleString()} / Adult
+                    </span>
+                  </div>
+                  <div className="rounded-lg border border-[#E5EAED] bg-[#F8FAFB] p-2.5 text-xs">
+                    <span className="text-[11px] text-[#74818A] block">Child Passenger Price</span>
+                    <span className="font-bold text-[#176779]">
+                      {currency} {Number(buggyPricing.childPassengerPrice ?? 0).toLocaleString()} / Child
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {servicePackages.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1" data-testid="service-packages-details">
+                  {servicePackages.map((pkg, idx) => (
+                    <div
+                      key={pkg.id ?? idx}
+                      className="rounded-lg border border-[#E5EAED] bg-[#F8FAFB] p-2.5 text-xs space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2 font-bold text-[#18282A]">
+                        <span>{pkg.name}</span>
+                        <span className="text-[#176779] shrink-0">
+                          {pkg.currency || currency} {Number(pkg.sellingPrice).toLocaleString()}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-2 text-[11px] text-[#74818A]">
+                        {pkg.boatSize && <span>{pkg.boatSize}</span>}
+                        {pkg.durationMinutes ? <span>• {pkg.durationMinutes} min</span> : null}
+                        {pkg.maxCapacity ? (
+                          <span>
+                            • Max {pkg.maxCapacity} {isAtv ? "Pax / ATV" : "Pax"}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {pricingTiers.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                  {pricingTiers.map((tier, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-lg border border-[#E5EAED] bg-[#F8FAFB] p-2.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between font-bold text-[#18282A]">
+                        <span>{tier.tierName}</span>
+                        <span className="text-[#176779]">
+                          {currentRecord.pricingSummary?.currency || "USD"} {tier.price.toLocaleString()}
+                        </span>
+                      </div>
+                      {tier.description && (
+                        <p className="text-[11px] text-[#74818A] mt-1">
+                          {tier.description}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          );
+        })()}
 
         {/* Itinerary Timeline */}
         {itinerary.length > 0 && (

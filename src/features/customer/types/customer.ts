@@ -116,6 +116,7 @@ export interface CreateCustomerBookingInput {
   departureTime?: string;
   pickupLocation?: string;
   isPrivateTransfer?: boolean;
+  includeLanguageGuide?: boolean;
   travelDate?: string;
   adults?: number;
   children?: number;
@@ -159,6 +160,7 @@ export interface CreateGuestBookingInput {
   departureTime?: string;
   pickupLocation?: string;
   isPrivateTransfer?: boolean;
+  includeLanguageGuide?: boolean;
   travelDate?: string;
   adults?: number;
   children?: number;

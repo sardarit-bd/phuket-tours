@@ -134,6 +134,8 @@ export function AdminBookingsView({ sourceFilter = "all" }: AdminBookingsViewPro
     data: pendingData,
     isLoading: isPendingLoading,
     isFetching: isPendingFetching,
+    isError: isPendingError,
+    error: pendingError,
     refetch: refetchPending,
   } = useGetAdminPendingReservationsQuery({ page: 1, limit: 100 });
 

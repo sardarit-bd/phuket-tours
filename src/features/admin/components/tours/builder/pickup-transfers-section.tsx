@@ -1,30 +1,170 @@
 "use client";
 
 import * as React from "react";
-import { RotateCcw, MapPin, Clock, Plus, Trash2, CheckCircle2, Info } from "lucide-react";
+import { RotateCcw, MapPin, Clock, Plus, Trash2, CheckCircle2, Info, ArrowUp, ArrowDown, AlertTriangle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { CustomSelect } from "@/components/ui/custom-select";
 import { useGetGlobalPickupZonesQuery } from "../../../api/admin-api";
 import type {
+  AquaThrillConfig,
+  AquaThrillTransferRule,
+  AtvPickupScheduleConfig,
+  AtvPickupSessionItem,
+  AtvTransferZoneGroup,
+  BuilderPackageType,
   BuilderPickupAssignment,
   BuilderTimeSlotItem,
   GlobalPickupZone,
+  TourPackagePickupConfig,
+  TourPackagePickupLocation,
 } from "../../../types/product-builder";
+import { DEFAULT_AQUATHRILL_CONFIG } from "./aquathrill-boats-section";
+
+export const DEFAULT_TOUR_PACKAGE_PICKUP_CONFIG: TourPackagePickupConfig = {
+  currency: "THB",
+  freeTransferPiers: ["Royal Phuket Marina", "Ao Po Pier"],
+  privateTransferPrice: 1500,
+  privateTransferMaxPassengers: 8,
+  locations: [
+    { id: "rawai-nai-harn-saiyuan", location: "Rawai - Nai Harn - Saiyuan", pickupTime: "07:00 - 07:10" },
+    { id: "chalong-soi-ta-eiad", location: "Chalong - Soi Ta Eiad", pickupTime: "07:20 - 07:40" },
+    { id: "kata-karon", location: "Kata - Karon", pickupTime: "07:20 - 07:40" },
+    { id: "tri-trang-beach", location: "Tri Trang Beach", pickupTime: "07:20 - 07:40" },
+    { id: "patong", location: "Patong", pickupTime: "07:40 - 08:00" },
+    { id: "nakalay", location: "Nakalay", pickupTime: "07:40 - 08:00" },
+    { id: "kamala", location: "Kamala", pickupTime: "07:40 - 08:00" },
+    { id: "surin", location: "Surin", pickupTime: "08:00 - 08:20" },
+    { id: "bangtao-cherngtalay", location: "Bangtao - Cherngtalay", pickupTime: "08:00 - 08:20" },
+    { id: "laguna", location: "Laguna", pickupTime: "08:00 - 08:20" },
+    { id: "kathu", location: "Kathu", pickupTime: "08:20 - 08:30" },
+    { id: "phuket-town-samkong", location: "Phuket Town - Samkong", pickupTime: "08:00 - 08:20" },
+    { id: "ao-por", location: "Ao Por", pickupTime: "08:30 - 08:50" },
+    { id: "monument", location: "Monument", pickupTime: "08:30 - 08:50" },
+    { id: "laem-hin-pier", location: "Laem Hin Pier", pickupTime: "08:30 - 08:50" },
+    { id: "ao-po-pier-yamu", location: "Ao Po Pier, Yamu", pickupTime: "08:30 - 08:50" },
+    { id: "thalang-layan", location: "Thalang, Layan", pickupTime: "08:00 - 08:20" },
+    { id: "koh-siray", location: "Koh Siray", pickupTime: "07:50 - 08:00" },
+    { id: "nai-thon-nai-yang", location: "Nai Thon - Nai Yang", pickupTime: "08:00 - 08:20" },
+    { id: "maikhao-muang-mai", location: "Maikhao - Muang Mai", pickupTime: "08:00 - 08:20" },
+    { id: "panwa-cape-makham-bay", location: "Panwa Cape - Makham Bay", pickupTime: "07:30 - 07:50" },
+  ],
+};
+
+export const DEFAULT_ATV_PICKUP_SCHEDULE: AtvPickupScheduleConfig = {
+  sessions: [
+    {
+      area: "Patong",
+      firstPickup: "08:30 AM",
+      secondPickup: "12:00 PM",
+      thirdPickup: "02:30 PM",
+    },
+    {
+      area: "Kata–Karon",
+      firstPickup: "08:45 AM",
+      secondPickup: "12:15 PM",
+      thirdPickup: "02:45 PM",
+    },
+    {
+      area: "Rawai–Chalong–Nai Harn",
+      firstPickup: "08:30 AM",
+      secondPickup: "11:00 AM",
+      thirdPickup: "01:30 PM",
+    },
+  ],
+  transferGroups: [
+    {
+      label: "Included transfer",
+      areas: ["Patong", "Kata", "Karon", "Chalong"],
+      chargeLabel: "Included",
+      chargeAmount: 0,
+      chargeUnit: "INCLUDED",
+    },
+    {
+      label: "THB 300 transfer",
+      areas: ["Cape Panwa", "Kathu", "Siray Bay", "Phuket Town"],
+      chargeLabel: "THB 300",
+      chargeAmount: 300,
+      chargeUnit: "FIXED_AMOUNT",
+    },
+    {
+      label: "THB 1,500–2,000 per van",
+      areas: [
+        "JW Marriott",
+        "Nai Yang Beach",
+        "Nai Thon",
+        "Leam Hin",
+        "Boat Lagoon",
+        "Kamala",
+        "Surin",
+        "Bang Tao Beach",
+      ],
+      chargeLabel: "THB 1,500–2,000 per van",
+      chargeMin: 1500,
+      chargeMax: 2000,
+      chargeUnit: "PRICE_RANGE",
+    },
+  ],
+};
+
+export const DEFAULT_SIREY_PICKUP_SCHEDULE: AtvPickupScheduleConfig = {
+  sessions: [
+    { area: "Group 1", firstPickup: "08:00–08:15", secondPickup: "12:00–12:15", thirdPickup: "" },
+    { area: "Group 2", firstPickup: "08:00–08:30", secondPickup: "12:00–12:30", thirdPickup: "" },
+    { area: "Group 3", firstPickup: "08:15–08:30", secondPickup: "12:15–12:30", thirdPickup: "" },
+    { area: "Group 4", firstPickup: "08:30–08:45", secondPickup: "12:30–12:45", thirdPickup: "" },
+    { area: "Group 5", firstPickup: "08:45–09:00", secondPickup: "12:45–13:00", thirdPickup: "" },
+    { area: "Group 6", firstPickup: "09:00–09:15", secondPickup: "13:00–13:15", thirdPickup: "" },
+    { area: "Extra Areas", firstPickup: "07:45–08:00", secondPickup: "11:45–12:00", thirdPickup: "" },
+  ],
+  transferGroups: [
+    {
+      label: "Private Van (Max 10 people per van)",
+      areas: [],
+      chargeLabel: "THB 2,000–3,000",
+      chargeMin: 2000,
+      chargeMax: 3000,
+      chargeUnit: "PRICE_RANGE",
+    },
+  ],
+};
 
 export interface PickupTransfersSectionProps {
   assignments: BuilderPickupAssignment[];
   timeSlots?: BuilderTimeSlotItem[];
+  packageType?: BuilderPackageType;
+  atvPickupSchedule?: AtvPickupScheduleConfig;
+  aquaThrillConfig?: AquaThrillConfig;
+  tourPackagePickup?: TourPackagePickupConfig;
   onChange: (assignments: BuilderPickupAssignment[]) => void;
   onChangeTimeSlots?: (timeSlots: BuilderTimeSlotItem[]) => void;
+  onChangeAtvPickupSchedule?: (schedule: AtvPickupScheduleConfig) => void;
+  onChangeAquaThrillConfig?: (next: AquaThrillConfig) => void;
+  onChangeTourPackagePickup?: (next: TourPackagePickupConfig) => void;
 }
 
 export function PickupTransfersSection({
   assignments,
   timeSlots = [],
+  packageType = "JETSKI",
+  atvPickupSchedule,
+  aquaThrillConfig,
+  tourPackagePickup,
   onChange,
   onChangeTimeSlots,
+  onChangeAtvPickupSchedule,
+  onChangeAquaThrillConfig,
+  onChangeTourPackagePickup,
 }: PickupTransfersSectionProps) {
-  const { data, isLoading, isError } = useGetGlobalPickupZonesQuery();
+  const isAtv = packageType === "ATV";
+  const isBuggy = packageType === "BUGGY";
+  const isSirey = packageType === "SIREY_ELEPHANTS";
+  const isAquaThrill = packageType === "AQUATHRILL";
+  const isTourPackage = packageType === "TOUR_PACKAGE";
+  const isCustomVehiclePickup = isAtv || isBuggy || isSirey || isAquaThrill || isTourPackage;
+  const { data, isLoading, isError } = useGetGlobalPickupZonesQuery(undefined, {
+    skip: isCustomVehiclePickup,
+  });
   const globalZones: GlobalPickupZone[] = data?.data ?? [];
 
   const [showOverrides, setShowOverrides] = React.useState(false);
@@ -32,15 +172,274 @@ export function PickupTransfersSection({
   const [customTime, setCustomTime] = React.useState("");
   const autoAppliedRef = React.useRef(false);
 
+  if (isTourPackage && onChangeTourPackagePickup) {
+    const tpPickup = tourPackagePickup ?? DEFAULT_TOUR_PACKAGE_PICKUP_CONFIG;
+    const locations = tpPickup.locations?.length
+      ? tpPickup.locations
+      : DEFAULT_TOUR_PACKAGE_PICKUP_CONFIG.locations;
+
+    const updateLocation = (index: number, patch: Partial<TourPackagePickupLocation>) => {
+      const next = locations.map((loc, idx) => (idx === index ? { ...loc, ...patch } : loc));
+      onChangeTourPackagePickup({ ...tpPickup, locations: next });
+    };
+
+    const addLocation = () => {
+      onChangeTourPackagePickup({
+        ...tpPickup,
+        locations: [
+          ...locations,
+          { id: `loc-${Date.now()}`, location: "", pickupTime: "08:00 - 08:20" },
+        ],
+      });
+    };
+
+    const removeLocation = (id: string) => {
+      if (locations.length <= 1) return;
+      onChangeTourPackagePickup({
+        ...tpPickup,
+        locations: locations.filter((l) => l.id !== id),
+      });
+    };
+
+    return (
+      <section
+        data-testid="section-tour-package-pickup"
+        className="rounded-2xl border border-[#E5EAED] bg-white p-6 space-y-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-[#18282A]">
+              Join Boat Tours Pick-up Time Schedule
+            </h2>
+            <p className="mt-0.5 text-xs text-[#74818A]">
+              Configure pickup locations, pickup times, free transfer piers, and private van
+              transfer pricing for this Tour Package.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={addLocation}
+            className="gap-1.5 text-xs"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add Location
+          </Button>
+        </div>
+
+        {/* Transfer Pricing */}
+        <div className="rounded-xl border border-[#E5EAED] bg-[#FAFCFD] p-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div>
+            <label className="block text-[11px] font-semibold text-[#475569] mb-1">
+              Free Transfer Piers (comma-separated)
+            </label>
+            <Input
+              value={(tpPickup.freeTransferPiers ?? []).join(", ")}
+              onChange={(e) =>
+                onChangeTourPackagePickup({
+                  ...tpPickup,
+                  locations,
+                  freeTransferPiers: e.target.value
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean),
+                })
+              }
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-[#475569] mb-1">
+              Private Transfer (THB / van)
+            </label>
+            <Input
+              type="number"
+              min={0}
+              value={tpPickup.privateTransferPrice ?? 1500}
+              onChange={(e) =>
+                onChangeTourPackagePickup({
+                  ...tpPickup,
+                  locations,
+                  privateTransferPrice: Math.max(0, Number(e.target.value) || 0),
+                })
+              }
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-[#475569] mb-1">
+              Private Van Max Passengers
+            </label>
+            <Input
+              type="number"
+              min={1}
+              value={tpPickup.privateTransferMaxPassengers ?? 8}
+              onChange={(e) =>
+                onChangeTourPackagePickup({
+                  ...tpPickup,
+                  locations,
+                  privateTransferMaxPassengers: Math.max(1, Number(e.target.value) || 8),
+                })
+              }
+            />
+          </div>
+        </div>
+
+        {/* 21 Pickup Locations & Times */}
+        <div className="space-y-2">
+          <div className="grid grid-cols-12 gap-2 px-2 text-[11px] font-semibold uppercase tracking-wide text-[#74818A]">
+            <span className="col-span-6">Location</span>
+            <span className="col-span-5">Pickup Time</span>
+            <span className="col-span-1 text-right">Action</span>
+          </div>
+          {locations.map((loc, idx) => (
+            <div key={loc.id} className="grid grid-cols-12 gap-2 items-center">
+              <div className="col-span-6">
+                <Input
+                  value={loc.location}
+                  onChange={(e) => updateLocation(idx, { location: e.target.value })}
+                  placeholder="Location area"
+                />
+              </div>
+              <div className="col-span-5">
+                <Input
+                  value={loc.pickupTime}
+                  onChange={(e) => updateLocation(idx, { pickupTime: e.target.value })}
+                  placeholder="e.g., 07:40 - 08:00"
+                />
+              </div>
+              <div className="col-span-1 flex justify-end">
+                {locations.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removeLocation(loc.id)}
+                    className="text-red-500 hover:text-red-700 p-1"
+                    title="Remove location"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  if (isAquaThrill && onChangeAquaThrillConfig) {
+    const aqua = aquaThrillConfig ?? DEFAULT_AQUATHRILL_CONFIG;
+    const rules = aqua.transferRules?.length
+      ? aqua.transferRules
+      : DEFAULT_AQUATHRILL_CONFIG.transferRules;
+
+    const updateRule = (index: number, patch: Partial<AquaThrillTransferRule>) => {
+      const next = rules.map((r, idx) => (idx === index ? { ...r, ...patch } : r));
+      onChangeAquaThrillConfig({ ...aqua, transferRules: next });
+    };
+
+    return (
+      <section
+        data-testid="section-aquathrill-transfers"
+        className="rounded-2xl border border-[#E5EAED] bg-white p-6 space-y-5"
+      >
+        <div>
+          <h2 className="text-base font-bold text-[#18282A]">
+            AquaThrill Pickup &amp; Transfer Rules
+          </h2>
+          <p className="mt-0.5 text-xs text-[#74818A]">
+            1-hour and 2-hour durations default to self-transfer to the pier. Configure
+            complimentary, per-person, and per-vehicle transfer areas for hotel-transfer durations.
+          </p>
+        </div>
+
+        <div className="space-y-4">
+          {rules.map((rule, idx) => (
+            <div
+              key={rule.id}
+              className="rounded-xl border border-[#E5EAED] bg-[#FAFCFD] p-4 space-y-3"
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#475569] mb-1">
+                    Rule Label
+                  </label>
+                  <Input
+                    value={rule.label}
+                    onChange={(e) => updateRule(idx, { label: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#475569] mb-1">
+                    Charge Type
+                  </label>
+                  <CustomSelect<AquaThrillTransferRule["chargeType"]>
+                    id={`aquathrill-charge-type-${rule.id}`}
+                    data-testid={`aquathrill-charge-type-${rule.id}`}
+                    aria-label="Charge Type"
+                    size="sm"
+                    value={rule.chargeType}
+                    onChange={(val) =>
+                      updateRule(idx, {
+                        chargeType: val,
+                        amount: val === "COMPLIMENTARY" ? 0 : rule.amount,
+                      })
+                    }
+                    options={[
+                      { value: "COMPLIMENTARY", label: "Complimentary (THB 0)" },
+                      { value: "PER_PERSON", label: "Per Person (THB / person)" },
+                      { value: "PER_VEHICLE", label: "Private Vehicle (THB / vehicle)" },
+                    ]}
+                    className="w-full"
+                    triggerClassName="h-9 w-full"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#475569] mb-1">
+                    Surcharge Amount (THB)
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    disabled={rule.chargeType === "COMPLIMENTARY"}
+                    value={rule.chargeType === "COMPLIMENTARY" ? 0 : rule.amount}
+                    onChange={(e) =>
+                      updateRule(idx, { amount: Math.max(0, Number(e.target.value) || 0) })
+                    }
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[#475569] mb-1">
+                  Areas (comma-separated)
+                </label>
+                <Input
+                  value={rule.areas.join(", ")}
+                  onChange={(e) =>
+                    updateRule(idx, {
+                      areas: e.target.value
+                        .split(",")
+                        .map((s) => s.trim())
+                        .filter(Boolean),
+                    })
+                  }
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
   const assignmentMap = React.useMemo(() => {
     const map = new Map<string, BuilderPickupAssignment>();
     assignments.forEach((a) => map.set(a.pickupZoneId, a));
     return map;
   }, [assignments]);
 
-  // Auto-apply Standard Pickup Schedule once by default when global zones load and none are assigned yet
+  // Auto-apply Standard Pickup Schedule once by default for Jet Ski only (never for ATV or Buggy)
   React.useEffect(() => {
-    if (!autoAppliedRef.current && globalZones.length > 0 && assignments.length === 0) {
+    if (!isCustomVehiclePickup && !autoAppliedRef.current && globalZones.length > 0 && assignments.length === 0) {
       autoAppliedRef.current = true;
       onChange(
         globalZones.map((zone, idx) => ({
@@ -54,7 +453,380 @@ export function PickupTransfersSection({
         }))
       );
     }
-  }, [globalZones, assignments.length, onChange]);
+  }, [isCustomVehiclePickup, globalZones, assignments.length, onChange]);
+
+  if (isCustomVehiclePickup && onChangeAtvPickupSchedule) {
+    const DEFAULT_SIREY_PICKUP_SCHEDULE: AtvPickupScheduleConfig = {
+      sessions: [
+        { area: "Group 1", firstPickup: "08:00–08:15", secondPickup: "12:00–12:15", thirdPickup: "" },
+        { area: "Group 2", firstPickup: "08:00–08:30", secondPickup: "12:00–12:30", thirdPickup: "" },
+        { area: "Group 3", firstPickup: "08:15–08:30", secondPickup: "12:15–12:30", thirdPickup: "" },
+        { area: "Group 4", firstPickup: "08:30–08:45", secondPickup: "12:30–12:45", thirdPickup: "" },
+        { area: "Group 5", firstPickup: "08:45–09:00", secondPickup: "12:45–13:00", thirdPickup: "" },
+        { area: "Group 6", firstPickup: "09:00–09:15", secondPickup: "13:00–13:15", thirdPickup: "" },
+        { area: "Extra Areas", firstPickup: "07:45–08:00", secondPickup: "11:45–12:00", thirdPickup: "" },
+      ],
+      transferGroups: [
+        {
+          label: "Private Van (Max 10 people per van)",
+          areas: [],
+          chargeLabel: "THB 2,000–3,000",
+          chargeMin: 2000,
+          chargeMax: 3000,
+          chargeUnit: "PRICE_RANGE",
+        },
+      ],
+    };
+    const schedule =
+      atvPickupSchedule ??
+      (isAtv
+        ? DEFAULT_ATV_PICKUP_SCHEDULE
+        : isSirey
+          ? DEFAULT_SIREY_PICKUP_SCHEDULE
+          : { sessions: [], transferGroups: [] });
+    const updateSession = (idx: number, patch: Partial<AtvPickupSessionItem>) => {
+      onChangeAtvPickupSchedule({
+        ...schedule,
+        sessions: schedule.sessions.map((s, i) => (i === idx ? { ...s, ...patch } : s)),
+      });
+    };
+    const addSession = () => {
+      onChangeAtvPickupSchedule({
+        ...schedule,
+        sessions: [
+          ...schedule.sessions,
+          { area: "", firstPickup: "", secondPickup: "", thirdPickup: "" },
+        ],
+      });
+    };
+    const removeSession = (idx: number) => {
+      onChangeAtvPickupSchedule({
+        ...schedule,
+        sessions: schedule.sessions.filter((_, i) => i !== idx),
+      });
+    };
+    const updateTransferGroup = (idx: number, patch: Partial<AtvTransferZoneGroup>) => {
+      onChangeAtvPickupSchedule({
+        ...schedule,
+        transferGroups: schedule.transferGroups.map((g, i) =>
+          i === idx ? { ...g, ...patch } : g
+        ),
+      });
+    };
+    const addTransferGroup = () => {
+      onChangeAtvPickupSchedule({
+        ...schedule,
+        transferGroups: [
+          ...schedule.transferGroups,
+          {
+            label: "",
+            areas: [],
+            chargeLabel: "",
+            chargeAmount: null,
+            chargeUnit: "FIXED_AMOUNT",
+          },
+        ],
+      });
+    };
+    const removeTransferGroup = (idx: number) => {
+      onChangeAtvPickupSchedule({
+        ...schedule,
+        transferGroups: schedule.transferGroups.filter((_, i) => i !== idx),
+      });
+    };
+    const moveTransferGroup = (idx: number, delta: -1 | 1) => {
+      const target = idx + delta;
+      if (target < 0 || target >= schedule.transferGroups.length) return;
+      const copy = [...schedule.transferGroups];
+      const tmp = copy[idx];
+      copy[idx] = copy[target];
+      copy[target] = tmp;
+      onChangeAtvPickupSchedule({
+        ...schedule,
+        transferGroups: copy,
+      });
+    };
+
+    // Detect duplicate / conflicting pickup areas across transfer tiers
+    const areaCounts = new Map<string, string>();
+    const duplicateAreas = new Set<string>();
+    for (const group of schedule.transferGroups) {
+      for (const area of group.areas) {
+        const key = area.trim().toLowerCase();
+        if (!key) continue;
+        if (areaCounts.has(key)) {
+          duplicateAreas.add(area.trim());
+        } else {
+          areaCounts.set(key, area.trim());
+        }
+      }
+    }
+    const conflictingAreas = Array.from(duplicateAreas);
+
+    return (
+      <div className="space-y-6" data-testid="section-atv-pickup">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <h2 className="text-xl font-bold text-[#18282A]">
+              {isBuggy
+                ? "Buggy Pickup Schedule & Transfers"
+                : isSirey
+                  ? "Sirey Elephants Pickup Schedule & Transfers"
+                  : "ATV Pickup Schedule & Transfers"}
+            </h2>
+            <p className="text-sm text-[#74818A]">
+              {isBuggy
+                ? "Configure Buggy-specific pickup areas, pickup times, and dynamic transfer charge tiers."
+                : isSirey
+                  ? "Configure Morning & Afternoon pickup time groups and Private Van transfer (THB 2,000–3,000, max 10 people/van). Own-transfer arrival: Morning before 09:00 AM, Afternoon before 01:00 PM."
+                  : "Manage ATV-specific pickup sessions (First, Second, Third Pickup) and area transfer charges."}
+            </p>
+          </div>
+          {isAtv && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onChangeAtvPickupSchedule(DEFAULT_ATV_PICKUP_SCHEDULE)}
+              data-testid="apply-atv-pickup-defaults"
+              className="rounded-xl text-xs font-semibold cursor-pointer"
+            >
+              Reset to ATV Reference Schedule
+            </Button>
+          )}
+        </div>
+
+        {/* 3-Session Pickup Table */}
+        <div className="rounded-2xl border border-[#E5EAED] bg-white p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-[#18282A]">Pickup Sessions by Area</h3>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={addSession}
+              className="rounded-lg text-xs cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5 mr-1" />
+              Add Area
+            </Button>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#E5EAED] text-[#475569]">
+                  <th className="py-2 pr-3 font-semibold">Pickup Area</th>
+                  <th className="py-2 pr-3 font-semibold">First Pickup</th>
+                  <th className="py-2 pr-3 font-semibold">Second Pickup</th>
+                  <th className="py-2 pr-3 font-semibold">Third Pickup</th>
+                  <th className="py-2 w-10" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F1F5F9]">
+                {schedule.sessions.map((row, idx) => (
+                  <tr key={idx}>
+                    <td className="py-2 pr-3">
+                      <Input
+                        value={row.area}
+                        onChange={(e) => updateSession(idx, { area: e.target.value })}
+                        placeholder="e.g., Patong"
+                      />
+                    </td>
+                    <td className="py-2 pr-3">
+                      <Input
+                        value={row.firstPickup}
+                        onChange={(e) => updateSession(idx, { firstPickup: e.target.value })}
+                        placeholder="08:30 AM"
+                      />
+                    </td>
+                    <td className="py-2 pr-3">
+                      <Input
+                        value={row.secondPickup}
+                        onChange={(e) => updateSession(idx, { secondPickup: e.target.value })}
+                        placeholder="12:00 PM"
+                      />
+                    </td>
+                    <td className="py-2 pr-3">
+                      <Input
+                        value={row.thirdPickup}
+                        onChange={(e) => updateSession(idx, { thirdPickup: e.target.value })}
+                        placeholder="02:30 PM"
+                      />
+                    </td>
+                    <td className="py-2 text-right">
+                      <button
+                        type="button"
+                        onClick={() => removeSession(idx)}
+                        aria-label="Remove pickup area"
+                        className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Dynamic Transfer Charges */}
+        <div className="rounded-2xl border border-[#E5EAED] bg-white p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-[#18282A]">Transfer Charges</h3>
+              <p className="text-xs text-[#74818A]">
+                Add, edit, reorder, or remove as many transfer tiers as needed.
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={addTransferGroup}
+              data-testid="add-transfer-tier-button"
+              className="rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5 mr-1" />
+              Add Transfer Tier
+            </Button>
+          </div>
+
+          {conflictingAreas.length > 0 && (
+            <div
+              data-testid="duplicate-transfer-area-warning"
+              className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900"
+            >
+              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
+              <span>
+                <strong>Conflicting pickup areas detected:</strong> {conflictingAreas.join(", ")}. Each pickup area should belong to only one transfer tier so it is not charged twice.
+              </span>
+            </div>
+          )}
+
+          {schedule.transferGroups.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[#CBD5E1] p-6 text-center text-xs text-[#74818A]">
+              No transfer charge tiers configured. Click &ldquo;Add Transfer Tier&rdquo; to add one.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {schedule.transferGroups.map((group, idx) => (
+                <div
+                  key={group.id ?? `tier-${idx}`}
+                  data-testid={`transfer-tier-${idx}`}
+                  className="rounded-xl border border-[#E5EAED] bg-[#F8FAFC] p-4 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#18282A]">
+                      Tier {idx + 1}: {group.label.trim() || "Untitled Transfer Tier"}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => moveTransferGroup(idx, -1)}
+                        disabled={idx === 0}
+                        aria-label="Move transfer tier up"
+                        className="rounded-lg border border-[#E5EAED] bg-white p-1 text-[#475569] hover:bg-[#F1F5F9] disabled:opacity-40 cursor-pointer"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveTransferGroup(idx, 1)}
+                        disabled={idx === schedule.transferGroups.length - 1}
+                        aria-label="Move transfer tier down"
+                        className="rounded-lg border border-[#E5EAED] bg-white p-1 text-[#475569] hover:bg-[#F1F5F9] disabled:opacity-40 cursor-pointer"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeTransferGroup(idx)}
+                        aria-label="Delete transfer tier"
+                        data-testid={`remove-transfer-tier-${idx}`}
+                        className="rounded-lg border border-red-200 bg-white p-1 text-red-600 hover:bg-red-50 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-semibold text-[#475569]">
+                        Transfer Tier Name
+                      </label>
+                      <Input
+                        value={group.label}
+                        onChange={(e) => updateTransferGroup(idx, { label: e.target.value })}
+                        placeholder="e.g., Included transfer, Airport Zone"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-semibold text-[#475569]">
+                        Charge Type
+                      </label>
+                      <CustomSelect
+                        size="sm"
+                        aria-label="Charge Type"
+                        data-testid={`transfer-tier-charge-type-${idx}`}
+                        value={
+                          group.chargeUnit === "PER_PERSON" ? "FIXED_AMOUNT" : group.chargeUnit
+                        }
+                        options={[
+                          { value: "INCLUDED", label: "Included / Free" },
+                          { value: "FIXED_AMOUNT", label: "Fixed Amount" },
+                          { value: "PER_VAN", label: "Per Van" },
+                          { value: "PRICE_RANGE", label: "Price Range" },
+                        ]}
+                        onChange={(nextVal) =>
+                          updateTransferGroup(idx, {
+                            chargeUnit: nextVal as AtvTransferZoneGroup["chargeUnit"],
+                            ...(nextVal === "INCLUDED"
+                              ? { chargeLabel: "Included", chargeAmount: 0 }
+                              : {}),
+                          })
+                        }
+                        triggerClassName="h-9 bg-white"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-semibold text-[#475569]">
+                        Charge Amount / Display Rate
+                      </label>
+                      <Input
+                        value={group.chargeLabel}
+                        onChange={(e) => updateTransferGroup(idx, { chargeLabel: e.target.value })}
+                        placeholder="e.g., Included, THB 300, or THB 1,500–2,000 per van"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-[#475569]">
+                      Pickup Areas (comma-separated)
+                    </label>
+                    <Input
+                      value={group.areas.join(", ")}
+                      onChange={(e) =>
+                        updateTransferGroup(idx, {
+                          areas: e.target.value
+                            .split(",")
+                            .map((a) => a.trim())
+                            .filter(Boolean),
+                        })
+                      }
+                      placeholder="e.g., Patong, Kata, Karon, or any new area name"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   const isStandardScheduleActive =
     globalZones.length > 0 &&
