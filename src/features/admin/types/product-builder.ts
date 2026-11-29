@@ -1,5 +1,42 @@
 export type DraftRevisionStatus = "ACTIVE" | "APPLIED" | "DISCARDED";
 
+export type BuilderPackageType = "JETSKI" | "ATV";
+
+export interface AtvPricingConfig {
+  atvCharterPrice: number;
+  adultPrice: number;
+  childPrice: number;
+}
+
+export interface AtvPickupSessionItem {
+  area: string;
+  firstPickup: string;
+  secondPickup: string;
+  thirdPickup: string;
+}
+
+export type AtvTransferChargeType =
+  | "INCLUDED"
+  | "FIXED_AMOUNT"
+  | "PER_VAN"
+  | "PRICE_RANGE";
+
+export interface AtvTransferZoneGroup {
+  id?: string;
+  label: string;
+  areas: string[];
+  chargeLabel: string;
+  chargeAmount?: number | null;
+  chargeMin?: number | null;
+  chargeMax?: number | null;
+  chargeUnit: AtvTransferChargeType | "PER_PERSON";
+}
+
+export interface AtvPickupScheduleConfig {
+  sessions: AtvPickupSessionItem[];
+  transferGroups: AtvTransferZoneGroup[];
+}
+
 export interface BuilderOptionItem {
   id?: string;
   name: string;
@@ -74,11 +111,13 @@ export interface BuilderDraftData {
   // Step 3: Jet Ski Models (ServicePackage[])
   packages: BuilderOptionItem[];
 
-  // Step 4: Pricing (ServicePricing)
+  // Step 4: Pricing (ServicePricing + optional ATV 3-mode pricing config)
   pricing: BuilderPricingData;
+  atvPricingConfig?: AtvPricingConfig;
 
-  // Step 5: Pickup (ServicePickupZoneAssignment[])
+  // Step 5: Pickup (ServicePickupZoneAssignment[] + optional ATV 3-session schedule & transfer charges)
   pickupAssignments: BuilderPickupAssignment[];
+  atvPickupSchedule?: AtvPickupScheduleConfig;
 
   // Step 6: Photos & Gallery (Service.metadata)
   featuredImage?: string | null;

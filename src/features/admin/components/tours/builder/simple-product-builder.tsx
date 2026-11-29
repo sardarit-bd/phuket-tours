@@ -28,8 +28,11 @@ import {
   useRestoreAdminServiceMutation,
 } from "../../../api/admin-api";
 import type {
+  AtvPickupScheduleConfig,
+  AtvPricingConfig,
   BuilderDraftData,
   BuilderOptionItem,
+  BuilderPackageType,
   BuilderTimeSlotItem,
   ServiceDraftRevision,
 } from "../../../types/product-builder";
@@ -48,6 +51,7 @@ import {
 
 export interface SimpleProductBuilderProps {
   serviceId?: string;
+  packageType?: BuilderPackageType;
   initialStep?: string;
   basePath?: string;
   onClose?: () => void;
@@ -178,7 +182,13 @@ function hydrateDraftFromRevision(revision: ServiceDraftRevision): BuilderDraftD
           : null,
       taxRate: Number(raw.pricing?.taxRate) || 0,
     },
+    atvPricingConfig: (raw.atvPricingConfig ?? meta.atvPricingConfig) as
+      | AtvPricingConfig
+      | undefined,
     pickupAssignments: Array.isArray(raw.pickupAssignments) ? raw.pickupAssignments : [],
+    atvPickupSchedule: (raw.atvPickupSchedule ?? meta.atvPickupSchedule) as
+      | AtvPickupScheduleConfig
+      | undefined,
     featuredImage:
       raw.featuredImage !== undefined
         ? raw.featuredImage
@@ -211,14 +221,19 @@ function hydrateDraftFromRevision(revision: ServiceDraftRevision): BuilderDraftD
  * Merges edited fields into existing Service.metadata so legacy keys
  * (slug, destination, location, pricingTiers, editorType, etc.) are never lost.
  */
-function serializeDraftForApi(draft: BuilderDraftData): BuilderDraftData {
+function serializeDraftForApi(
+  draft: BuilderDraftData,
+  packageType: BuilderPackageType = "JETSKI"
+): BuilderDraftData {
   const existingMeta = draft.metadata ?? {};
   return {
     ...draft,
     pricingType: "PER_PACKAGE",
     metadata: {
       ...existingMeta,
-      editorType: existingMeta.editorType || "JETSKI",
+      editorType: existingMeta.editorType || packageType,
+      ...(draft.atvPricingConfig ? { atvPricingConfig: draft.atvPricingConfig } : {}),
+      ...(draft.atvPickupSchedule ? { atvPickupSchedule: draft.atvPickupSchedule } : {}),
       itineraryContent: draft.itineraryContent,
       featuredImage: draft.featuredImage ?? null,
       images: draft.images,
@@ -230,6 +245,7 @@ function serializeDraftForApi(draft: BuilderDraftData): BuilderDraftData {
 
 export function SimpleProductBuilder({
   serviceId: initialServiceId,
+  packageType = "JETSKI",
   initialStep,
   basePath = "/dashboard/admin/tours",
   onClose,
@@ -252,6 +268,8 @@ export function SimpleProductBuilder({
   const [revisionVersion, setRevisionVersion] = React.useState<number>(1);
   const [baseServiceVersion, setBaseServiceVersion] = React.useState<number>(1);
   const [draft, setDraft] = React.useState<BuilderDraftData>(EMPTY_DRAFT);
+  const effectivePackageType: BuilderPackageType =
+    packageType === "ATV" || draft.metadata?.editorType === "ATV" ? "ATV" : "JETSKI";
   const [isDirty, setIsDirty] = React.useState(false);
   const [saveState, setSaveState] = React.useState<
     "idle" | "saving" | "saved" | "error" | "conflict"
@@ -358,9 +376,13 @@ export function SimpleProductBuilder({
             type: "TOUR",
             status: "DRAFT",
             pricingType: "PER_PACKAGE",
-            metadata: { editorType: "JETSKI" },
+            metadata: { editorType: effectivePackageType },
           }).unwrap();
           activeServiceId = created.data.id;
+          // Mark this newly created serviceId as already loaded so updating the URL
+          // via onServiceCreated does not trigger loadRevisionForService and overwrite
+          // the in-memory draft with an empty initial revision before saveRevision runs.
+          loadedServiceIdRef.current = activeServiceId;
           setServiceId(activeServiceId);
           onServiceCreated?.(activeServiceId);
 
@@ -382,7 +404,7 @@ export function SimpleProductBuilder({
         const saved = await saveRevision({
           serviceId: activeServiceId,
           revisionId: activeRevisionId,
-          draftData: serializeDraftForApi(currentDraft),
+          draftData: serializeDraftForApi(currentDraft, effectivePackageType),
           expectedVersion: activeVersion,
         }).unwrap();
 
@@ -456,8 +478,19 @@ export function SimpleProductBuilder({
   const handleConfirmPublish = async () => {
     if (saveState === "conflict") return;
 
+    const { requiredErrors } = getPublishValidation(draft, effectivePackageType);
+    if (requiredErrors.length > 0) {
+      setIsPublishConfirmOpen(false);
+      setStatusMessage(null);
+      setErrorMessage(
+        `Cannot publish yet: ${requiredErrors.map((e) => `${e.label} (${e.status})`).join(", ")}.`
+      );
+      return;
+    }
+
     try {
       setErrorMessage(null);
+      setStatusMessage(null);
       let activeServiceId = serviceId;
       let activeRevisionId = revisionId;
       let activeVersion = revisionVersion;
@@ -481,9 +514,9 @@ export function SimpleProductBuilder({
 
       setIsPublishConfirmOpen(false);
       setRevisionId(undefined);
-      setStatusMessage("Package published successfully.");
       await refetchService();
       await loadRevisionForService(activeServiceId);
+      setStatusMessage("Package published successfully.");
     } catch (err: unknown) {
       if (isConflictError(err)) {
         setIsPublishConfirmOpen(false);
@@ -745,7 +778,11 @@ export function SimpleProductBuilder({
                       >
                         {step.number}
                       </span>
-                      <span className="truncate">{step.label}</span>
+                      <span className="truncate">
+                        {step.id === "models" && effectivePackageType === "ATV"
+                          ? "ATV Configuration"
+                          : step.label}
+                      </span>
                     </span>
                     {hasError && (
                       <span
@@ -784,6 +821,7 @@ export function SimpleProductBuilder({
                   <JetskiModelsSection
                     packages={draft.packages}
                     defaultCurrency={draft.pricing.currency}
+                    packageType={effectivePackageType}
                     onChange={(packages) => updateDraft({ packages })}
                   />
                 )}
@@ -791,8 +829,21 @@ export function SimpleProductBuilder({
                   <PricingSection
                     pricing={draft.pricing}
                     packages={draft.packages}
+                    packageType={effectivePackageType}
+                    atvPricingConfig={draft.atvPricingConfig}
                     onChangePricing={(patch) =>
                       updateDraft({ pricing: { ...draft.pricing, ...patch } })
+                    }
+                    onChangeAtvPricing={(patch) =>
+                      updateDraft({
+                        atvPricingConfig: {
+                          atvCharterPrice: 0,
+                          adultPrice: 0,
+                          childPrice: 0,
+                          ...(draft.atvPricingConfig ?? {}),
+                          ...patch,
+                        },
+                      })
                     }
                   />
                 )}
@@ -800,8 +851,13 @@ export function SimpleProductBuilder({
                   <PickupTransfersSection
                     assignments={draft.pickupAssignments}
                     timeSlots={draft.timeSlots}
+                    packageType={effectivePackageType}
+                    atvPickupSchedule={draft.atvPickupSchedule}
                     onChange={(pickupAssignments) => updateDraft({ pickupAssignments })}
                     onChangeTimeSlots={(timeSlots) => updateDraft({ timeSlots })}
+                    onChangeAtvPickupSchedule={(atvPickupSchedule) =>
+                      updateDraft({ atvPickupSchedule })
+                    }
                   />
                 )}
                 {activeStep === "photos" && (
@@ -827,6 +883,7 @@ export function SimpleProductBuilder({
                 {activeStep === "preview" && (
                   <PreviewPublishSection
                     draft={draft}
+                    packageType={effectivePackageType}
                     isPublishing={isPublishing}
                     hasConflict={saveState === "conflict"}
                     onOpenConfirmPublish={() => setIsPublishConfirmOpen(true)}

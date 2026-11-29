@@ -4,25 +4,28 @@ import * as React from "react";
 import { Plus, Trash2, ArrowUp, ArrowDown, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { BuilderOptionItem } from "../../../types/product-builder";
+import type { BuilderOptionItem, BuilderPackageType } from "../../../types/product-builder";
 
 export interface JetskiModelsSectionProps {
   packages: BuilderOptionItem[];
   defaultCurrency?: string;
+  packageType?: BuilderPackageType;
   onChange: (packages: BuilderOptionItem[]) => void;
 }
 
 export function JetskiModelsSection({
   packages,
   defaultCurrency = "THB",
+  packageType = "JETSKI",
   onChange,
 }: JetskiModelsSectionProps) {
+  const isAtv = packageType === "ATV";
   const handleAdd = () => {
     const next: BuilderOptionItem = {
       name: "",
       boatSize: "",
       description: "",
-      durationMinutes: 180,
+      durationMinutes: isAtv ? 60 : 180,
       minPax: 1,
       maxCapacity: 2,
       sellingPrice: 0,
@@ -60,9 +63,13 @@ export function JetskiModelsSection({
     <div className="space-y-6" data-testid="section-jetski-models">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <h2 className="text-xl font-bold text-[#18282A]">Jet Ski Models</h2>
+          <h2 className="text-xl font-bold text-[#18282A]">
+            {isAtv ? "ATV Configuration" : "Jet Ski Models"}
+          </h2>
           <p className="text-sm text-[#74818A]">
-            Add the Jet Ski models or package options guests can choose from. Existing option IDs are preserved on publish.
+            {isAtv
+              ? "Configure ATV models, engine capacity, duration, guest capacity per ATV, and charter pricing."
+              : "Add the Jet Ski models or package options guests can choose from. Existing option IDs are preserved on publish."}
           </p>
         </div>
         <Button
@@ -72,15 +79,19 @@ export function JetskiModelsSection({
           className="inline-flex items-center gap-1.5 rounded-xl bg-[#176779] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125261] cursor-pointer"
         >
           <Plus className="h-4 w-4" />
-          <span>Add Model Option</span>
+          <span>{isAtv ? "Add ATV Option" : "Add Model Option"}</span>
         </Button>
       </div>
 
       {packages.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[#CBD5E1] bg-white p-8 text-center">
-          <p className="text-sm font-medium text-[#334155]">No Jet Ski models added yet.</p>
+          <p className="text-sm font-medium text-[#334155]">
+            {isAtv ? "No ATV options added yet." : "No Jet Ski models added yet."}
+          </p>
           <p className="mt-1 text-xs text-[#74818A]">
-            Add at least one model option with its duration, passenger capacity, and selling price.
+            {isAtv
+              ? "Add at least one ATV option with its model/engine capacity, duration, max guests per ATV, and charter price."
+              : "Add at least one model option with its duration, passenger capacity, and selling price."}
           </p>
         </div>
       ) : (
@@ -152,24 +163,24 @@ export function JetskiModelsSection({
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-[#334155]">
-                    Option Name <span className="text-red-500">*</span>
+                    {isAtv ? "ATV Option Name" : "Option Name"} <span className="text-red-500">*</span>
                   </label>
                   <Input
                     value={pkg.name}
                     onChange={(e) => handleUpdate(idx, { name: e.target.value })}
-                    placeholder="e.g., Yamaha 1100 Single/Double"
+                    placeholder={isAtv ? "e.g., ATV 1 Hour Tour" : "e.g., Yamaha 1100 Single/Double"}
                     data-testid={`option-name-${idx}`}
                   />
                 </div>
 
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-[#334155]">
-                    Jet Ski Model
+                    {isAtv ? "ATV Model / Engine Capacity" : "Jet Ski Model"}
                   </label>
                   <Input
                     value={pkg.boatSize ?? ""}
                     onChange={(e) => handleUpdate(idx, { boatSize: e.target.value })}
-                    placeholder="e.g., Yamaha VX 1100 / Sea-Doo GTX"
+                    placeholder={isAtv ? "e.g., 200cc Automatic ATV" : "e.g., Yamaha VX 1100 / Sea-Doo GTX"}
                   />
                 </div>
 
@@ -203,7 +214,7 @@ export function JetskiModelsSection({
 
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-[#334155]">
-                    Max Capacity
+                    {isAtv ? "Max Guests per ATV" : "Max Capacity"}
                   </label>
                   <Input
                     type="number"
@@ -217,7 +228,8 @@ export function JetskiModelsSection({
 
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-[#334155]">
-                    Selling Price ({pkg.currency || "THB"}) <span className="text-red-500">*</span>
+                    {isAtv ? `ATV Charter Price (${pkg.currency || "THB"})` : `Selling Price (${pkg.currency || "THB"})`}{" "}
+                    <span className="text-red-500">*</span>
                   </label>
                   <Input
                     type="number"

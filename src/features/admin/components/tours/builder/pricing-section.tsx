@@ -2,27 +2,109 @@
 
 import * as React from "react";
 import { Input } from "@/components/ui/input";
-import type { BuilderOptionItem, BuilderPricingData } from "../../../types/product-builder";
+import type {
+  AtvPricingConfig,
+  BuilderOptionItem,
+  BuilderPackageType,
+  BuilderPricingData,
+} from "../../../types/product-builder";
 
 export interface PricingSectionProps {
   pricing: BuilderPricingData;
   packages: BuilderOptionItem[];
+  packageType?: BuilderPackageType;
+  atvPricingConfig?: AtvPricingConfig;
   onChangePricing: (patch: Partial<BuilderPricingData>) => void;
+  onChangeAtvPricing?: (patch: Partial<AtvPricingConfig>) => void;
 }
+
+const DEFAULT_ATV_PRICING: AtvPricingConfig = {
+  atvCharterPrice: 0,
+  adultPrice: 0,
+  childPrice: 0,
+};
 
 export function PricingSection({
   pricing,
   packages,
+  packageType = "JETSKI",
+  atvPricingConfig,
   onChangePricing,
+  onChangeAtvPricing,
 }: PricingSectionProps) {
+  const isAtv = packageType === "ATV";
+  const atv = atvPricingConfig ?? DEFAULT_ATV_PRICING;
+  const currency = pricing.currency || "THB";
+
   return (
     <div className="space-y-6" data-testid="section-pricing">
       <div className="space-y-1">
         <h2 className="text-xl font-bold text-[#18282A]">Pricing</h2>
         <p className="text-sm text-[#74818A]">
-          Configure service-level display pricing, currency, and tax rate. Individual Jet Ski model prices are managed in Step 3.
+          {isAtv
+            ? "Configure ATV Charter Price, Adult Price, and Child Price separately."
+            : "Configure service-level display pricing, currency, and tax rate. Individual Jet Ski model prices are managed in Step 3."}
         </p>
       </div>
+
+      {/* ATV Pricing Fields (3 separate fields, no pricing mode selector) */}
+      {isAtv && onChangeAtvPricing && (
+        <div
+          className="rounded-2xl border border-[#E5EAED] bg-white p-6 space-y-4"
+          data-testid="atv-pricing-config"
+        >
+          <h3 className="text-sm font-bold text-[#18282A]">ATV Package Pricing</h3>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[#334155]">
+                ATV Charter Price ({currency} / ATV) <span className="text-red-500">*</span>
+              </label>
+              <Input
+                type="number"
+                min={0}
+                value={Number.isFinite(atv.atvCharterPrice) ? atv.atvCharterPrice : 0}
+                onChange={(e) =>
+                  onChangeAtvPricing({ atvCharterPrice: Math.max(0, Number(e.target.value) || 0) })
+                }
+                data-testid="input-atv-charter-price"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[#334155]">
+                Adult Price ({currency} / Person)
+              </label>
+              <Input
+                type="number"
+                min={0}
+                value={Number.isFinite(atv.adultPrice) ? atv.adultPrice : 0}
+                onChange={(e) =>
+                  onChangeAtvPricing({ adultPrice: Math.max(0, Number(e.target.value) || 0) })
+                }
+                data-testid="input-atv-adult-price"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[#334155]">
+                Child Price ({currency} / Person)
+              </label>
+              <Input
+                type="number"
+                min={0}
+                value={Number.isFinite(atv.childPrice) ? atv.childPrice : 0}
+                onChange={(e) =>
+                  onChangeAtvPricing({ childPrice: Math.max(0, Number(e.target.value) || 0) })
+                }
+                data-testid="input-atv-child-price"
+              />
+            </div>
+          </div>
+          <p className="text-xs text-[#74818A]">
+            Formula: (ATV Quantity × ATV Charter Price) + (Adult Quantity × Adult Price) + (Child Quantity × Child Price)
+          </p>
+        </div>
+      )}
 
       {/* Service-Level Pricing */}
       <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 space-y-4">

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { CheckCircle2, AlertTriangle, Clock, MapPin, Users, Info, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { BuilderDraftData } from "../../../types/product-builder";
+import type { BuilderDraftData, BuilderPackageType } from "../../../types/product-builder";
 
 export type PreviewTargetStep =
   | "basic"
@@ -16,6 +16,7 @@ export type PreviewTargetStep =
 
 export interface PreviewPublishSectionProps {
   draft: BuilderDraftData;
+  packageType?: BuilderPackageType;
   isPublishing: boolean;
   hasConflict: boolean;
   onOpenConfirmPublish: () => void;
@@ -30,12 +31,17 @@ export interface PublishValidationItem {
   step: PreviewTargetStep;
 }
 
-export function getPublishValidation(draft: BuilderDraftData): {
+export function getPublishValidation(
+  draft: BuilderDraftData,
+  packageType: BuilderPackageType = "JETSKI"
+): {
   requiredErrors: PublishValidationItem[];
   recommendedWarnings: PublishValidationItem[];
   allItems: PublishValidationItem[];
   invalidSteps: Set<PreviewTargetStep>;
 } {
+  const isAtv = packageType === "ATV";
+  const atvCfg = draft.atvPricingConfig;
   const plainDescription = draft.description.replace(/<[^>]*>/g, "").trim();
   const activePackages = draft.packages.filter((p) => p.isActive);
   const hasValidActivePackage =
@@ -51,10 +57,17 @@ export function getPublishValidation(draft: BuilderDraftData): {
         p.sellingPrice > 0
     );
   const hasValidCurrency = (draft.pricing.currency || "").trim().length === 3;
-  const hasValidPrice =
-    draft.pricing.basePrice > 0 || activePackages.some((p) => p.sellingPrice > 0);
+  const hasValidAtvPrice =
+    isAtv && atvCfg
+      ? atvCfg.atvCharterPrice > 0 || atvCfg.adultPrice > 0 || atvCfg.childPrice > 0
+      : false;
+  const hasValidPrice = isAtv
+    ? hasValidAtvPrice || draft.pricing.basePrice > 0 || activePackages.some((p) => p.sellingPrice > 0)
+    : draft.pricing.basePrice > 0 || activePackages.some((p) => p.sellingPrice > 0);
   const hasPickupConfig =
-    draft.pickupAssignments.length > 0 || draft.timeSlots.length > 0;
+    draft.pickupAssignments.length > 0 ||
+    draft.timeSlots.length > 0 ||
+    (isAtv && (draft.atvPickupSchedule?.sessions?.length ?? 0) > 0);
 
   const allItems: PublishValidationItem[] = [
     {
@@ -75,7 +88,7 @@ export function getPublishValidation(draft: BuilderDraftData): {
       step: "basic",
     },
     {
-      label: "Jet Ski Models",
+      label: isAtv ? "ATV Configuration" : "Jet Ski Models",
       status: hasValidActivePackage
         ? `${activePackages.length} active option${activePackages.length > 1 ? "s" : ""}`
         : activePackages.length === 0
@@ -151,12 +164,13 @@ export function getPublishValidation(draft: BuilderDraftData): {
 
 export function PreviewPublishSection({
   draft,
+  packageType = "JETSKI",
   isPublishing,
   hasConflict,
   onOpenConfirmPublish,
   onNavigateToStep,
 }: PreviewPublishSectionProps) {
-  const { requiredErrors, recommendedWarnings, allItems } = getPublishValidation(draft);
+  const { requiredErrors, recommendedWarnings, allItems } = getPublishValidation(draft, packageType);
   const blockingErrors = requiredErrors;
   const sectionStatuses = allItems;
   const missingRecommended = recommendedWarnings;
