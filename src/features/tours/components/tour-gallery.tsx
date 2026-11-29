@@ -57,12 +57,12 @@ export function TourGallery({
 
   return (
     <div className="w-full max-w-full min-w-0 overflow-hidden rounded-2xl border border-[#E5EAED] bg-white p-1.5">
-      {/* ── Main image (full width, 4:3, opens Lightbox on click) ──── */}
+      {/* ── Main image (full width, 16:9, opens Lightbox on click) ──── */}
       <button
         type="button"
         data-testid="tour-gallery-main-image"
         onClick={() => onImageClick(activeIndex)}
-        className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-xl bg-[#EEF4F5] cursor-pointer"
+        className="relative block aspect-video w-full overflow-hidden rounded-xl bg-[#EEF4F5] cursor-pointer"
         aria-label="Open tour photo in full screen"
       >
         <Image
@@ -70,7 +70,7 @@ export function TourGallery({
           alt={`${tour.title} — photo ${activeIndex + 1}`}
           fill
           sizes="(max-width: 1024px) 100vw, 66vw"
-          className="object-contain object-center"
+          className="object-cover"
           priority
         />
       </button>
@@ -89,7 +89,7 @@ export function TourGallery({
                   aria-pressed={isSelected}
                   onClick={() => handleSelect(idx)}
                   className={cn(
-                    "relative flex aspect-[4/3] w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#EEF4F5] transition-all cursor-pointer",
+                    "relative aspect-[4/3] w-20 shrink-0 overflow-hidden rounded-lg bg-[#EEF4F5] transition-all cursor-pointer",
                     "sm:w-32",
                     isSelected
                       ? "ring-2 ring-primary ring-offset-1 opacity-100"
@@ -102,7 +102,7 @@ export function TourGallery({
                     alt={`${tour.title} — thumbnail ${idx + 1}`}
                     fill
                     sizes="128px"
-                    className="object-contain object-center"
+                    className="object-cover"
                     loading="lazy"
                   />
                 </button>
