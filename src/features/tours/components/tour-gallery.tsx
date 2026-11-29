@@ -56,7 +56,7 @@ export function TourGallery({
   if (!activeImage) return null;
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#E5EAED] bg-white p-1.5">
+    <div className="w-full max-w-full min-w-0 overflow-hidden rounded-2xl border border-[#E5EAED] bg-white p-1.5">
       {/* ── Main image (full width, 4:3, opens Lightbox on click) ──── */}
       <button
         type="button"
@@ -77,7 +77,7 @@ export function TourGallery({
 
       {/* ── Thumbnail row (horizontal, scrollable, updates main image only) ── */}
       {images.length > 1 && (
-        <div className="scrollbar-none -mx-1.5 mt-1.5 overflow-x-auto px-1.5 pb-1">
+        <div className="scrollbar-none mt-1.5 w-full max-w-full overflow-x-auto pb-1 sm:-mx-1.5 sm:w-auto sm:px-1.5">
           <div className="flex gap-1.5">
             {images.map((img, idx) => {
               const isSelected = idx === activeIndex;
@@ -89,7 +89,7 @@ export function TourGallery({
                   aria-pressed={isSelected}
                   onClick={() => handleSelect(idx)}
                   className={cn(
-                    "relative flex aspect-[4/3] w-28 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#EEF4F5] transition-all cursor-pointer",
+                    "relative flex aspect-[4/3] w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#EEF4F5] transition-all cursor-pointer",
                     "sm:w-32",
                     isSelected
                       ? "ring-2 ring-primary ring-offset-1 opacity-100"

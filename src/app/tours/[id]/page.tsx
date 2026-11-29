@@ -126,7 +126,7 @@ export default function TourDetailsPage() {
 
   return (
     <>
-      <div className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 sm:py-8">
+      <div className="mx-auto w-full max-w-[1280px] px-4 py-6 sm:px-6 sm:py-8 max-lg:overflow-x-clip">
         {/* ── Breadcrumb ───────────────────────────────────────────────── */}
         <nav className="mb-5 flex items-center gap-2 text-xs font-medium text-[#74818A]">
           <Link
@@ -154,8 +154,8 @@ export default function TourDetailsPage() {
         />
 
         {/* ── Gallery + Booking Summary ────────────────────────────────── */}
-        <div className="mt-6 grid gap-6 lg:grid-cols-3 lg:gap-8">
-          <div className="lg:col-span-2">
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
+          <div className="min-w-0 max-w-full lg:col-span-2">
             <TourGallery
               tour={tour}
               selectedIndex={selectedImageIndex}
@@ -163,7 +163,7 @@ export default function TourDetailsPage() {
               onImageClick={setLightboxIndex}
             />
           </div>
-          <div className="lg:sticky lg:top-6 lg:self-start">
+          <div className="min-w-0 max-w-full lg:sticky lg:top-6 lg:self-start">
             <BookingSummaryCard tour={tour} />
           </div>
         </div>
