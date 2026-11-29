@@ -398,9 +398,9 @@ export function OperationsScheduleView({ portal }: OperationsScheduleViewProps) 
         </div>
       ) : viewMode === "month" ? (
         /* Calendar & Daily Details Layout for Month View */
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start min-w-0">
           {/* B. Large Monthly Calendar */}
-          <div className="lg:col-span-7 xl:col-span-8">
+          <div className="lg:col-span-7 xl:col-span-8 min-w-0 overflow-x-auto">
             <MonthCalendarView
               currentMonth={currentMonth}
               onMonthChange={handleMonthChange}
@@ -412,7 +412,7 @@ export function OperationsScheduleView({ portal }: OperationsScheduleViewProps) 
           </div>
 
           {/* C. Daily Schedule Summary */}
-          <div className="lg:col-span-5 xl:col-span-4 space-y-4">
+          <div className="lg:col-span-5 xl:col-span-4 space-y-4 min-w-0">
             <DailyScheduleSummary
               selectedDate={selectedDate}
               groups={groups}

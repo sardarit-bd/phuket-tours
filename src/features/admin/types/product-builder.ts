@@ -1,6 +1,124 @@
 export type DraftRevisionStatus = "ACTIVE" | "APPLIED" | "DISCARDED";
 
-export type BuilderPackageType = "JETSKI" | "ATV" | "BUGGY";
+export type BuilderPackageType =
+  | "TOUR_PACKAGE"
+  | "AQUATHRILL"
+  | "JETSKI"
+  | "ATV"
+  | "BUGGY"
+  | "SIREY_ELEPHANTS";
+
+export interface SireyProgramConfig {
+  id: string;
+  name: string;
+  description?: string;
+  duration: string;
+  availability: string;
+  activities: string[];
+  adultSellingPrice: number;
+  childSellingPrice: number;
+  adultNetPrice?: number | null;
+  childNetPrice?: number | null;
+}
+
+export interface SireyPhotographyConfig {
+  enabled: boolean;
+  startingPrice: number;
+  price: number;
+}
+
+export interface SireyElephantsConfig {
+  programs: SireyProgramConfig[];
+  photography?: SireyPhotographyConfig;
+  privateVanPriceRange?: string;
+  privateVanPrice?: number | null;
+  privateVanMaxCapacity?: number;
+}
+
+export type AquaThrillTransferMode = "SELF_TRANSFER" | "HOTEL_TRANSFER";
+export type AquaThrillTransferChargeType = "COMPLIMENTARY" | "PER_PERSON" | "PER_VEHICLE";
+
+export interface AquaThrillDurationOption {
+  id: string;
+  label: string;
+  durationMinutes: number;
+  transferMode: AquaThrillTransferMode;
+  isActive: boolean;
+}
+
+export interface AquaThrillBoatOption {
+  id: string;
+  durationId: string;
+  boatModel: string;
+  boatLengthFt: number;
+  minPax: number;
+  maxPassengers: number;
+  maxWeightKg: number;
+  sellingPrice: number;
+  discountedPrice?: number | null;
+  netPrice?: number | null;
+  currency?: string;
+  vatApplicable?: boolean;
+  isActive: boolean;
+}
+
+export interface AquaThrillTransferRule {
+  id: string;
+  label: string;
+  chargeType: AquaThrillTransferChargeType;
+  amount: number;
+  areas: string[];
+  applicableDurationIds?: string[];
+}
+
+export interface AquaThrillPolicyConfig {
+  reschedulingBefore5pm?: string;
+  reschedulingAfter5pmFeePerBoat?: number;
+  cancellationBefore5pm?: string;
+  cancellationAfter5pmNetPercent?: number;
+  noShowNetPercent?: number;
+  illnessPolicy?: string;
+  paymentPolicy?: string;
+  weatherDisclaimer?: string;
+}
+
+export interface AquaThrillConfig {
+  durations: AquaThrillDurationOption[];
+  boats: AquaThrillBoatOption[];
+  transferRules: AquaThrillTransferRule[];
+  includedServices?: string[];
+  policies?: AquaThrillPolicyConfig;
+  currency?: string;
+}
+
+export interface TourPackagePricingConfig {
+  adultPrice: number;
+  childPrice: number;
+  infantPrice?: number;
+  freeInfant?: boolean;
+  discountedPrice?: number | null;
+  originalPrice?: number | null;
+  childAgeRange?: string;
+  infantAgeRange?: string;
+  minGuests?: number | null;
+  maxGuests?: number | null;
+  languageGuidePrice?: number | null;
+  currency?: string;
+}
+
+export interface TourPackagePickupLocation {
+  id: string;
+  location: string;
+  pickupTime: string;
+}
+
+export interface TourPackagePickupConfig {
+  locations: TourPackagePickupLocation[];
+  freeTransferPiers: string[];
+  privateTransferPrice: number;
+  privateTransferMaxPassengers: number;
+  currency?: string;
+}
 
 export interface AtvPricingConfig {
   atvCharterPrice: number;
@@ -92,10 +210,20 @@ export interface BuilderTimeSlotItem {
   sortOrder: number;
 }
 
+export interface BuilderOperatingHoursItem {
+  id?: string;
+  programName: string;
+  duration?: string;
+  daysOfWeek: number[];
+  startTime: string;
+  endTime: string;
+}
+
 export interface BuilderScheduleDetails {
   isDaily: boolean;
   daysOfWeek: number[];
   operatingHours?: string;
+  programOperatingHours?: BuilderOperatingHoursItem[];
 }
 
 export interface BuilderAvailabilityDate {
@@ -117,15 +245,19 @@ export interface BuilderDraftData {
   // Step 3: Jet Ski Models (ServicePackage[])
   packages: BuilderOptionItem[];
 
-  // Step 4: Pricing (ServicePricing + optional ATV/Buggy pricing config)
+  // Step 4: Pricing (ServicePricing + optional ATV/Buggy/Sirey Elephants/AquaThrill pricing config)
   pricing: BuilderPricingData;
   atvPricingConfig?: AtvPricingConfig;
   buggyPricingConfig?: BuggyPricingConfig;
+  sireyElephantsConfig?: SireyElephantsConfig;
+  aquaThrillConfig?: AquaThrillConfig;
+  tourPackagePricing?: TourPackagePricingConfig;
 
   // Step 5: Pickup (ServicePickupZoneAssignment[] + optional ATV/Buggy pickup schedule & transfer charges)
   pickupAssignments: BuilderPickupAssignment[];
   atvPickupSchedule?: AtvPickupScheduleConfig;
   buggyPickupSchedule?: AtvPickupScheduleConfig;
+  tourPackagePickup?: TourPackagePickupConfig;
 
   // Step 6: Photos & Gallery (Service.metadata)
   featuredImage?: string | null;

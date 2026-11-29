@@ -33,6 +33,13 @@ import {
 import { useGetTourByIdQuery } from "@/features/tours/api/tours-api";
 import { resolveTourDuration } from "@/features/tours/utils/format-tour-duration";
 import {
+  extractTourPackagePricing,
+  extractTourPackagePickup,
+  isTourPackageService,
+  calculateTourPackagePreview,
+} from "@/features/tours/utils/tour-package-pricing";
+import { TourPackageCheckoutPanel } from "@/features/checkout/components/tour-package-checkout-panel";
+import {
   useCreateCustomerBookingMutation,
   useCreateGuestBookingMutation,
   useCreateCustomerPaymentMutation,
@@ -202,6 +209,88 @@ function CheckoutContent() {
   const [buggyRiders, setBuggyRiders] = useState<number>(1);
   const [buggyAdultPassengers, setBuggyAdultPassengers] = useState<number>(0);
   const [buggyChildPassengers, setBuggyChildPassengers] = useState<number>(0);
+
+  const sireyElephantsConfig = (
+    (tour as {
+      metadata?: {
+        sireyElephantsConfig?: {
+          programs?: Array<{
+            id: string;
+            name: string;
+            description?: string;
+            duration: string;
+            availability?: string;
+            adultSellingPrice: number;
+            childSellingPrice: number;
+          }>;
+          photography?: {
+            enabled: boolean;
+            startingPrice?: number;
+            price?: number;
+          };
+        };
+      };
+    } | undefined)?.metadata?.sireyElephantsConfig ?? null
+  );
+  const isSireyDynamicCheckout = Boolean(
+    editorType === "SIREY_ELEPHANTS" &&
+      Array.isArray(sireyElephantsConfig?.programs) &&
+      sireyElephantsConfig.programs.length > 0
+  );
+  const [selectedSireyProgramId, setSelectedSireyProgramId] = useState<string>("");
+  const [includePhotography, setIncludePhotography] = useState<boolean>(false);
+
+  const aquaThrillConfig = (
+    (tour as {
+      metadata?: {
+        aquaThrillConfig?: {
+          currency?: string;
+          durations?: Array<{
+            id: string;
+            label: string;
+            durationMinutes: number;
+            transferMode: "SELF_TRANSFER" | "HOTEL_TRANSFER";
+            isActive: boolean;
+          }>;
+          boats?: Array<{
+            id: string;
+            durationId: string;
+            boatModel: string;
+            boatLengthFt: number;
+            minPax: number;
+            maxPassengers: number;
+            maxWeightKg: number;
+            sellingPrice: number;
+            discountedPrice?: number | null;
+            vatApplicable?: boolean;
+            isActive: boolean;
+          }>;
+          transferRules?: Array<{
+            id: string;
+            label: string;
+            chargeType: "COMPLIMENTARY" | "PER_PERSON" | "PER_VEHICLE";
+            amount: number;
+            areas: string[];
+            applicableDurationIds?: string[];
+          }>;
+          includedServices?: string[];
+          policies?: {
+            weatherDisclaimer?: string;
+          };
+        };
+      };
+    } | undefined)?.metadata?.aquaThrillConfig ?? null
+  );
+  const isAquaThrillDynamicCheckout = Boolean(
+    editorType === "AQUATHRILL" &&
+      Array.isArray(aquaThrillConfig?.durations) &&
+      aquaThrillConfig.durations.some((d) => d.isActive) &&
+      Array.isArray(aquaThrillConfig?.boats) &&
+      aquaThrillConfig.boats.some((b) => b.isActive)
+  );
+  const [selectedAquaDurationId, setSelectedAquaDurationId] = useState<string>("");
+  const [selectedAquaBoatId, setSelectedAquaBoatId] = useState<string>("");
+  const [selectedAquaPickupArea, setSelectedAquaPickupArea] = useState<string>("");
   const isJetskiTour = Boolean(
     isPackageTour &&
     editorType !== "AQUATHRILL" &&
@@ -226,6 +315,26 @@ function CheckoutContent() {
   const [selectedTimeSlotId, setSelectedTimeSlotId] = useState<string>("");
   const [selectedPickupZoneId, setSelectedPickupZoneId] = useState<string>("");
   const [isPrivateTransfer, setIsPrivateTransfer] = useState(false);
+  const [includeLanguageGuide, setIncludeLanguageGuide] = useState(false);
+  const [selectedTourPackagePickupLocation, setSelectedTourPackagePickupLocation] = useState("");
+  const [selectedTourPackagePickupTime, setSelectedTourPackagePickupTime] = useState("");
+
+  const tourPackagePricingConfig = useMemo(
+    () => extractTourPackagePricing(tour?.metadata),
+    [tour?.metadata]
+  );
+  const tourPackagePickupConfig = useMemo(
+    () => extractTourPackagePickup(tour?.metadata),
+    [tour?.metadata]
+  );
+  const isTourPackageDynamicCheckout = Boolean(
+    !isAquaThrillDynamicCheckout &&
+      !isSireyDynamicCheckout &&
+      !isAtvWithPricing &&
+      !isJetskiTour &&
+      isTourPackageService(tour?.editorType, tour?.metadata) &&
+      tourPackagePricingConfig
+  );
 
   // Mandatory Hotel Information (Split into Hotel Name & Room Number)
   const [hotelName, setHotelName] = useState("");
@@ -490,7 +599,37 @@ function CheckoutContent() {
     });
   };
 
+  const tourPackagePreview = useMemo(() => {
+    if (!isTourPackageDynamicCheckout || !tourPackagePricingConfig) return null;
+    const rawTaxRate = (tour?.metadata as Record<string, unknown> | undefined)?.taxRate;
+    const taxRate = typeof rawTaxRate === "number" && Number.isFinite(rawTaxRate) ? rawTaxRate : 0;
+    return calculateTourPackagePreview(tourPackagePricingConfig, {
+      adults,
+      children,
+      infants,
+      includeLanguageGuide,
+      isPrivateTransfer,
+      pickupConfig: tourPackagePickupConfig,
+      taxRate,
+      currency: tour?.price?.currency || "THB",
+    });
+  }, [
+    isTourPackageDynamicCheckout,
+    tourPackagePricingConfig,
+    tourPackagePickupConfig,
+    tour?.metadata,
+    tour?.price?.currency,
+    adults,
+    children,
+    infants,
+    includeLanguageGuide,
+    isPrivateTransfer,
+  ]);
+
   const totalCalculatedPrice = useMemo(() => {
+    if (isTourPackageDynamicCheckout && tourPackagePreview) {
+      return tourPackagePreview.finalTotal;
+    }
     if (isJetskiTour && selectedMultiModels.length > 0) {
       return Math.round((multiModelSubtotal + pickupSurcharge) * 100) / 100;
     }
@@ -633,6 +772,11 @@ function CheckoutContent() {
       return;
     }
 
+    if (isTourPackageDynamicCheckout && tourPackagePreview?.guestLimitError) {
+      setErrorMsg(tourPackagePreview.guestLimitError);
+      return;
+    }
+
     const validationErrors = validateForm();
     const errorKeys = Object.keys(validationErrors);
     if (errorKeys.length > 0) {
@@ -663,9 +807,17 @@ function CheckoutContent() {
       
       // Combine validated hotel name, room number, and optional pickup point safely into pickupLocation
       const trimmedPickupPoint = pickupPoint.trim();
-      const pickupLocationCombined = trimmedPickupPoint
+      const basePickupLocation = trimmedPickupPoint
         ? `${hotelName.trim()}, Room ${roomNumber.trim()} (${trimmedPickupPoint})`
         : `${hotelName.trim()}, Room ${roomNumber.trim()}`;
+      const pickupLocationCombined =
+        isTourPackageDynamicCheckout && selectedTourPackagePickupLocation
+          ? `${selectedTourPackagePickupLocation} — ${basePickupLocation}`
+          : basePickupLocation;
+      const tourPackageDepartureTime =
+        isTourPackageDynamicCheckout && selectedTourPackagePickupTime
+          ? selectedTourPackagePickupTime
+          : undefined;
       
       const contactSummary = `Contact: ${fullName.trim()} (${email.trim()}${phone.trim() ? `, ${phone.trim()}` : ""})`;
       const combinedNotes = notes.trim()
@@ -701,7 +853,9 @@ function CheckoutContent() {
           timeSlotId: selectedTimeSlotId || undefined,
           pickupZoneId: selectedPickupZoneId || undefined,
           pickupLocation: pickupLocationCombined,
+          ...(tourPackageDepartureTime ? { departureTime: tourPackageDepartureTime } : {}),
           isPrivateTransfer,
+          ...(isTourPackageDynamicCheckout ? { includeLanguageGuide } : {}),
           travelDate,
           adults,
           children,
@@ -778,7 +932,9 @@ function CheckoutContent() {
           timeSlotId: selectedTimeSlotId || undefined,
           pickupZoneId: selectedPickupZoneId || undefined,
           pickupLocation: pickupLocationCombined,
+          ...(tourPackageDepartureTime ? { departureTime: tourPackageDepartureTime } : {}),
           isPrivateTransfer,
+          ...(isTourPackageDynamicCheckout ? { includeLanguageGuide } : {}),
           travelDate,
           adults,
           children,
@@ -839,7 +995,9 @@ function CheckoutContent() {
           timeSlotId: selectedTimeSlotId || undefined,
           pickupZoneId: selectedPickupZoneId || undefined,
           pickupLocation: pickupLocationCombined,
+          ...(tourPackageDepartureTime ? { departureTime: tourPackageDepartureTime } : {}),
           isPrivateTransfer,
+          ...(isTourPackageDynamicCheckout ? { includeLanguageGuide } : {}),
           travelDate,
           adults,
           children,
@@ -1321,6 +1479,407 @@ function CheckoutContent() {
                     </div>
                   </div>
                   )}
+                </div>
+              );
+            })()}
+
+            {/* AquaThrill Unified Builder Dynamic Checkout Card */}
+            {isTourPackageDynamicCheckout && tourPackagePricingConfig && tourPackagePreview && (
+              <TourPackageCheckoutPanel
+                pricing={tourPackagePricingConfig}
+                pickup={tourPackagePickupConfig}
+                preview={tourPackagePreview}
+                adults={adults}
+                childrenCount={children}
+                infants={infants}
+                onAdultsChange={setAdults}
+                onChildrenChange={setChildren}
+                onInfantsChange={setInfants}
+                includeLanguageGuide={includeLanguageGuide}
+                onIncludeLanguageGuideChange={setIncludeLanguageGuide}
+                selectedPickupLocation={selectedTourPackagePickupLocation}
+                selectedPickupTime={selectedTourPackagePickupTime}
+                onSelectPickup={(loc, time) => {
+                  setSelectedTourPackagePickupLocation(loc);
+                  setSelectedTourPackagePickupTime(time);
+                }}
+                isPrivateTransfer={isPrivateTransfer}
+                onPrivateTransferChange={setIsPrivateTransfer}
+              />
+            )}
+
+            {isAquaThrillDynamicCheckout && aquaThrillConfig && (() => {
+              const activeDurations = (aquaThrillConfig.durations ?? []).filter((d) => d.isActive);
+              const activeDuration =
+                activeDurations.find((d) => d.id === selectedAquaDurationId) || activeDurations[0];
+              const compatibleBoats = (aquaThrillConfig.boats ?? []).filter(
+                (b) => b.isActive && b.durationId === activeDuration?.id
+              );
+              const activeBoat =
+                compatibleBoats.find((b) => b.id === selectedAquaBoatId) || compatibleBoats[0];
+              const maxPax = Math.max(1, activeBoat?.maxPassengers ?? 2);
+              const clampedPax = Math.max(1, Math.min(maxPax, adults || 1));
+              const selling = Number(activeBoat?.sellingPrice ?? 0);
+              const discounted =
+                activeBoat?.discountedPrice != null &&
+                activeBoat.discountedPrice >= 0 &&
+                activeBoat.discountedPrice < selling
+                  ? Number(activeBoat.discountedPrice)
+                  : null;
+              const effectiveBoatPrice = discounted ?? selling;
+
+              const supportsHotelTransfer = activeDuration?.transferMode === "HOTEL_TRANSFER";
+              const applicableRules = (aquaThrillConfig.transferRules ?? []).filter(
+                (r) =>
+                  !r.applicableDurationIds?.length ||
+                  (activeDuration && r.applicableDurationIds.includes(activeDuration.id))
+              );
+              const matchedRule = supportsHotelTransfer && selectedAquaPickupArea
+                ? applicableRules.find((r) =>
+                    r.areas.some(
+                      (a) => a.toLowerCase() === selectedAquaPickupArea.toLowerCase()
+                    )
+                  )
+                : undefined;
+              const transferSurcharge = !matchedRule
+                ? 0
+                : matchedRule.chargeType === "PER_PERSON"
+                  ? matchedRule.amount * clampedPax
+                  : matchedRule.chargeType === "PER_VEHICLE"
+                    ? matchedRule.amount
+                    : 0;
+              const cur = aquaThrillConfig.currency || "THB";
+              const totalEstimate = effectiveBoatPrice + transferSurcharge;
+
+              return (
+                <div
+                  className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-5"
+                  data-testid="aquathrill-checkout-section"
+                >
+                  <div>
+                    <h2 className="text-lg font-bold text-[#18282A]">
+                      Select Duration, Boat &amp; Transfer
+                    </h2>
+                    <p className="text-xs text-[#74818A]">
+                      Choose your preferred duration and compatible mini speedboat model.
+                    </p>
+                  </div>
+
+                  {/* Duration Selector */}
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-[#18282A]">Duration</label>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      {activeDurations.map((dur) => {
+                        const isSelected = dur.id === activeDuration?.id;
+                        return (
+                          <button
+                            key={dur.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedAquaDurationId(dur.id);
+                              const firstCompat = (aquaThrillConfig.boats ?? []).find(
+                                (b) => b.isActive && b.durationId === dur.id
+                              );
+                              if (firstCompat) {
+                                setSelectedAquaBoatId(firstCompat.id);
+                                setSelectedPackageId(firstCompat.id);
+                                if (adults > firstCompat.maxPassengers) {
+                                  setAdults(firstCompat.maxPassengers);
+                                }
+                              }
+                              if (dur.transferMode === "SELF_TRANSFER") {
+                                setSelectedAquaPickupArea("");
+                              }
+                            }}
+                            className={`rounded-xl border p-3 text-left text-xs transition-colors ${
+                              isSelected
+                                ? "border-[#176779] bg-[#E8F6F8] text-[#125261] font-semibold"
+                                : "border-[#E5EAED] hover:border-[#176779]/50"
+                            }`}
+                          >
+                            <div>{dur.label}</div>
+                            <div className="text-[11px] text-[#74818A] mt-0.5">
+                              {dur.transferMode === "SELF_TRANSFER"
+                                ? "Self-transfer to the pier"
+                                : "Hotel transfers available"}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Compatible Boat Selector */}
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-[#18282A]">
+                      Compatible Boat Model
+                    </label>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      {compatibleBoats.map((boat) => {
+                        const isSelected = boat.id === activeBoat?.id;
+                        const bPrice =
+                          boat.discountedPrice != null && boat.discountedPrice < boat.sellingPrice
+                            ? boat.discountedPrice
+                            : boat.sellingPrice;
+                        return (
+                          <button
+                            key={boat.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedAquaBoatId(boat.id);
+                              setSelectedPackageId(boat.id);
+                              if (adults > boat.maxPassengers) {
+                                setAdults(boat.maxPassengers);
+                              }
+                            }}
+                            className={`rounded-xl border p-3 text-left text-xs transition-colors ${
+                              isSelected
+                                ? "border-[#176779] bg-[#E8F6F8] text-[#125261]"
+                                : "border-[#E5EAED] hover:border-[#176779]/50"
+                            }`}
+                          >
+                            <div className="font-bold">
+                              {boat.boatModel} ({boat.boatLengthFt} FT)
+                            </div>
+                            <div className="text-[11px] text-[#74818A]">
+                              1–{boat.maxPassengers} pax · Max {boat.maxWeightKg} KG
+                            </div>
+                            <div className="mt-1 font-bold text-[#176779]">
+                              {cur} {bPrice.toLocaleString()}
+                              {boat.discountedPrice != null &&
+                                boat.discountedPrice < boat.sellingPrice && (
+                                  <span className="ml-1.5 line-through text-[#94A3B8] font-normal">
+                                    {cur} {boat.sellingPrice.toLocaleString()}
+                                  </span>
+                                )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Passenger Count */}
+                  <div className="flex items-center justify-between rounded-xl border border-[#E5EAED] bg-[#FAFCFD] p-3">
+                    <div>
+                      <div className="text-xs font-semibold text-[#18282A]">Passengers</div>
+                      <div className="text-[11px] text-[#74818A]">
+                        Maximum {maxPax} passenger(s) for {activeBoat?.boatModel}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setAdults(Math.max(1, clampedPax - 1))}
+                        className="h-8 w-8 rounded-lg border border-[#CBD5E1] bg-white text-sm font-bold"
+                      >
+                        -
+                      </button>
+                      <span className="w-6 text-center text-sm font-bold">{clampedPax}</span>
+                      <button
+                        type="button"
+                        onClick={() => setAdults(Math.min(maxPax, clampedPax + 1))}
+                        className="h-8 w-8 rounded-lg border border-[#CBD5E1] bg-white text-sm font-bold"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Transfer Selection */}
+                  {supportsHotelTransfer ? (
+                    <div className="space-y-2">
+                      <label className="text-xs font-semibold text-[#18282A]">
+                        Pickup Area / Transfer Option
+                      </label>
+                      <CustomSelect
+                        size="sm"
+                        searchable
+                        searchPlaceholder="Search pickup area..."
+                        value={selectedAquaPickupArea}
+                        onChange={(nextVal) => setSelectedAquaPickupArea(String(nextVal))}
+                        options={[
+                          { value: "", label: "Self-transfer to the pier (THB 0)" },
+                          ...applicableRules.flatMap((rule) =>
+                            rule.areas.map((area) => ({
+                              value: area,
+                              label: `${area} — ${
+                                rule.chargeType === "COMPLIMENTARY"
+                                  ? "Complimentary"
+                                  : rule.chargeType === "PER_PERSON"
+                                    ? `+${cur} ${rule.amount}/person`
+                                    : `+${cur} ${rule.amount}/vehicle`
+                              }`,
+                            }))
+                          ),
+                        ]}
+                        triggerClassName="h-10 w-full rounded-xl border border-[#CBD5E1] bg-white text-xs"
+                        data-testid="aqua-pickup-area-select"
+                      />
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                      Transfer: <strong>Self-transfer to the pier</strong> (hotel pickup is not
+                      included for this duration).
+                    </div>
+                  )}
+
+                  {/* Price Preview (Selling Price only — Net Price never exposed) */}
+                  <div className="rounded-xl border border-[#E5EAED] bg-[#F8FAFC] p-3 space-y-1 text-xs">
+                    <div className="flex justify-between">
+                      <span>
+                        {activeBoat?.boatModel} ({activeDuration?.label})
+                      </span>
+                      <span className="font-semibold">
+                        {cur} {effectiveBoatPrice.toLocaleString()}
+                      </span>
+                    </div>
+                    {transferSurcharge > 0 && (
+                      <div className="flex justify-between">
+                        <span>Transfer Surcharge ({selectedAquaPickupArea})</span>
+                        <span className="font-semibold">
+                          {cur} {transferSurcharge.toLocaleString()}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex justify-between border-t border-[#E5EAED] pt-1.5 font-bold text-[#176779]">
+                      <span>Estimated Subtotal (excl. VAT if applicable)</span>
+                      <span>
+                        {cur} {totalEstimate.toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
+
+                  {aquaThrillConfig.policies?.weatherDisclaimer && (
+                    <p className="text-[11px] text-[#74818A] italic">
+                      {aquaThrillConfig.policies.weatherDisclaimer}
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* Sirey Elephants Dynamic Checkout Card */}
+            {isSireyDynamicCheckout && sireyElephantsConfig?.programs && (() => {
+              const programs = sireyElephantsConfig.programs;
+              const activeProgram =
+                programs.find((p) => p.id === selectedSireyProgramId) || programs[0];
+              const adultPrice = Number(activeProgram?.adultSellingPrice ?? 0);
+              const childPrice = Number(activeProgram?.childSellingPrice ?? 0);
+              const photoEnabled = Boolean(sireyElephantsConfig.photography?.enabled);
+              const photoPrice = Number(
+                sireyElephantsConfig.photography?.price ??
+                  sireyElephantsConfig.photography?.startingPrice ??
+                  300
+              );
+              const sireyTotal =
+                adults * adultPrice +
+                children * childPrice +
+                (photoEnabled && includePhotography ? photoPrice : 0);
+
+              return (
+                <div
+                  className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-4"
+                  data-testid="sirey-checkout-section"
+                >
+                  <div className="border-b border-[#EEF2F3] pb-3">
+                    <h2 className="font-outfit text-base font-bold text-[#18282A]">
+                      Select Elephant Program
+                    </h2>
+                    <p className="text-xs text-[#74818A] mt-0.5">
+                      Choose your preferred sanctuary experience. Infants (0–3 years) are free of charge.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {programs.map((prog) => {
+                      const isSelected = activeProgram?.id === prog.id;
+                      return (
+                        <button
+                          key={prog.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedSireyProgramId(prog.id);
+                            setSelectedPackageId(prog.id);
+                          }}
+                          data-testid={`sirey-checkout-program-${prog.id}`}
+                          className={`rounded-xl border p-3.5 text-left transition-all cursor-pointer ${
+                            isSelected
+                              ? "border-[#176779] bg-[#E8F8F5] ring-1 ring-[#176779]"
+                              : "border-[#E5EAED] bg-[#F8FAFC] hover:border-[#CBD5E1]"
+                          }`}
+                        >
+                          <div className="font-bold text-xs text-[#18282A]">{prog.name}</div>
+                          <div className="text-[11px] text-[#74818A] mt-0.5">{prog.duration}</div>
+                          {prog.description && (
+                            <p className="text-[11px] text-[#475569] mt-1 line-clamp-2">
+                              {prog.description}
+                            </p>
+                          )}
+                          <div className="text-[11px] font-semibold text-[#176779] mt-2">
+                            Adult: {formatPrice(prog.adultSellingPrice, currency)} · Child (4–11):{" "}
+                            {formatPrice(prog.childSellingPrice, currency)}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {photoEnabled && (
+                    <label
+                      data-testid="sirey-checkout-photography-toggle"
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[#E5EAED] bg-[#F8FAFC] p-3.5 cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={includePhotography}
+                          onChange={(e) => setIncludePhotography(e.target.checked)}
+                          className="h-4 w-4 rounded border-[#CBD5E1] accent-[#176779]"
+                        />
+                        <div>
+                          <span className="text-xs font-bold text-[#18282A] block">
+                            Optional Professional Photography Service
+                          </span>
+                          <span className="text-[11px] text-[#74818A]">
+                            Add professional sanctuary photography to your booking
+                          </span>
+                        </div>
+                      </div>
+                      <span className="text-xs font-bold text-[#176779] shrink-0">
+                        +{formatPrice(photoPrice, currency)}
+                      </span>
+                    </label>
+                  )}
+
+                  <div className="rounded-xl bg-[#F8FAFC] border border-[#E5EAED] p-3 text-xs space-y-1">
+                    <div className="flex justify-between">
+                      <span>Adults ({adults} × {formatPrice(adultPrice, currency)})</span>
+                      <span className="font-semibold">{formatPrice(adults * adultPrice, currency)}</span>
+                    </div>
+                    {children > 0 && (
+                      <div className="flex justify-between">
+                        <span>Children ({children} × {formatPrice(childPrice, currency)})</span>
+                        <span className="font-semibold">{formatPrice(children * childPrice, currency)}</span>
+                      </div>
+                    )}
+                    {infants > 0 && (
+                      <div className="flex justify-between">
+                        <span>Infants ({infants} · 0–3 yrs)</span>
+                        <span className="font-semibold text-emerald-700">Free</span>
+                      </div>
+                    )}
+                    {photoEnabled && includePhotography && (
+                      <div className="flex justify-between">
+                        <span>Optional Photography Service</span>
+                        <span className="font-semibold">{formatPrice(photoPrice, currency)}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between border-t border-[#E5EAED] pt-1.5 font-bold text-[#176779]">
+                      <span>Estimated Total (verified by server)</span>
+                      <span data-testid="sirey-estimated-total">{formatPrice(sireyTotal, currency)}</span>
+                    </div>
+                  </div>
                 </div>
               );
             })()}
@@ -2403,6 +2962,93 @@ function CheckoutContent() {
                         </span>
                         <span className="font-medium text-[#18282A]">
                           +{formatPrice(pickupSurcharge, currency)}
+                        </span>
+                      </div>
+                    )}
+                  </>
+                ) : isTourPackageDynamicCheckout && tourPackagePreview ? (
+                  <>
+                    <div className="flex items-center justify-between text-[#74818A]">
+                      <span>
+                        Adult ({tourPackagePreview.adultQuantity} ×{" "}
+                        {formatPrice(tourPackagePreview.adultUnitPrice, tourPackagePreview.currency)})
+                      </span>
+                      <span className="font-medium text-[#18282A]">
+                        {formatPrice(tourPackagePreview.adultSubtotal, tourPackagePreview.currency)}
+                      </span>
+                    </div>
+
+                    {tourPackagePreview.hasAdultDiscount && tourPackagePreview.discountAmount > 0 && (
+                      <div className="flex items-center justify-between text-[#0E7A67]">
+                        <span>Adult Discount</span>
+                        <span className="font-medium">
+                          -{formatPrice(tourPackagePreview.discountAmount, tourPackagePreview.currency)}
+                        </span>
+                      </div>
+                    )}
+
+                    {tourPackagePreview.childQuantity > 0 && (
+                      <div className="flex items-center justify-between text-[#74818A]">
+                        <span>
+                          Child ({tourPackagePreview.childQuantity} ×{" "}
+                          {formatPrice(tourPackagePreview.childUnitPrice, tourPackagePreview.currency)})
+                        </span>
+                        <span className="font-medium text-[#18282A]">
+                          {formatPrice(tourPackagePreview.childSubtotal, tourPackagePreview.currency)}
+                        </span>
+                      </div>
+                    )}
+
+                    {tourPackagePreview.infantQuantity > 0 && (
+                      <div className="flex items-center justify-between text-[#74818A]">
+                        <span>
+                          Infant ({tourPackagePreview.infantQuantity} ×{" "}
+                          {tourPackagePreview.freeInfant
+                            ? "Free"
+                            : formatPrice(tourPackagePreview.infantUnitPrice, tourPackagePreview.currency)})
+                        </span>
+                        <span
+                          className={
+                            tourPackagePreview.freeInfant
+                              ? "font-medium text-[#0E7A67]"
+                              : "font-medium text-[#18282A]"
+                          }
+                        >
+                          {tourPackagePreview.freeInfant
+                            ? "Free"
+                            : formatPrice(tourPackagePreview.infantSubtotal, tourPackagePreview.currency)}
+                        </span>
+                      </div>
+                    )}
+
+                    {tourPackagePreview.languageGuideSelected && tourPackagePreview.languageGuidePrice > 0 && (
+                      <div className="flex items-center justify-between text-[#74818A]">
+                        <span>Language Guide Add-on</span>
+                        <span className="font-medium text-[#18282A]">
+                          +{formatPrice(tourPackagePreview.languageGuidePrice, tourPackagePreview.currency)}
+                        </span>
+                      </div>
+                    )}
+
+                    {tourPackagePreview.isPrivateTransfer && tourPackagePreview.privateTransferCharge > 0 && (
+                      <div className="flex items-center justify-between text-[#74818A]">
+                        <span>
+                          Private Transfer
+                          {tourPackagePreview.privateTransferVans > 1
+                            ? ` (${tourPackagePreview.privateTransferVans} vans)`
+                            : ""}
+                        </span>
+                        <span className="font-medium text-[#18282A]">
+                          +{formatPrice(tourPackagePreview.privateTransferCharge, tourPackagePreview.currency)}
+                        </span>
+                      </div>
+                    )}
+
+                    {tourPackagePreview.taxAmount > 0 && (
+                      <div className="flex items-center justify-between text-[#74818A]">
+                        <span>VAT ({tourPackagePreview.taxRate}%)</span>
+                        <span className="font-medium text-[#18282A]">
+                          +{formatPrice(tourPackagePreview.taxAmount, tourPackagePreview.currency)}
                         </span>
                       </div>
                     )}

@@ -328,6 +328,7 @@ export interface AmendStaffBookingInput {
   timeSlotId?: string;
   pickupZoneId?: string;
   isPrivateTransfer?: boolean;
+  includeLanguageGuide?: boolean;
   adults?: number;
   children?: number;
   infants?: number;

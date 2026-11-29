@@ -5,6 +5,13 @@ import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { SingleDatePicker } from "@/components/ui/single-date-picker";
 import { CustomSelect, type SelectOption } from "@/components/ui/custom-select";
+import { resolveBookingPackageType } from "../../utils/booking-package-type";
+import {
+  extractTourPackagePricing,
+  extractTourPackagePickup,
+  calculateTourPackagePreview,
+  type TourPackagePricingSnapshot,
+} from "@/features/tours/utils/tour-package-pricing";
 import {
   useAmendStaffBookingMutation,
   useGetAdminServiceByIdQuery,
@@ -169,9 +176,31 @@ export function AmendBookingDialog({
 
   // Service-specific selection
   const [selectedPackageId, setSelectedPackageId] = React.useState<string>("");
+  const [selectedJetskiModels, setSelectedJetskiModels] = React.useState<
+    Record<string, { quantity: number; riders: number }>
+  >({});
   const [selectedTimeSlotId, setSelectedTimeSlotId] = React.useState<string>("");
   const [selectedPickupZoneId, setSelectedPickupZoneId] = React.useState<string>("");
   const [isPrivateTransfer, setIsPrivateTransfer] = React.useState<boolean>(false);
+  const [buggyRiders, setBuggyRiders] = React.useState<number>(0);
+  const [includePhotography, setIncludePhotography] = React.useState<boolean>(false);
+  const [includeLanguageGuide, setIncludeLanguageGuide] = React.useState<boolean>(false);
+  const [tourPackagePickupArea, setTourPackagePickupArea] = React.useState<string>("");
+
+  const resolvedPackageType = resolveBookingPackageType(booking as any);
+  const isAtvBooking = resolvedPackageType === "ATV";
+  const isBuggyBooking = resolvedPackageType === "BUGGY";
+  const tourPackageSnapshot = ((booking as any)?.metadata?.tourPackageSnapshot ??
+    null) as TourPackagePricingSnapshot | null;
+  const tourPackagePricingConfig = extractTourPackagePricing(
+    (fullService as any)?.metadata ?? (booking as any)?.service?.metadata
+  );
+  const tourPackagePickupConfig = extractTourPackagePickup(
+    (fullService as any)?.metadata ?? (booking as any)?.service?.metadata
+  );
+  const isTourPackageBooking =
+    resolvedPackageType === "TOUR_PACKAGE" &&
+    Boolean(tourPackagePricingConfig || tourPackageSnapshot);
 
   // Discount states
   const [applyDiscount, setApplyDiscount] = React.useState(false);
@@ -217,14 +246,80 @@ export function AmendBookingDialog({
         resolvedDate = parsed.travelDate;
       }
 
+      const bkgMeta = ((booking as any).metadata || {}) as {
+        buggyPricingSnapshot?: {
+          buggyQuantity?: number;
+          riderQuantity?: number;
+          adultPassengerQuantity?: number;
+          childPassengerQuantity?: number;
+        };
+        atvPricingSnapshot?: {
+          atvQuantity?: number;
+          adultQuantity?: number;
+          childQuantity?: number;
+        };
+        sireyElephantsSnapshot?: {
+          programId?: string;
+          adultQuantity?: number;
+          childQuantity?: number;
+          infantQuantity?: number;
+          photographySelected?: boolean;
+        };
+        aquaThrillSnapshot?: {
+          durationId?: string;
+          boatOptionId?: string;
+          passengers?: number;
+          pickupArea?: string | null;
+          transferType?: string;
+        };
+      };
+
       setTravelDate(resolvedDate);
-      setAdults(Math.max(1, parsed.guests.adults));
-      setChildren(Math.max(0, parsed.guests.children));
-      setInfants(Math.max(0, parsed.guests.infants));
+      if (bkgMeta.buggyPricingSnapshot) {
+        setBuggyRiders(Math.max(0, Number(bkgMeta.buggyPricingSnapshot.riderQuantity ?? 0)));
+        setAdults(Math.max(0, Number(bkgMeta.buggyPricingSnapshot.adultPassengerQuantity ?? 0)));
+        setChildren(Math.max(0, Number(bkgMeta.buggyPricingSnapshot.childPassengerQuantity ?? 0)));
+        setInfants(0);
+        setIncludePhotography(false);
+      } else if (bkgMeta.atvPricingSnapshot) {
+        setBuggyRiders(0);
+        setAdults(Math.max(0, Number(bkgMeta.atvPricingSnapshot.adultQuantity ?? 0)));
+        setChildren(Math.max(0, Number(bkgMeta.atvPricingSnapshot.childQuantity ?? 0)));
+        setInfants(0);
+        setIncludePhotography(false);
+      } else if (bkgMeta.sireyElephantsSnapshot) {
+        setBuggyRiders(0);
+        setAdults(Math.max(0, Number(bkgMeta.sireyElephantsSnapshot.adultQuantity ?? 1)));
+        setChildren(Math.max(0, Number(bkgMeta.sireyElephantsSnapshot.childQuantity ?? 0)));
+        setInfants(Math.max(0, Number(bkgMeta.sireyElephantsSnapshot.infantQuantity ?? 0)));
+        setIncludePhotography(Boolean(bkgMeta.sireyElephantsSnapshot.photographySelected));
+      } else if (bkgMeta.aquaThrillSnapshot) {
+        setBuggyRiders(0);
+        setIncludePhotography(false);
+        setAdults(Math.max(1, Number(bkgMeta.aquaThrillSnapshot.passengers ?? 1)));
+        setChildren(0);
+        setInfants(0);
+      } else {
+        setBuggyRiders(0);
+        setIncludePhotography(false);
+        setAdults(Math.max(1, parsed.guests.adults));
+        setChildren(Math.max(0, parsed.guests.children));
+        setInfants(Math.max(0, parsed.guests.infants));
+      }
 
       const savedQty = Math.max(
         1,
-        Math.min(20, Math.floor(Number((booking as any).packageQuantity ?? 1)) || 1)
+        Math.min(
+          20,
+          Math.floor(
+            Number(
+              bkgMeta.buggyPricingSnapshot?.buggyQuantity ??
+                bkgMeta.atvPricingSnapshot?.atvQuantity ??
+                (booking as any).packageQuantity ??
+                1
+            )
+          ) || 1
+        )
       );
       setPackageQuantity(savedQty);
 
@@ -237,9 +332,57 @@ export function AmendBookingDialog({
       setSpecialNotes(parsed.specialRequests || "");
 
       setSelectedPackageId((booking as any).packageId || "");
+      const savedPackageItems = (booking as any).metadata?.packageItems as
+        | Array<{ packageId: string; quantity: number; riders?: number }>
+        | undefined;
+      if (Array.isArray(savedPackageItems) && savedPackageItems.length > 0) {
+        const nextMap: Record<string, { quantity: number; riders: number }> = {};
+        for (const item of savedPackageItems) {
+          if (item.packageId && Number(item.quantity) > 0) {
+            nextMap[item.packageId] = {
+              quantity: Math.max(1, Math.floor(Number(item.quantity))),
+              riders: Math.max(1, Math.floor(Number(item.riders ?? 1))),
+            };
+          }
+        }
+        setSelectedJetskiModels(nextMap);
+      } else if ((booking as any).packageId) {
+        setSelectedJetskiModels({
+          [(booking as any).packageId]: {
+            quantity: savedQty,
+            riders: Math.max(1, parsed.guests.adults),
+          },
+        });
+      } else {
+        setSelectedJetskiModels({});
+      }
       setSelectedTimeSlotId((booking as any).timeSlotId || "");
       setSelectedPickupZoneId((booking as any).pickupZoneId || "");
-      setIsPrivateTransfer(Boolean((booking as any).isPrivateTransfer));
+      const histTourSnap = ((booking as any)?.metadata?.tourPackageSnapshot ??
+        null) as TourPackagePricingSnapshot | null;
+      if (histTourSnap) {
+        if (typeof histTourSnap.adultQuantity === "number" && histTourSnap.adultQuantity >= 1) {
+          setAdults(histTourSnap.adultQuantity);
+        }
+        if (typeof histTourSnap.childQuantity === "number" && histTourSnap.childQuantity >= 0) {
+          setChildren(histTourSnap.childQuantity);
+        }
+        if (typeof histTourSnap.infantQuantity === "number" && histTourSnap.infantQuantity >= 0) {
+          setInfants(histTourSnap.infantQuantity);
+        }
+        setIncludeLanguageGuide(Boolean(histTourSnap.languageGuideSelected));
+        setIsPrivateTransfer(
+          Boolean(histTourSnap.isPrivateTransfer ?? (booking as any).isPrivateTransfer)
+        );
+        setTourPackagePickupArea(histTourSnap.pickupLocation || "");
+        if (histTourSnap.pickupTime) {
+          setDepartureTime(histTourSnap.pickupTime);
+        }
+      } else {
+        setIncludeLanguageGuide(false);
+        setIsPrivateTransfer(Boolean((booking as any).isPrivateTransfer));
+        setTourPackagePickupArea("");
+      }
 
       // Reset discount
       setApplyDiscount(false);
@@ -292,10 +435,19 @@ export function AmendBookingDialog({
   const serviceMeta = (fullService as any)?.metadata || {};
   const editorType = String(serviceMeta.editorType || "").toUpperCase();
 
+  const isExplicitNonElephant = Boolean(
+    editorType === "JETSKI" ||
+      editorType === "ATV" ||
+      editorType === "BUGGY" ||
+      editorType === "AQUATHRILL" ||
+      /jet\s*ski|jetski/i.test(serviceName)
+  );
+
   const isSireyElephants = Boolean(
-    editorType === "SIREY_ELEPHANTS" ||
-      (fullService?.pricingType === "PER_PERSON" && packages.length > 0) ||
-      /elephant/i.test(serviceName)
+    !isExplicitNonElephant &&
+      (editorType === "SIREY_ELEPHANTS" ||
+        (fullService?.pricingType === "PER_PERSON" && packages.length > 0) ||
+        /elephant/i.test(serviceName))
   );
 
   const isAtvTour = Boolean(
@@ -376,7 +528,11 @@ export function AmendBookingDialog({
   );
   const originalPickup = originalParsed.pickupLocation || (booking as any).pickupLocation || "";
   const originalTimeSlotId = (booking as any).timeSlotId || "";
-  const originalPrivateTransfer = Boolean((booking as any).isPrivateTransfer);
+  const originalPrivateTransfer = Boolean(
+    tourPackageSnapshot?.isPrivateTransfer ?? (booking as any).isPrivateTransfer
+  );
+  const originalLanguageGuide = Boolean(tourPackageSnapshot?.languageGuideSelected);
+  const originalTourPackagePickupArea = tourPackageSnapshot?.pickupLocation || "";
 
   const hasDateChanged = travelDate !== originalTravelDate;
   const hasGuestCountChanged =
@@ -394,6 +550,9 @@ export function AmendBookingDialog({
   );
   const hasZoneChanged = selectedPickupZoneId !== ((booking as any).pickupZoneId || "");
   const hasPrivateTransferChanged = isPrivateTransfer !== originalPrivateTransfer;
+  const hasLanguageGuideChanged = isTourPackageBooking && includeLanguageGuide !== originalLanguageGuide;
+  const hasTourPackagePickupChanged =
+    isTourPackageBooking && tourPackagePickupArea !== originalTourPackagePickupArea;
   const hasDiscountApplied = applyDiscount && parseFloat(discountValue) > 0;
 
   const hasAnyChanges =
@@ -408,6 +567,8 @@ export function AmendBookingDialog({
     hasTimeSlotChanged ||
     hasZoneChanged ||
     hasPrivateTransferChanged ||
+    hasLanguageGuideChanged ||
+    hasTourPackagePickupChanged ||
     hasDiscountApplied;
 
   // Financial calculations: original vs projected
@@ -420,7 +581,24 @@ export function AmendBookingDialog({
   // Projected new pricing calculation
   let projectedBasePrice = originalBookingTotal;
 
-  if (activePackage) {
+  if (isTourPackageBooking && tourPackagePricingConfig) {
+    const rawTaxRate = Number(
+      (fullService as any)?.pricing?.[0]?.taxRate ??
+        tourPackageSnapshot?.taxRate ??
+        0
+    );
+    const tpPreview = calculateTourPackagePreview(tourPackagePricingConfig, {
+      adults,
+      children,
+      infants,
+      includeLanguageGuide,
+      isPrivateTransfer,
+      pickupConfig: tourPackagePickupConfig,
+      taxRate: Number.isFinite(rawTaxRate) ? rawTaxRate : 0,
+      currency,
+    });
+    projectedBasePrice = tpPreview.finalTotal;
+  } else if (activePackage) {
     const pkgPrice = Number(activePackage.sellingPrice || 0);
     if (isSireyElephants) {
       const progMeta = ((fullService as any)?.metadata?.programs || []).find(
@@ -555,15 +733,32 @@ export function AmendBookingDialog({
         customerPhone: customerPhone.trim() || undefined,
         travelDate: travelDate.trim() || undefined,
         ...(selectedPackageId ? { packageId: selectedPackageId } : {}),
-        ...(isJetskiTour ? { packageQuantity } : {}),
+        ...(isJetskiTour && !isAtvBooking && !isBuggyBooking && Object.keys(selectedJetskiModels).length > 0
+          ? {
+              packageItems: Object.entries(selectedJetskiModels)
+                .filter(([, entry]) => entry.quantity > 0)
+                .map(([pkgId, entry]) => ({
+                  packageId: pkgId,
+                  quantity: entry.quantity,
+                  riders: entry.riders,
+                })),
+            }
+          : {}),
+        ...(isJetskiTour || isAtvBooking || isBuggyBooking ? { packageQuantity } : {}),
+        ...(isBuggyBooking ? { riders: buggyRiders, passengers: adults } : {}),
+        ...(isSireyElephants ? { includePhotography } : {}),
+        ...(isTourPackageBooking ? { includeLanguageGuide, isPrivateTransfer } : {}),
         ...(selectedTimeSlotId ? { timeSlotId: selectedTimeSlotId } : {}),
         ...(selectedPickupZoneId ? { pickupZoneId: selectedPickupZoneId } : {}),
-        ...(activeZone?.hasPrivateTransfer ? { isPrivateTransfer } : {}),
+        ...(!isTourPackageBooking && activeZone?.hasPrivateTransfer ? { isPrivateTransfer } : {}),
         adults,
         children: isJetskiTour || isAquaThrill ? 0 : children,
-        infants: isJetskiTour || isAquaThrill ? 0 : infants,
+        infants: isJetskiTour || isAquaThrill || isAtvBooking || isBuggyBooking ? 0 : infants,
         ...(departureTime.trim() ? { departureTime: departureTime.trim() } : {}),
-        pickupLocation: combinedPickupLocation || undefined,
+        pickupLocation:
+          isTourPackageBooking && tourPackagePickupArea
+            ? tourPackagePickupArea
+            : combinedPickupLocation || undefined,
         notes: specialNotes.trim() || undefined,
         discount: discountPayload,
       }).unwrap();
@@ -851,12 +1046,99 @@ export function AmendBookingDialog({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {packages.map((pkg) => {
-                const isSelected = selectedPackageId === pkg.id;
+                const isPureJetski = isJetskiTour && !isAtvBooking && !isBuggyBooking;
+                const entry = selectedJetskiModels[pkg.id];
+                const isSelected = isPureJetski
+                  ? Boolean(entry && entry.quantity > 0) ||
+                    (Object.keys(selectedJetskiModels).length === 0 && selectedPackageId === pkg.id)
+                  : selectedPackageId === pkg.id;
+                const modelQty = entry?.quantity ?? (isSelected ? packageQuantity : 0);
+                const modelMaxPerSki = Math.max(1, pkg.maxCapacity || 2);
+                const modelMaxRiders = Math.max(1, modelQty * modelMaxPerSki);
+                const modelRiders = Math.min(
+                  modelMaxRiders,
+                  Math.max(1, entry?.riders ?? (isSelected ? adults : 1))
+                );
+                const selectedKeys = Object.keys(selectedJetskiModels);
+                const isSingleSelected = selectedKeys.length <= 1;
+
+                const syncTotals = (
+                  nextMap: Record<string, { quantity: number; riders: number }>
+                ) => {
+                  const keys = Object.keys(nextMap);
+                  if (keys.length > 0) {
+                    setSelectedPackageId(keys[0]);
+                    setPackageQuantity(
+                      Math.max(1, Object.values(nextMap).reduce((s, e) => s + e.quantity, 0))
+                    );
+                    setAdults(
+                      Math.max(1, Object.values(nextMap).reduce((s, e) => s + e.riders, 0))
+                    );
+                  }
+                };
+
+                const toggleJetskiModel = () => {
+                  if (!isPureJetski) {
+                    setSelectedPackageId(pkg.id);
+                    return;
+                  }
+                  setSelectedJetskiModels((prev) => {
+                    const next = { ...prev };
+                    if (next[pkg.id]) {
+                      if (Object.keys(next).length > 1) {
+                        delete next[pkg.id];
+                      }
+                    } else {
+                      next[pkg.id] = { quantity: 1, riders: 1 };
+                    }
+                    syncTotals(next);
+                    return next;
+                  });
+                };
+
+                const adjustModelQuantity = (delta: number) => {
+                  setSelectedJetskiModels((prev) => {
+                    const cur = prev[pkg.id] ?? { quantity: modelQty || 1, riders: modelRiders || 1 };
+                    const nextQty = Math.max(1, Math.min(20, cur.quantity + delta));
+                    const nextMaxRiders = nextQty * modelMaxPerSki;
+                    const next = {
+                      ...prev,
+                      [pkg.id]: {
+                        quantity: nextQty,
+                        riders: Math.min(nextMaxRiders, Math.max(1, cur.riders)),
+                      },
+                    };
+                    syncTotals(next);
+                    return next;
+                  });
+                };
+
+                const adjustModelRiders = (delta: number) => {
+                  setSelectedJetskiModels((prev) => {
+                    const cur = prev[pkg.id] ?? { quantity: modelQty || 1, riders: modelRiders || 1 };
+                    const nextMaxRiders = cur.quantity * modelMaxPerSki;
+                    const nextRiders = Math.max(1, Math.min(nextMaxRiders, cur.riders + delta));
+                    const next = {
+                      ...prev,
+                      [pkg.id]: { quantity: cur.quantity, riders: nextRiders },
+                    };
+                    syncTotals(next);
+                    return next;
+                  });
+                };
+
                 return (
-                  <button
+                  <div
                     key={pkg.id}
-                    type="button"
-                    onClick={() => setSelectedPackageId(pkg.id)}
+                    role="button"
+                    tabIndex={0}
+                    onClick={toggleJetskiModel}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        toggleJetskiModel();
+                      }
+                    }}
                     className={`rounded-xl border p-3 text-left transition-all cursor-pointer ${
                       isSelected
                         ? "border-[#176779] bg-[#E8F8F5] ring-1 ring-[#176779]"
@@ -864,23 +1146,106 @@ export function AmendBookingDialog({
                     }`}
                     data-testid={`edit-package-option-${pkg.id}`}
                   >
-                    <div className="flex justify-between items-start mb-1">
+                    {/* Top row: Model name + Unit price */}
+                    <div className="flex justify-between items-start gap-2 mb-1">
                       <span className="text-xs font-bold text-[#18282A]">{pkg.name}</span>
-                      <span className="text-xs font-bold text-[#176779]">
+                      <span className="text-xs font-bold text-[#176779] shrink-0">
                         {formatReportMoney(pkg.sellingPrice, booking.currency || "THB")}
                       </span>
                     </div>
-                    <div className="text-[10px] text-[#74818A] flex items-center gap-2">
-                      {pkg.duration && <span>{pkg.duration}</span>}
-                      {pkg.maxCapacity && (
-                        <span>
-                          {isJetskiTour
-                            ? `Max: ${pkg.maxCapacity} riders/ski`
-                            : `Max: ${pkg.maxCapacity} pax`}
+
+                    {/* Second row: Capacity + Selected indicator */}
+                    <div className="text-[10px] text-[#74818A] flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        {pkg.duration && <span>{pkg.duration}</span>}
+                        {pkg.maxCapacity && (
+                          <span>
+                            {isJetskiTour
+                              ? `Max: ${pkg.maxCapacity} riders/ski`
+                              : `Max: ${pkg.maxCapacity} pax`}
+                          </span>
+                        )}
+                      </div>
+                      {isPureJetski && isSelected && (
+                        <span className="rounded-full bg-[#176779] px-2 py-0.5 text-[9px] font-bold text-white">
+                          Selected
                         </span>
                       )}
                     </div>
-                  </button>
+
+                    {/* Inside-card quantity controls for selected Jet Ski models */}
+                    {isPureJetski && isSelected && (
+                      <div
+                        className="mt-2.5 pt-2.5 border-t border-[#176779]/20 space-y-2"
+                        onClick={(e) => e.stopPropagation()}
+                        data-testid={isSingleSelected ? "amend-jetski-controls" : `amend-jetski-card-controls-${pkg.id}`}
+                      >
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="font-semibold text-[#18282A]">Number of Jet Skis</span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => adjustModelQuantity(-1)}
+                              disabled={modelQty <= 1}
+                              data-testid={isSingleSelected ? "amend-jetski-quantity-decrement" : `edit-jetski-model-dec-${pkg.id}`}
+                              aria-label={`Decrease Number of Jet Skis for ${pkg.name}`}
+                              className="h-6 w-6 rounded-md border border-[#176779]/30 bg-white text-[#176779] font-bold disabled:opacity-40 cursor-pointer"
+                            >
+                              -
+                            </button>
+                            <span
+                              className="font-bold text-[#18282A] min-w-[20px] text-center"
+                              data-testid={isSingleSelected ? "amend-jetski-quantity-count" : `edit-jetski-model-qty-${pkg.id}`}
+                            >
+                              {modelQty}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => adjustModelQuantity(1)}
+                              disabled={modelQty >= 20}
+                              data-testid={isSingleSelected ? "amend-jetski-quantity-increment" : `edit-jetski-model-inc-${pkg.id}`}
+                              aria-label={`Increase Number of Jet Skis for ${pkg.name}`}
+                              className="h-6 w-6 rounded-md border border-[#176779]/30 bg-white text-[#176779] font-bold disabled:opacity-40 cursor-pointer"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="font-semibold text-[#18282A]">Number of Riders</span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => adjustModelRiders(-1)}
+                              disabled={modelRiders <= 1}
+                              data-testid={isSingleSelected ? "amend-riders-decrement" : `edit-jetski-riders-dec-${pkg.id}`}
+                              aria-label={`Decrease Number of Riders for ${pkg.name}`}
+                              className="h-6 w-6 rounded-md border border-[#176779]/30 bg-white text-[#176779] font-bold disabled:opacity-40 cursor-pointer"
+                            >
+                              -
+                            </button>
+                            <span
+                              className="font-bold text-[#18282A] min-w-[20px] text-center"
+                              data-testid={isSingleSelected ? "amend-riders-count" : `edit-jetski-riders-qty-${pkg.id}`}
+                            >
+                              {modelRiders}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => adjustModelRiders(1)}
+                              disabled={modelRiders >= modelMaxRiders}
+                              data-testid={isSingleSelected ? "amend-riders-increment" : `edit-jetski-riders-inc-${pkg.id}`}
+                              aria-label={`Increase Number of Riders for ${pkg.name}`}
+                              className="h-6 w-6 rounded-md border border-[#176779]/30 bg-white text-[#176779] font-bold disabled:opacity-40 cursor-pointer"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>
@@ -963,43 +1328,98 @@ export function AmendBookingDialog({
             )}
           </div>
 
-          {/* Tour-Type-Specific Passenger / Quantity Controls */}
-          {isJetskiTour ? (
-            <div data-testid="amend-jetski-controls">
+          {/* Tour-Type-Specific Passenger / Quantity Controls (All 6 Package Types) */}
+          {isAtvBooking ? (
+            <div data-testid="amend-atv-controls">
               <div className="flex items-center justify-between mb-2">
                 <label className="text-[11px] font-semibold text-[#74818A] uppercase tracking-wider block">
-                  Jet Skis &amp; Riders (Max {maxCapacity} riders across {packageQuantity} Jet Ski
+                  ATV Quantity &amp; Guests (Max {packageQuantity * 2} pax across {packageQuantity} ATV
+                  {packageQuantity > 1 ? "s" : ""})
+                </label>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <PassengerCounter
+                  label="ATV Quantity"
+                  sublabel="Max 2 Pax / ATV"
+                  value={packageQuantity}
+                  min={1}
+                  max={20}
+                  onChange={setPackageQuantity}
+                  testIdPrefix="amend-atv-quantity"
+                />
+                <PassengerCounter
+                  label="Adult Quantity"
+                  sublabel="0 or more"
+                  value={adults}
+                  min={0}
+                  max={Math.max(0, packageQuantity * 2 - children)}
+                  onChange={setAdults}
+                  testIdPrefix="amend-atv-adults"
+                />
+                <PassengerCounter
+                  label="Child Quantity"
+                  sublabel="0 or more"
+                  value={children}
+                  min={0}
+                  max={Math.max(0, packageQuantity * 2 - adults)}
+                  onChange={setChildren}
+                  testIdPrefix="amend-atv-children"
+                />
+              </div>
+              {adults + children > packageQuantity * 2 && (
+                <p className="text-[10px] text-rose-600 mt-1.5 font-medium">
+                  Total guests ({adults + children}) exceed maximum {packageQuantity * 2} passengers for {packageQuantity} ATV(s).
+                </p>
+              )}
+            </div>
+          ) : isBuggyBooking ? (
+            <div data-testid="amend-buggy-controls">
+              <div className="flex items-center justify-between mb-2">
+                <label className="text-[11px] font-semibold text-[#74818A] uppercase tracking-wider block">
+                  Buggy Quantity &amp; Occupants (Max {maxCapacity} occupants across {packageQuantity} Buggy
                   {packageQuantity > 1 ? "s" : ""})
                 </label>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <PassengerCounter
-                  label="Number of Jet Skis"
+                  label="Buggy Quantity"
                   sublabel="1 – 20 units"
                   value={packageQuantity}
                   min={1}
                   max={20}
                   onChange={setPackageQuantity}
-                  testIdPrefix="amend-jetski-quantity"
+                  testIdPrefix="amend-buggy-quantity"
                 />
                 <PassengerCounter
-                  label="Number of Riders"
-                  sublabel={`Max ${maxCapacity} riders`}
+                  label="Rider Quantity"
+                  sublabel="Optional (can be 0)"
+                  value={buggyRiders}
+                  min={0}
+                  max={Math.max(0, maxCapacity - adults - children)}
+                  onChange={setBuggyRiders}
+                  testIdPrefix="amend-buggy-riders"
+                />
+                <PassengerCounter
+                  label="Adult Passenger Quantity"
+                  sublabel="0 or more"
                   value={adults}
-                  min={minPax}
-                  max={maxCapacity}
+                  min={0}
+                  max={Math.max(0, maxCapacity - buggyRiders - children)}
                   onChange={setAdults}
-                  testIdPrefix="amend-riders"
+                  testIdPrefix="amend-buggy-adult-passengers"
+                />
+                <PassengerCounter
+                  label="Child Passenger Quantity"
+                  sublabel="0 or more"
+                  value={children}
+                  min={0}
+                  max={Math.max(0, maxCapacity - buggyRiders - adults)}
+                  onChange={setChildren}
+                  testIdPrefix="amend-buggy-child-passengers"
                 />
               </div>
-              {errors.packageQuantity && (
-                <p className="text-[10px] text-rose-600 mt-1.5 font-medium">{errors.packageQuantity}</p>
-              )}
-              {errors.passengers && (
-                <p className="text-[10px] text-rose-600 mt-1.5 font-medium">{errors.passengers}</p>
-              )}
             </div>
-          ) : isAquaThrill ? (
+          ) : isJetskiTour ? null : isAquaThrill ? (
             <div data-testid="amend-aquathrill-controls">
               <div className="flex items-center justify-between mb-2">
                 <label className="text-[11px] font-semibold text-[#74818A] uppercase tracking-wider block">
@@ -1073,6 +1493,116 @@ export function AmendBookingDialog({
             <MapPin className="h-3.5 w-3.5 text-[#176779]" />
             <span>Pickup &amp; Transfer Details</span>
           </div>
+
+          {isTourPackageBooking && (
+            <div data-testid="edit-tour-package-options" className="space-y-3">
+              {/* Language Guide Add-on */}
+              {((tourPackagePricingConfig?.languageGuidePrice ?? 0) > 0 ||
+                tourPackageSnapshot?.languageGuideSelected) && (
+                <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[#F4F8F9] border border-[#DCE5E7]">
+                  <label
+                    htmlFor="edit-language-guide-toggle"
+                    className="flex items-center gap-2 text-xs font-medium text-[#18282A] cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      id="edit-language-guide-toggle"
+                      data-testid="edit-language-guide-checkbox"
+                      checked={includeLanguageGuide}
+                      onChange={(e) => setIncludeLanguageGuide(e.target.checked)}
+                      className="h-4 w-4 rounded border-gray-300 text-teal-600 focus:ring-teal-500"
+                    />
+                    <span>Language Guide Add-on</span>
+                  </label>
+                  <span className="text-xs font-semibold text-[#176779]">
+                    +
+                    {formatReportMoney(
+                      tourPackagePricingConfig?.languageGuidePrice ??
+                        tourPackageSnapshot?.languageGuidePrice ??
+                        0,
+                      currency
+                    )}
+                  </span>
+                </div>
+              )}
+
+              {/* Configured TOUR_PACKAGE Pickup Location Selector */}
+              {tourPackagePickupConfig &&
+                (tourPackagePickupConfig.locations.length > 0 ||
+                  tourPackagePickupConfig.freeTransferPiers.length > 0) && (
+                  <div>
+                    <label className="text-[11px] font-semibold text-[#18282A] block mb-1.5">
+                      Configured Pickup Area / Pier
+                    </label>
+                    <CustomSelect
+                      size="sm"
+                      searchable
+                      searchPlaceholder="Search pickup location..."
+                      value={tourPackagePickupArea}
+                      onChange={(nextVal) => {
+                        const val = String(nextVal);
+                        setTourPackagePickupArea(val);
+                        const matched = tourPackagePickupConfig.locations.find(
+                          (l) => l.location === val
+                        );
+                        if (matched?.pickupTime) {
+                          setDepartureTime(matched.pickupTime);
+                        }
+                      }}
+                      options={[
+                        { value: "", label: "Keep / Custom Pickup Location" },
+                        ...tourPackagePickupConfig.locations.map((loc) => ({
+                          value: loc.location,
+                          label: `${loc.location} (${loc.pickupTime})`,
+                        })),
+                        ...tourPackagePickupConfig.freeTransferPiers.map((pier) => ({
+                          value: pier,
+                          label: `${pier} — Free Transfer`,
+                        })),
+                      ]}
+                      triggerClassName="h-9 text-xs rounded-lg border-[#CCD7DC] bg-white"
+                      data-testid="edit-tour-package-pickup-select"
+                    />
+                  </div>
+                )}
+
+              {/* Configured TOUR_PACKAGE Private Transfer */}
+              {((tourPackagePickupConfig?.privateTransferPrice ?? 0) > 0 ||
+                tourPackageSnapshot?.isPrivateTransfer) && (
+                <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-teal-50 border border-teal-200">
+                  <label
+                    htmlFor="edit-tp-private-transfer-toggle"
+                    className="flex items-center gap-2 text-xs text-teal-900 cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      id="edit-tp-private-transfer-toggle"
+                      data-testid="edit-tp-private-transfer-checkbox"
+                      checked={isPrivateTransfer}
+                      onChange={(e) => setIsPrivateTransfer(e.target.checked)}
+                      className="h-4 w-4 rounded border-gray-300 text-teal-600 focus:ring-teal-500"
+                    />
+                    <span>
+                      Private Transfer (1–
+                      {tourPackagePickupConfig?.privateTransferMaxPassengers ??
+                        tourPackageSnapshot?.privateTransferMaxPassengers ??
+                        8}{" "}
+                      pax / van)
+                    </span>
+                  </label>
+                  <span className="text-xs font-semibold text-teal-900">
+                    +
+                    {formatReportMoney(
+                      tourPackagePickupConfig?.privateTransferPrice ??
+                        tourPackageSnapshot?.privateTransferPrice ??
+                        0,
+                      currency
+                    )}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
 
           {pickupZones.length > 0 && (
             <div>

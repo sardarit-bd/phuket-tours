@@ -41,11 +41,6 @@ export default function TourDetailsPage() {
   const visibleTabs = React.useMemo<TabId[]>(() => {
     if (!tour) return ["overview"];
     const tabs: TabId[] = ["overview"];
-    const hasIncludedOrExcluded = Boolean(
-      (tour.included && tour.included.length > 0) ||
-        (tour.excluded && tour.excluded.length > 0)
-    );
-    if (hasIncludedOrExcluded) tabs.push("included");
 
     const hasDetails = Boolean(
       (tour.pickupZones && tour.pickupZones.length > 0) ||

@@ -28,6 +28,7 @@ import {
   useRestoreAdminServiceMutation,
 } from "../../../api/admin-api";
 import type {
+  AquaThrillConfig,
   AtvPickupScheduleConfig,
   AtvPricingConfig,
   BuggyPricingConfig,
@@ -36,12 +37,27 @@ import type {
   BuilderPackageType,
   BuilderTimeSlotItem,
   ServiceDraftRevision,
+  SireyElephantsConfig,
+  TourPackagePickupConfig,
+  TourPackagePricingConfig,
 } from "../../../types/product-builder";
 import { TourInfoSection } from "./tour-info-section";
 import { ItinerarySection } from "./itinerary-section";
 import { JetskiModelsSection } from "./jetski-models-section";
+import {
+  SireyProgramsSection,
+  DEFAULT_SIREY_ELEPHANTS_CONFIG,
+} from "./sirey-programs-section";
+import {
+  AquaThrillBoatsSection,
+  DEFAULT_AQUATHRILL_CONFIG,
+} from "./aquathrill-boats-section";
 import { PricingSection } from "./pricing-section";
-import { PickupTransfersSection } from "./pickup-transfers-section";
+import {
+  PickupTransfersSection,
+  DEFAULT_SIREY_PICKUP_SCHEDULE,
+  DEFAULT_TOUR_PACKAGE_PICKUP_CONFIG,
+} from "./pickup-transfers-section";
 import { PhotosMediaSection } from "./photos-media-section";
 import { AvailabilitySection } from "./availability-section";
 import {
@@ -111,11 +127,29 @@ function isConflictError(err: unknown): boolean {
   return false;
 }
 
-function hydrateDraftFromRevision(revision: ServiceDraftRevision): BuilderDraftData {
+function hydrateDraftFromRevision(
+  revision: ServiceDraftRevision,
+  packageType?: BuilderPackageType
+): BuilderDraftData {
   const raw = revision.draftData ?? ({} as Partial<BuilderDraftData>);
   const meta = (raw.metadata && typeof raw.metadata === "object"
     ? raw.metadata
     : {}) as Record<string, unknown>;
+  const isAquaThrill =
+    packageType === "AQUATHRILL" || String(meta.editorType || "").toUpperCase() === "AQUATHRILL";
+  const rawAquaCfg = (raw.aquaThrillConfig ?? meta.aquaThrillConfig) as
+    | AquaThrillConfig
+    | undefined;
+  const resolvedAquaThrillConfig: AquaThrillConfig | undefined =
+    rawAquaCfg &&
+    Array.isArray(rawAquaCfg.durations) &&
+    rawAquaCfg.durations.length > 0 &&
+    Array.isArray(rawAquaCfg.boats) &&
+    rawAquaCfg.boats.length > 0
+      ? rawAquaCfg
+      : isAquaThrill
+        ? structuredClone(DEFAULT_AQUATHRILL_CONFIG)
+        : undefined;
 
   const rawPackages = Array.isArray(raw.packages) ? raw.packages : [];
   const packages: BuilderOptionItem[] = rawPackages.map((p, idx) => ({
@@ -189,6 +223,19 @@ function hydrateDraftFromRevision(revision: ServiceDraftRevision): BuilderDraftD
     buggyPricingConfig: (raw.buggyPricingConfig ?? meta.buggyPricingConfig) as
       | BuggyPricingConfig
       | undefined,
+    sireyElephantsConfig: (raw.sireyElephantsConfig ?? meta.sireyElephantsConfig) as
+      | SireyElephantsConfig
+      | undefined,
+    aquaThrillConfig: resolvedAquaThrillConfig,
+    tourPackagePricing: (raw.tourPackagePricing ?? meta.tourPackagePricing) as
+      | TourPackagePricingConfig
+      | undefined,
+    tourPackagePickup:
+      ((raw.tourPackagePickup ?? meta.tourPackagePickup) as TourPackagePickupConfig | undefined) ??
+      (packageType === "TOUR_PACKAGE" ||
+      String(meta.editorType || "").toUpperCase() === "TOUR_PACKAGE"
+        ? structuredClone(DEFAULT_TOUR_PACKAGE_PICKUP_CONFIG)
+        : undefined),
     pickupAssignments: Array.isArray(raw.pickupAssignments) ? raw.pickupAssignments : [],
     atvPickupSchedule: (raw.atvPickupSchedule ?? meta.atvPickupSchedule) as
       | AtvPickupScheduleConfig
@@ -218,6 +265,9 @@ function hydrateDraftFromRevision(revision: ServiceDraftRevision): BuilderDraftD
         ? rawSchedule.daysOfWeek
         : [0, 1, 2, 3, 4, 5, 6],
       operatingHours: rawSchedule?.operatingHours ?? "",
+      programOperatingHours: Array.isArray(rawSchedule?.programOperatingHours)
+        ? rawSchedule.programOperatingHours
+        : [],
     },
     availability: Array.isArray(raw.availability) ? raw.availability : [],
     metadata: meta,
@@ -233,9 +283,14 @@ function serializeDraftForApi(
   packageType: BuilderPackageType = "JETSKI"
 ): BuilderDraftData {
   const existingMeta = draft.metadata ?? {};
+  const resolvedAquaConfig =
+    draft.aquaThrillConfig ??
+    (packageType === "AQUATHRILL" ? structuredClone(DEFAULT_AQUATHRILL_CONFIG) : undefined);
+
   return {
     ...draft,
-    pricingType: "PER_PACKAGE",
+    ...(resolvedAquaConfig ? { aquaThrillConfig: resolvedAquaConfig } : {}),
+    pricingType: packageType === "TOUR_PACKAGE" ? "PER_PERSON" : "PER_PACKAGE",
     metadata: {
       ...existingMeta,
       editorType: existingMeta.editorType || packageType,
@@ -243,6 +298,14 @@ function serializeDraftForApi(
       ...(draft.atvPickupSchedule ? { atvPickupSchedule: draft.atvPickupSchedule } : {}),
       ...(draft.buggyPricingConfig ? { buggyPricingConfig: draft.buggyPricingConfig } : {}),
       ...(draft.buggyPickupSchedule ? { buggyPickupSchedule: draft.buggyPickupSchedule } : {}),
+      ...(draft.sireyElephantsConfig ? { sireyElephantsConfig: draft.sireyElephantsConfig } : {}),
+      ...(resolvedAquaConfig ? { aquaThrillConfig: resolvedAquaConfig } : {}),
+      ...(draft.tourPackagePricing ? { tourPackagePricing: draft.tourPackagePricing } : {}),
+      ...(draft.tourPackagePickup
+        ? { tourPackagePickup: draft.tourPackagePickup }
+        : packageType === "TOUR_PACKAGE"
+          ? { tourPackagePickup: structuredClone(DEFAULT_TOUR_PACKAGE_PICKUP_CONFIG) }
+          : {}),
       itineraryContent: draft.itineraryContent,
       featuredImage: draft.featuredImage ?? null,
       images: draft.images,
@@ -276,13 +339,41 @@ export function SimpleProductBuilder({
   const [revisionId, setRevisionId] = React.useState<string | undefined>(undefined);
   const [revisionVersion, setRevisionVersion] = React.useState<number>(1);
   const [baseServiceVersion, setBaseServiceVersion] = React.useState<number>(1);
-  const [draft, setDraft] = React.useState<BuilderDraftData>(EMPTY_DRAFT);
+  const [draft, setDraft] = React.useState<BuilderDraftData>(() =>
+    !initialServiceId && packageType === "SIREY_ELEPHANTS"
+      ? {
+          ...EMPTY_DRAFT,
+          sireyElephantsConfig: DEFAULT_SIREY_ELEPHANTS_CONFIG,
+          atvPickupSchedule: DEFAULT_SIREY_PICKUP_SCHEDULE,
+        }
+      : !initialServiceId && packageType === "AQUATHRILL"
+        ? {
+            ...EMPTY_DRAFT,
+            aquaThrillConfig: DEFAULT_AQUATHRILL_CONFIG,
+            pricing: {
+              ...EMPTY_DRAFT.pricing,
+              taxRate: 7,
+            },
+          }
+        : !initialServiceId && packageType === "TOUR_PACKAGE"
+          ? {
+              ...EMPTY_DRAFT,
+              tourPackagePickup: structuredClone(DEFAULT_TOUR_PACKAGE_PICKUP_CONFIG),
+            }
+          : EMPTY_DRAFT
+  );
   const effectivePackageType: BuilderPackageType =
-    packageType === "BUGGY" || draft.metadata?.editorType === "BUGGY"
-      ? "BUGGY"
-      : packageType === "ATV" || draft.metadata?.editorType === "ATV"
-        ? "ATV"
-        : "JETSKI";
+    packageType === "TOUR_PACKAGE" || draft.metadata?.editorType === "TOUR_PACKAGE"
+      ? "TOUR_PACKAGE"
+      : packageType === "AQUATHRILL" || draft.metadata?.editorType === "AQUATHRILL"
+        ? "AQUATHRILL"
+        : packageType === "SIREY_ELEPHANTS" || draft.metadata?.editorType === "SIREY_ELEPHANTS"
+          ? "SIREY_ELEPHANTS"
+          : packageType === "BUGGY" || draft.metadata?.editorType === "BUGGY"
+            ? "BUGGY"
+            : packageType === "ATV" || draft.metadata?.editorType === "ATV"
+              ? "ATV"
+              : "JETSKI";
   const [isDirty, setIsDirty] = React.useState(false);
   const [saveState, setSaveState] = React.useState<
     "idle" | "saving" | "saved" | "error" | "conflict"
@@ -320,7 +411,7 @@ export function SimpleProductBuilder({
           setRevisionId(res.data.id);
           setRevisionVersion(res.data.version);
           setBaseServiceVersion(res.data.baseServiceVersion);
-          setDraft(hydrateDraftFromRevision(res.data));
+          setDraft(hydrateDraftFromRevision(res.data, packageType));
           setIsDirty(false);
           setSaveState("saved");
           setLastSavedAt(new Date().toLocaleTimeString());
@@ -593,7 +684,10 @@ export function SimpleProductBuilder({
 
   const activeStepIndex = STEPS.findIndex((s) => s.id === activeStep);
   const liveStatus = (serviceResponse?.data as { status?: string } | undefined)?.status;
-  const publishValidation = React.useMemo(() => getPublishValidation(draft), [draft]);
+  const publishValidation = React.useMemo(
+    () => getPublishValidation(draft, effectivePackageType),
+    [draft, effectivePackageType]
+  );
   const hasBlockingPublishErrors = publishValidation.requiredErrors.length > 0;
 
   return (
@@ -804,7 +898,13 @@ export function SimpleProductBuilder({
                           ? "ATV Configuration"
                           : step.id === "models" && effectivePackageType === "BUGGY"
                             ? "Buggy Configuration"
-                            : step.label}
+                            : step.id === "models" && effectivePackageType === "SIREY_ELEPHANTS"
+                              ? "Elephant Programs"
+                              : step.id === "models" && effectivePackageType === "AQUATHRILL"
+                                ? "Boat & Duration Options"
+                                : step.id === "models" && effectivePackageType === "TOUR_PACKAGE"
+                                  ? "Tour Options"
+                                  : step.label}
                       </span>
                     </span>
                     {hasError && (
@@ -832,7 +932,11 @@ export function SimpleProductBuilder({
             ) : (
               <>
                 {activeStep === "basic" && (
-                  <TourInfoSection data={draft} onChange={updateDraft} />
+                  <TourInfoSection
+                    data={draft}
+                    packageType={effectivePackageType}
+                    onChange={updateDraft}
+                  />
                 )}
                 {activeStep === "itinerary" && (
                   <ItinerarySection
@@ -841,12 +945,24 @@ export function SimpleProductBuilder({
                   />
                 )}
                 {activeStep === "models" && (
-                  <JetskiModelsSection
-                    packages={draft.packages}
-                    defaultCurrency={draft.pricing.currency}
-                    packageType={effectivePackageType}
-                    onChange={(packages) => updateDraft({ packages })}
-                  />
+                  effectivePackageType === "SIREY_ELEPHANTS" ? (
+                    <SireyProgramsSection
+                      config={draft.sireyElephantsConfig}
+                      onChange={(sireyElephantsConfig) => updateDraft({ sireyElephantsConfig })}
+                    />
+                  ) : effectivePackageType === "AQUATHRILL" ? (
+                    <AquaThrillBoatsSection
+                      config={draft.aquaThrillConfig}
+                      onChange={(aquaThrillConfig) => updateDraft({ aquaThrillConfig })}
+                    />
+                  ) : (
+                    <JetskiModelsSection
+                      packages={draft.packages}
+                      defaultCurrency={draft.pricing.currency}
+                      packageType={effectivePackageType}
+                      onChange={(packages) => updateDraft({ packages })}
+                    />
+                  )
                 )}
                 {activeStep === "pricing" && (
                   <PricingSection
@@ -855,6 +971,9 @@ export function SimpleProductBuilder({
                     packageType={effectivePackageType}
                     atvPricingConfig={draft.atvPricingConfig}
                     buggyPricingConfig={draft.buggyPricingConfig}
+                    sireyElephantsConfig={draft.sireyElephantsConfig}
+                    aquaThrillConfig={draft.aquaThrillConfig}
+                    tourPackagePricing={draft.tourPackagePricing}
                     onChangePricing={(patch) =>
                       updateDraft({ pricing: { ...draft.pricing, ...patch } })
                     }
@@ -880,6 +999,22 @@ export function SimpleProductBuilder({
                         },
                       })
                     }
+                    onChangeSireyConfig={(sireyElephantsConfig) =>
+                      updateDraft({ sireyElephantsConfig })
+                    }
+                    onChangeAquaThrillConfig={(aquaThrillConfig) =>
+                      updateDraft({ aquaThrillConfig })
+                    }
+                    onChangeTourPackagePricing={(tourPackagePricing) =>
+                      updateDraft({
+                        tourPackagePricing,
+                        pricing: {
+                          ...draft.pricing,
+                          basePrice: tourPackagePricing.adultPrice,
+                          discountedPrice: tourPackagePricing.discountedPrice ?? null,
+                        },
+                      })
+                    }
                   />
                 )}
                 {activeStep === "pickup" && (
@@ -887,6 +1022,14 @@ export function SimpleProductBuilder({
                     assignments={draft.pickupAssignments}
                     timeSlots={draft.timeSlots}
                     packageType={effectivePackageType}
+                    aquaThrillConfig={draft.aquaThrillConfig}
+                    tourPackagePickup={draft.tourPackagePickup}
+                    onChangeAquaThrillConfig={(aquaThrillConfig) =>
+                      updateDraft({ aquaThrillConfig })
+                    }
+                    onChangeTourPackagePickup={(tourPackagePickup) =>
+                      updateDraft({ tourPackagePickup })
+                    }
                     atvPickupSchedule={
                       effectivePackageType === "BUGGY"
                         ? draft.buggyPickupSchedule
@@ -916,6 +1059,16 @@ export function SimpleProductBuilder({
                     timeSlots={draft.timeSlots}
                     scheduleDetails={draft.scheduleDetails}
                     availability={draft.availability}
+                    packageType={effectivePackageType}
+                    sireyPrograms={draft.sireyElephantsConfig?.programs}
+                    onChangeSireyPrograms={(programs) =>
+                      updateDraft({
+                        sireyElephantsConfig: {
+                          ...(draft.sireyElephantsConfig ?? { programs: [] }),
+                          programs,
+                        },
+                      })
+                    }
                     onChangeTimeSlots={(timeSlots) => updateDraft({ timeSlots })}
                     onChangeScheduleDetails={(scheduleDetails) =>
                       updateDraft({ scheduleDetails })

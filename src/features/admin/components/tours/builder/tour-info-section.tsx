@@ -2,11 +2,21 @@
 
 import * as React from "react";
 import { Input } from "@/components/ui/input";
-import type { BuilderDraftData } from "../../../types/product-builder";
+import type { BuilderDraftData, BuilderPackageType } from "../../../types/product-builder";
 import { RichTextEditor } from "./rich-text-editor";
+
+export const PACKAGE_NAME_PLACEHOLDERS: Record<BuilderPackageType, string> = {
+  TOUR_PACKAGE: "e.g., Phi Phi Island Tour Phuket",
+  AQUATHRILL: "e.g., Self-Drive Mini Speedboat Tour Phuket",
+  JETSKI: "e.g., 7 Islands Jet Ski Safari Phuket",
+  ATV: "e.g., Phuket ATV Adventure Tour",
+  BUGGY: "e.g., Karon Jungle Buggy Tour",
+  SIREY_ELEPHANTS: "e.g., Sirey Elephant Feed and Care Experience",
+};
 
 export interface TourInfoSectionProps {
   data: BuilderDraftData;
+  packageType?: BuilderPackageType;
   onChange: (updates: Partial<BuilderDraftData>) => void;
 }
 
@@ -14,7 +24,13 @@ export interface TourInfoSectionProps {
  * Step 1: Basic Information
  * Strictly limited to Package Name (Service.name) and Description (Service.description).
  */
-export function TourInfoSection({ data, onChange }: TourInfoSectionProps) {
+export function TourInfoSection({
+  data,
+  packageType = "JETSKI",
+  onChange,
+}: TourInfoSectionProps) {
+  const namePlaceholder =
+    PACKAGE_NAME_PLACEHOLDERS[packageType] || PACKAGE_NAME_PLACEHOLDERS.JETSKI;
   return (
     <div className="space-y-6" data-testid="section-tour-info">
       <div className="space-y-1">
@@ -36,7 +52,7 @@ export function TourInfoSection({ data, onChange }: TourInfoSectionProps) {
             id="builder-tour-name"
             value={data.name}
             onChange={(e) => onChange({ name: e.target.value })}
-            placeholder="e.g., 7 Islands Jet Ski Safari Phuket"
+            placeholder={namePlaceholder}
             data-testid="input-tour-name"
             className="h-11 rounded-xl border-[#E5EAED] focus:border-[#176779] focus:ring-[#176779]/15"
           />

@@ -51,14 +51,17 @@ export function DailyScheduleSummary({
   }, [selectedDate]);
 
   return (
-    <div className="space-y-4" data-testid="daily-schedule-summary">
+    <div className="space-y-4 min-w-0" data-testid="daily-schedule-summary">
       {/* 1. Daily Summary Metric Card */}
-      <div className="rounded-2xl border border-[#E5EAED] bg-white p-4 sm:p-5 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <CalendarDays className="w-5 h-5 text-[#176779]" />
-              <h3 className="text-base sm:text-lg font-bold text-[#18282A]" data-testid="selected-date-heading">
+      <div className="rounded-2xl border border-[#E5EAED] bg-white p-4 sm:p-5 shadow-xs min-w-0 overflow-hidden">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start gap-2 min-w-0">
+              <CalendarDays className="w-5 h-5 text-[#176779] shrink-0 mt-0.5" />
+              <h3
+                className="text-base sm:text-lg font-bold text-[#18282A] leading-snug break-words min-w-0"
+                data-testid="selected-date-heading"
+              >
                 {dateFormatted || selectedDate}
               </h3>
             </div>
@@ -73,7 +76,7 @@ export function DailyScheduleSummary({
               size="sm"
               onClick={onOpenManifest}
               disabled={dateGroups.length === 0}
-              className="rounded-xl text-xs h-8.5 border-[#E5EAED] text-[#18282A] hover:bg-[#F5F8F9] shrink-0"
+              className="rounded-xl text-xs h-8.5 border-[#E5EAED] text-[#18282A] hover:bg-[#F5F8F9] shrink-0 w-full sm:w-auto"
               data-testid="print-daily-manifest-btn"
             >
               Print Daily Manifest
@@ -82,8 +85,8 @@ export function DailyScheduleSummary({
         </div>
 
         {/* Aggregate KPI counters */}
-        <div className="grid grid-cols-3 gap-3 mt-4 pt-4 border-t border-[#E5EAED]">
-          <div className="bg-[#FAFCFC] rounded-xl p-3 border border-[#E5EAED]">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-4 pt-4 border-t border-[#E5EAED]">
+          <div className="bg-[#FAFCFC] rounded-xl p-3 border border-[#E5EAED] min-w-0">
             <span className="text-[11px] font-semibold text-[#74818A] uppercase tracking-wider block">
               Total Tours
             </span>
@@ -92,7 +95,7 @@ export function DailyScheduleSummary({
             </span>
           </div>
 
-          <div className="bg-[#FAFCFC] rounded-xl p-3 border border-[#E5EAED]">
+          <div className="bg-[#FAFCFC] rounded-xl p-3 border border-[#E5EAED] min-w-0">
             <span className="text-[11px] font-semibold text-[#74818A] uppercase tracking-wider block">
               Bookings
             </span>
@@ -101,14 +104,14 @@ export function DailyScheduleSummary({
             </span>
           </div>
 
-          <div className="bg-[#FAFCFC] rounded-xl p-3 border border-[#E5EAED]">
+          <div className="bg-[#FAFCFC] rounded-xl p-3 border border-[#E5EAED] min-w-0">
             <span className="text-[11px] font-semibold text-[#74818A] uppercase tracking-wider block">
               Total Guests
             </span>
             <span className="text-lg sm:text-xl font-bold text-[#176779] mt-0.5 block" data-testid="summary-total-guests">
               {totalGuests}
             </span>
-            <span className="text-[10px] text-[#74818A] block truncate">
+            <span className="text-[10px] text-[#74818A] block break-words">
               {totalAdults}A • {totalChildren}C • {totalInfants}I
             </span>
           </div>
@@ -148,13 +151,13 @@ export function DailyScheduleSummary({
             return (
               <div
                 key={`${group.serviceId}-${group.departureTime || "none"}-${idx}`}
-                className="rounded-2xl border border-[#E5EAED] bg-white p-4 sm:p-5 shadow-xs hover:border-[#176779]/40 hover:shadow-sm transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
+                className="rounded-2xl border border-[#E5EAED] bg-white p-4 shadow-xs hover:border-[#176779]/40 hover:shadow-sm transition-all flex flex-col gap-3 min-w-0 overflow-hidden"
                 data-testid={`tour-card-${group.serviceId}`}
               >
-                {/* Left: Thumbnail & Details */}
-                <div className="flex items-start sm:items-center gap-4">
+                {/* Top: Thumbnail & Wrapping Details */}
+                <div className="flex items-start gap-3 min-w-0">
                   {/* Tour Image */}
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-[#F0F6F7] border border-[#E5EAED] overflow-hidden shrink-0 flex items-center justify-center relative">
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-[#F0F6F7] border border-[#E5EAED] overflow-hidden shrink-0 flex items-center justify-center relative">
                     {group.serviceImage ? (
                       <img
                         src={group.serviceImage}
@@ -162,28 +165,28 @@ export function DailyScheduleSummary({
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <Compass className="w-7 h-7 text-[#176779]/60" />
+                      <Compass className="w-6 h-6 text-[#176779]/60" />
                     )}
                   </div>
 
                   {/* Title, Time, and Passenger breakdown */}
-                  <div className="space-y-1 min-w-0">
+                  <div className="space-y-1.5 min-w-0 flex-1">
                     <h4
-                      className="text-sm sm:text-base font-bold text-[#18282A] truncate"
+                      className="text-sm sm:text-base font-bold text-[#18282A] leading-snug break-words"
                       data-testid={`tour-card-title-${group.serviceId}`}
                     >
                       {tourTitle}
                     </h4>
 
-                    <div className="flex items-center gap-2 flex-wrap text-xs text-[#74818A]">
-                      <span className="flex items-center gap-1 font-semibold text-[#176779] bg-[#EAF3F5] px-2 py-0.5 rounded-md border border-[#176779]/20">
+                    <div className="flex items-center gap-x-2 gap-y-1 flex-wrap text-xs text-[#74818A] min-w-0">
+                      <span className="inline-flex items-center gap-1 font-semibold text-[#176779] bg-[#EAF3F5] px-2 py-0.5 rounded-md border border-[#176779]/20 max-w-full">
                         <Clock className="w-3 h-3 shrink-0" />
-                        <span>{departureTimeDisplay}</span>
+                        <span className="break-words">{departureTimeDisplay}</span>
                       </span>
 
-                      <span className="flex items-center gap-1 font-medium text-[#18282A]">
+                      <span className="inline-flex items-center gap-1 font-medium text-[#18282A] min-w-0">
                         <Users className="w-3.5 h-3.5 text-[#176779] shrink-0" />
-                        <span>
+                        <span className="break-words">
                           {group.totalPassengers} Guests ({group.totalAdults} Adults
                           {group.totalChildren > 0 ? ` · ${group.totalChildren} Children` : ""}
                           {group.totalInfants > 0 ? ` · ${group.totalInfants} Infants` : ""})
@@ -197,8 +200,8 @@ export function DailyScheduleSummary({
                     </div>
 
                     {/* Logistics metadata: Pickups and Capacity */}
-                    <div className="flex items-center gap-3 text-xs text-[#74818A] flex-wrap pt-0.5">
-                      <span className="flex items-center gap-1">
+                    <div className="flex items-center gap-x-3 gap-y-1 text-xs text-[#74818A] flex-wrap pt-0.5 min-w-0">
+                      <span className="inline-flex items-center gap-1">
                         <MapPin className="w-3.5 h-3.5 text-[#176779] shrink-0" />
                         <span>
                           {pickupCount} Pickup {pickupCount === 1 ? "Point" : "Points"}
@@ -217,11 +220,11 @@ export function DailyScheduleSummary({
                   </div>
                 </div>
 
-                {/* Right: View Details Action */}
-                <div className="flex items-center justify-end shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-[#E5EAED]">
+                {/* Bottom: View Details Action (always inside card, right-aligned on sm+, full-width on mobile) */}
+                <div className="flex items-center justify-end pt-2.5 border-t border-[#E5EAED]">
                   <Button
                     onClick={() => onSelectTour(group)}
-                    className="bg-[#176779] hover:bg-[#135664] text-white text-xs h-9 px-4 rounded-xl shadow-xs font-semibold cursor-pointer w-full md:w-auto"
+                    className="bg-[#176779] hover:bg-[#135664] text-white text-xs h-9 px-4 rounded-xl shadow-xs font-semibold cursor-pointer w-full sm:w-auto"
                     data-testid={`view-tour-details-btn-${group.serviceId}`}
                   >
                     <span>View Details</span>

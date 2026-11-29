@@ -347,7 +347,7 @@ describe("AdminToursView component", () => {
     fireEvent.click(aquathrillOption);
 
     // Router navigates to dedicated AquaThrill creation page
-    expect(mockPush).toHaveBeenCalledWith("/dashboard/admin/tours/create-aquathrill");
+    expect(mockPush).toHaveBeenCalledWith("/dashboard/admin/tours?mode=builder&type=aquathrill");
   });
 
   it("navigates to dedicated edit page when Edit Tour is clicked", () => {
@@ -360,7 +360,7 @@ describe("AdminToursView component", () => {
     fireEvent.click(editBtn);
 
     // MOCK_TOUR is standard tour, so it routes to edit-standard
-    expect(mockPush).toHaveBeenCalledWith("/dashboard/admin/tours/edit-standard/tour-101");
+    expect(mockPush).toHaveBeenCalledWith("/dashboard/admin/tours?mode=builder&type=tour-package&serviceId=tour-101");
   });
 
   it("hides Add New Tour when the user lacks tours.create (staff without permission)", () => {

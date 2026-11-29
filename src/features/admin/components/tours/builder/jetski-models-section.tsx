@@ -21,6 +21,7 @@ export function JetskiModelsSection({
 }: JetskiModelsSectionProps) {
   const isAtv = packageType === "ATV";
   const isBuggy = packageType === "BUGGY";
+  const isTourPackage = packageType === "TOUR_PACKAGE";
   const handleAdd = () => {
     const next: BuilderOptionItem = {
       name: "",
@@ -65,14 +66,22 @@ export function JetskiModelsSection({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <h2 className="text-xl font-bold text-[#18282A]">
-            {isAtv ? "ATV Configuration" : isBuggy ? "Buggy Configuration" : "Jet Ski Models"}
+            {isAtv
+              ? "ATV Configuration"
+              : isBuggy
+                ? "Buggy Configuration"
+                : isTourPackage
+                  ? "Tour Options"
+                  : "Jet Ski Models"}
           </h2>
           <p className="text-sm text-[#74818A]">
             {isAtv
               ? "Configure ATV models, engine capacity, duration, guest capacity per ATV, and charter pricing."
               : isBuggy
                 ? "Configure Buggy models, engine capacity, duration, maximum seating capacity, and option details."
-                : "Add the Jet Ski models or package options guests can choose from. Existing option IDs are preserved on publish."}
+                : isTourPackage
+                  ? "Add configurable tour options, durations, guest capacities and selling prices."
+                  : "Add the Jet Ski models or package options guests can choose from. Existing option IDs are preserved on publish."}
           </p>
         </div>
         <Button
@@ -82,7 +91,15 @@ export function JetskiModelsSection({
           className="inline-flex items-center gap-1.5 rounded-xl bg-[#176779] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125261] cursor-pointer"
         >
           <Plus className="h-4 w-4" />
-          <span>{isAtv ? "Add ATV Option" : isBuggy ? "Add Buggy Option" : "Add Model Option"}</span>
+          <span>
+            {isAtv
+              ? "Add ATV Option"
+              : isBuggy
+                ? "Add Buggy Option"
+                : isTourPackage
+                  ? "Add Tour Option"
+                  : "Add Model Option"}
+          </span>
         </Button>
       </div>
 
@@ -93,14 +110,18 @@ export function JetskiModelsSection({
               ? "No ATV options added yet."
               : isBuggy
                 ? "No Buggy options added yet."
-                : "No Jet Ski models added yet."}
+                : isTourPackage
+                  ? "No tour options added yet."
+                  : "No Jet Ski models added yet."}
           </p>
           <p className="mt-1 text-xs text-[#74818A]">
             {isAtv
               ? "Add at least one ATV option with its model/engine capacity, duration, max guests per ATV, and charter price."
               : isBuggy
                 ? "Add at least one Buggy option with its model/engine capacity, duration, and maximum seating capacity."
-                : "Add at least one model option with its duration, passenger capacity, and selling price."}
+                : isTourPackage
+                  ? "Add configurable tour options, durations, guest capacities and selling prices."
+                  : "Add at least one model option with its duration, passenger capacity, and selling price."}
           </p>
         </div>
       ) : (
@@ -117,7 +138,8 @@ export function JetskiModelsSection({
                     {idx + 1}
                   </span>
                   <span className="text-sm font-semibold text-[#18282A]">
-                    {pkg.name.trim() || `Model Option ${idx + 1}`}
+                    {pkg.name.trim() ||
+                      (isTourPackage ? `Tour Option ${idx + 1}` : `Model Option ${idx + 1}`)}
                   </span>
                   {pkg.id && (
                     <span
@@ -172,30 +194,46 @@ export function JetskiModelsSection({
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-[#334155]">
-                    {isAtv ? "ATV Option Name" : "Option Name"} <span className="text-red-500">*</span>
+                    {isAtv
+                      ? "ATV Option Name"
+                      : isTourPackage
+                        ? "Tour Option Name"
+                        : "Option Name"}{" "}
+                    <span className="text-red-500">*</span>
                   </label>
                   <Input
                     value={pkg.name}
                     onChange={(e) => handleUpdate(idx, { name: e.target.value })}
-                    placeholder={isAtv ? "e.g., ATV 1 Hour Tour" : "e.g., Yamaha 1100 Single/Double"}
+                    placeholder={
+                      isAtv
+                        ? "e.g., ATV 1 Hour Tour"
+                        : isTourPackage
+                          ? "e.g., Full Day Join Speedboat Tour"
+                          : "e.g., Yamaha 1100 Single/Double"
+                    }
                     data-testid={`option-name-${idx}`}
                   />
                 </div>
 
-                <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-[#334155]">
-                    {isAtv ? "ATV Model / Engine Capacity" : "Jet Ski Model"}
-                  </label>
-                  <Input
-                    value={pkg.boatSize ?? ""}
-                    onChange={(e) => handleUpdate(idx, { boatSize: e.target.value })}
-                    placeholder={isAtv ? "e.g., 200cc Automatic ATV" : "e.g., Yamaha VX 1100 / Sea-Doo GTX"}
-                  />
-                </div>
+                {!isTourPackage && (
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-[#334155]">
+                      {isAtv ? "ATV Model / Engine Capacity" : "Jet Ski Model"}
+                    </label>
+                    <Input
+                      value={pkg.boatSize ?? ""}
+                      onChange={(e) => handleUpdate(idx, { boatSize: e.target.value })}
+                      placeholder={
+                        isAtv ? "e.g., 200cc Automatic ATV" : "e.g., Yamaha VX 1100 / Sea-Doo GTX"
+                      }
+                    />
+                  </div>
+                )}
 
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-[#334155]">
-                    Duration (minutes) <span className="text-red-500">*</span>
+                    {isTourPackage ? "Duration (minutes)" : "Duration (minutes)"}{" "}
+                    <span className="text-red-500">*</span>
                   </label>
                   <Input
                     type="number"
@@ -209,7 +247,7 @@ export function JetskiModelsSection({
 
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-[#334155]">
-                    Min Passengers
+                    {isTourPackage ? "Minimum Guests (optional)" : "Min Passengers"}
                   </label>
                   <Input
                     type="number"
@@ -223,7 +261,11 @@ export function JetskiModelsSection({
 
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-[#334155]">
-                    {isAtv ? "Max Guests per ATV" : "Max Capacity"}
+                    {isAtv
+                      ? "Max Guests per ATV"
+                      : isTourPackage
+                        ? "Maximum Guests (optional)"
+                        : "Max Capacity"}
                   </label>
                   <Input
                     type="number"
@@ -237,7 +279,9 @@ export function JetskiModelsSection({
 
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-[#334155]">
-                    {isAtv ? `ATV Charter Price (${pkg.currency || "THB"})` : `Selling Price (${pkg.currency || "THB"})`}{" "}
+                    {isAtv
+                      ? `ATV Charter Price (${pkg.currency || "THB"})`
+                      : `Selling Price (${pkg.currency || "THB"})`}{" "}
                     <span className="text-red-500">*</span>
                   </label>
                   <Input
@@ -251,32 +295,38 @@ export function JetskiModelsSection({
                   />
                 </div>
 
-                <div className="space-y-1">
-                  <label className="flex items-center gap-1 text-xs font-semibold text-[#74818A]">
-                    <Lock className="h-3 w-3 text-[#176779]" />
-                    <span>Internal Cost (Admin-only)</span>
-                  </label>
-                  <Input
-                    type="number"
-                    min={0}
-                    value={pkg.netPrice ?? ""}
-                    onChange={(e) =>
-                      handleUpdate(idx, {
-                        netPrice: e.target.value === "" ? null : Math.max(0, Number(e.target.value)),
-                      })
-                    }
-                    placeholder="Optional net cost"
-                  />
-                </div>
+                {!isTourPackage && (
+                  <div className="space-y-1">
+                    <label className="flex items-center gap-1 text-xs font-semibold text-[#74818A]">
+                      <Lock className="h-3 w-3 text-[#176779]" />
+                      <span>Internal Cost (Admin-only)</span>
+                    </label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={pkg.netPrice ?? ""}
+                      onChange={(e) =>
+                        handleUpdate(idx, {
+                          netPrice: e.target.value === "" ? null : Math.max(0, Number(e.target.value)),
+                        })
+                      }
+                      placeholder="Optional net cost"
+                    />
+                  </div>
+                )}
 
                 <div className="sm:col-span-2 space-y-1">
                   <label className="block text-xs font-semibold text-[#334155]">
-                    Model Specifications &amp; Rider Notes
+                    {isTourPackage ? "Option Description" : "Model Specifications & Rider Notes"}
                   </label>
                   <Input
                     value={pkg.description ?? ""}
                     onChange={(e) => handleUpdate(idx, { description: e.target.value })}
-                    placeholder="e.g., 1,049cc TR-1 High Output, great for solo or couples"
+                    placeholder={
+                      isTourPackage
+                        ? "e.g., Includes snorkeling equipment, buffet lunch, and island transfers"
+                        : "e.g., 1,049cc TR-1 High Output, great for solo or couples"
+                    }
                   />
                 </div>
               </div>
