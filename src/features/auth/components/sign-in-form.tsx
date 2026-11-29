@@ -12,6 +12,13 @@ import { useLoginMutation } from "@/features/auth/api/auth-api";
 import { useAppDispatch } from "@/store/hooks";
 import { setCredentials } from "@/features/auth/slices/auth-slice";
 import { getAuthErrorMessage } from "@/features/auth/utils/auth-error";
+import {
+  buildAuthHref,
+  clearStoredAuthRedirect,
+  getStoredAuthRedirect,
+  sanitizeInternalRedirect,
+  saveAuthRedirect,
+} from "@/features/auth/utils/auth-redirect";
 
 interface FormErrors {
   email?: string;
@@ -89,13 +96,12 @@ export function SignInForm() {
         targetRoute = "/dashboard";
       }
 
-      const redirectParam =
-        searchParams.get("redirect") || searchParams.get("next");
-      if (
-        redirectParam &&
-        redirectParam.startsWith("/") &&
-        !redirectParam.startsWith("//")
-      ) {
+      const rawRedirect =
+        searchParams.get("redirect") ||
+        searchParams.get("next") ||
+        getStoredAuthRedirect();
+      const redirectParam = sanitizeInternalRedirect(rawRedirect);
+      if (redirectParam) {
         // A ?redirect= parameter is honored only when it points inside the
         // role's own portal prefix. Anything else snaps back to the portal root.
         const portalPrefix =
@@ -129,6 +135,7 @@ export function SignInForm() {
         }
       }
 
+      clearStoredAuthRedirect();
       router.push(targetRoute);
     } catch (err: unknown) {
       setErrors({
@@ -265,7 +272,17 @@ export function SignInForm() {
       <p className="mt-6 text-center text-xs sm:text-sm text-muted-foreground">
         Don&apos;t have an account?{" "}
         <Link
-          href="/sign-up"
+          href={buildAuthHref(
+            "/sign-up",
+            searchParams.get("redirect") ||
+              searchParams.get("next") ||
+              getStoredAuthRedirect()
+          )}
+          onClick={() => {
+            saveAuthRedirect(
+              searchParams.get("redirect") || searchParams.get("next")
+            );
+          }}
           className="font-semibold text-primary hover:text-primary-dark transition-colors focus-visible:outline-none focus-visible:underline"
         >
           Sign up

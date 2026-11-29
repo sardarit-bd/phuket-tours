@@ -41,3 +41,29 @@ export function formatTourDuration(
 
   return raw;
 }
+
+/**
+ * Resolves a tour's display duration strictly from actual saved data:
+ * 1. Explicit `tour.duration` (formatted via `formatTourDuration`)
+ * 2. Active package `durationMinutes` (if present and > 0)
+ * Returns "" when no duration exists — never fabricates a placeholder.
+ */
+export function resolveTourDuration(tour: {
+  duration?: string | null;
+  durationCategory?: string | null;
+  packages?: Array<{ durationMinutes?: number | null; isActive?: boolean }> | null;
+}): string {
+  const formatted = formatTourDuration(tour.duration, tour.durationCategory);
+  if (formatted) return formatted;
+
+  const pkgs = Array.isArray(tour.packages) ? tour.packages : [];
+  const activePkg = pkgs.find((p) => p.isActive !== false && Number(p.durationMinutes) > 0) ?? pkgs.find((p) => Number(p.durationMinutes) > 0);
+  const mins = Number(activePkg?.durationMinutes);
+  if (!Number.isFinite(mins) || mins <= 0) return "";
+
+  if (mins >= 60 && mins % 60 === 0) {
+    const hrs = mins / 60;
+    return `${hrs} ${hrs === 1 ? "Hour" : "Hours"}`;
+  }
+  return `${mins} Minutes`;
+}

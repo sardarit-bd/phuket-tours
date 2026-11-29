@@ -12,6 +12,14 @@ import { useRegisterMutation } from "@/features/auth/api/auth-api";
 import { useAppDispatch } from "@/store/hooks";
 import { setCredentials } from "@/features/auth/slices/auth-slice";
 import { getAuthErrorMessage } from "@/features/auth/utils/auth-error";
+import {
+  buildAuthHref,
+  clearStoredAuthRedirect,
+  getStoredAuthRedirect,
+  isCustomerAllowedRedirect,
+  sanitizeInternalRedirect,
+  saveAuthRedirect,
+} from "@/features/auth/utils/auth-redirect";
 
 interface FormErrors {
   fullName?: string;
@@ -84,17 +92,17 @@ export function SignUpForm() {
       dispatch(setCredentials(response.data));
       setSuccessMessage("Account created successfully! Redirecting...");
 
-      const redirectParam =
-        searchParams?.get("redirect") || searchParams?.get("next");
-      const isSafeRedirect =
-        redirectParam &&
-        redirectParam.startsWith("/") &&
-        !redirectParam.startsWith("//") &&
-        !redirectParam.startsWith("/dashboard/admin") &&
-        !redirectParam.startsWith("/dashboard/staff") &&
-        !redirectParam.startsWith("/dashboard/agent");
+      const rawRedirect =
+        searchParams?.get("redirect") ||
+        searchParams?.get("next") ||
+        getStoredAuthRedirect();
+      const safeRedirect = sanitizeInternalRedirect(rawRedirect);
+      const isSafeRedirect = Boolean(
+        safeRedirect && isCustomerAllowedRedirect(safeRedirect)
+      );
 
-      router.push(isSafeRedirect ? redirectParam : "/dashboard");
+      clearStoredAuthRedirect();
+      router.push(isSafeRedirect && safeRedirect ? safeRedirect : "/dashboard");
     } catch (err: unknown) {
       setErrors({
         general: getAuthErrorMessage(err),
@@ -250,7 +258,17 @@ export function SignUpForm() {
       <p className="mt-6 text-center text-xs sm:text-sm text-muted-foreground">
         Already have an account?{" "}
         <Link
-          href="/sign-in"
+          href={buildAuthHref(
+            "/sign-in",
+            searchParams?.get("redirect") ||
+              searchParams?.get("next") ||
+              getStoredAuthRedirect()
+          )}
+          onClick={() => {
+            saveAuthRedirect(
+              searchParams?.get("redirect") || searchParams?.get("next")
+            );
+          }}
           className="font-semibold text-primary hover:text-primary-dark transition-colors focus-visible:outline-none focus-visible:underline"
         >
           Sign in

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Clock, Users, Check, ArrowRight, CalendarCheck, Ship, Waves, HeartHandshake } from "lucide-react";
 import { formatPrice, cn } from "@/lib/utils";
 import type { Tour, TourPricingTier, TourPackageItem } from "@/features/tours/types/tour";
-import { formatTourDuration } from "@/features/tours/utils/format-tour-duration";
+import { resolveTourDuration } from "@/features/tours/utils/format-tour-duration";
 import { useAppSelector } from "@/store/hooks";
 import { selectIsAuthenticated } from "@/features/auth/slices/auth-slice";
 import { useAffiliateReferral } from "@/features/affiliate/hooks/use-affiliate-referral";
@@ -128,24 +128,46 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
       </Link>
 
       {/* Quick facts */}
-      <div className="mt-5 space-y-2.5 border-t border-[#EEF2F3] pt-4">
-        <div className="flex items-center gap-2 text-xs text-[#5C6C6E]">
-          <Clock className="h-3.5 w-3.5 shrink-0 text-[#8A9A9C]" />
-          <span>{formatTourDuration(tour.duration, tour.durationCategory)}</span>
-        </div>
-        {tour.groupSize && (
-          <div className="flex items-center gap-2 text-xs text-[#5C6C6E]">
-            <Users className="h-3.5 w-3.5 shrink-0 text-[#8A9A9C]" />
-            <span>Up to {tour.groupSize} guests</span>
+      {(() => {
+        const durationLabel = resolveTourDuration(tour);
+        const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+        const availabilityLabel = tour.scheduleDetails?.isDaily
+          ? "Available daily"
+          : Array.isArray(tour.scheduleDetails?.daysOfWeek) &&
+              tour.scheduleDetails.daysOfWeek.length > 0
+            ? `Available ${tour.scheduleDetails.daysOfWeek
+                .map((d) => dayNames[d])
+                .filter(Boolean)
+                .join(", ")}`
+            : "";
+
+        if (!durationLabel && !tour.groupSize && !availabilityLabel) {
+          return null;
+        }
+
+        return (
+          <div className="mt-5 space-y-2.5 border-t border-[#EEF2F3] pt-4">
+            {durationLabel && (
+              <div className="flex items-center gap-2 text-xs text-[#5C6C6E]">
+                <Clock className="h-3.5 w-3.5 shrink-0 text-[#8A9A9C]" />
+                <span>{durationLabel}</span>
+              </div>
+            )}
+            {tour.groupSize && (
+              <div className="flex items-center gap-2 text-xs text-[#5C6C6E]">
+                <Users className="h-3.5 w-3.5 shrink-0 text-[#8A9A9C]" />
+                <span>Up to {tour.groupSize} guests</span>
+              </div>
+            )}
+            {availabilityLabel && (
+              <div className="flex items-center gap-2 text-xs text-[#5C6C6E]">
+                <CalendarCheck className="h-3.5 w-3.5 shrink-0 text-[#8A9A9C]" />
+                <span>{availabilityLabel}</span>
+              </div>
+            )}
           </div>
-        )}
-        {tour.scheduleDetails?.isDaily && (
-          <div className="flex items-center gap-2 text-xs text-[#5C6C6E]">
-            <CalendarCheck className="h-3.5 w-3.5 shrink-0 text-[#8A9A9C]" />
-            <span>Available daily</span>
-          </div>
-        )}
-      </div>
+        );
+      })()}
 
       {/* Speedboat / Charter / Jet Ski / Elephant packages list */}
       {packages.length > 0 && (() => {

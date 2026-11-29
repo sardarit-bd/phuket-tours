@@ -31,6 +31,7 @@ import {
   selectIsAuthInitialized,
 } from "@/features/auth/slices/auth-slice";
 import { useGetTourByIdQuery } from "@/features/tours/api/tours-api";
+import { resolveTourDuration } from "@/features/tours/utils/format-tour-duration";
 import {
   useCreateCustomerBookingMutation,
   useCreateGuestBookingMutation,
@@ -1971,10 +1972,16 @@ function CheckoutContent() {
                         <span>{tour.destination}</span>
                       </span>
                     )}
-                    <span className="flex items-center gap-1">
-                      <Clock className="h-3 w-3 text-[#176779]" />
-                      <span>{tour.duration}</span>
-                    </span>
+                    {(() => {
+                      const durationLabel = resolveTourDuration(tour);
+                      if (!durationLabel) return null;
+                      return (
+                        <span className="flex items-center gap-1">
+                          <Clock className="h-3 w-3 text-[#176779]" />
+                          <span>{durationLabel}</span>
+                        </span>
+                      );
+                    })()}
                   </div>
                 </div>
               </div>

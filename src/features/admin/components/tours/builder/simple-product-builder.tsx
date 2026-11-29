@@ -324,6 +324,7 @@ export function SimpleProductBuilder({
   const loadedServiceIdRef = React.useRef<string | undefined>(undefined);
   const draftMutationSeqRef = React.useRef<number>(0);
   const isSavingRef = React.useRef<boolean>(false);
+  const isPublishingRef = React.useRef<boolean>(false);
   const inFlightSavePromiseRef = React.useRef<Promise<unknown> | null>(null);
 
   React.useEffect(() => {
@@ -476,7 +477,7 @@ export function SimpleProductBuilder({
   };
 
   const handleConfirmPublish = async () => {
-    if (saveState === "conflict") return;
+    if (saveState === "conflict" || isPublishingRef.current) return;
 
     const { requiredErrors } = getPublishValidation(draft, effectivePackageType);
     if (requiredErrors.length > 0) {
@@ -488,6 +489,7 @@ export function SimpleProductBuilder({
       return;
     }
 
+    isPublishingRef.current = true;
     try {
       setErrorMessage(null);
       setStatusMessage(null);
@@ -514,9 +516,13 @@ export function SimpleProductBuilder({
 
       setIsPublishConfirmOpen(false);
       setRevisionId(undefined);
-      await refetchService();
-      await loadRevisionForService(activeServiceId);
       setStatusMessage("Package published successfully.");
+      if (onClose) {
+        onClose();
+      } else {
+        await refetchService();
+        await loadRevisionForService(activeServiceId);
+      }
     } catch (err: unknown) {
       if (isConflictError(err)) {
         setIsPublishConfirmOpen(false);
@@ -532,6 +538,8 @@ export function SimpleProductBuilder({
           apiMsg || "Failed to publish package. Please check required fields and try again."
         );
       }
+    } finally {
+      isPublishingRef.current = false;
     }
   };
 
