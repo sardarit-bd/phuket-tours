@@ -609,6 +609,125 @@ export function StaffBookingDetailsDialog({
                     </div>
                   </div>
 
+                  {/* Historical ATV Pricing Snapshot (if present) */}
+                  {(() => {
+                    const snap = (
+                      booking as {
+                        metadata?: {
+                          atvPricingSnapshot?: {
+                            currency?: string;
+                            atvQuantity: number;
+                            atvCharterPrice: number;
+                            adultQuantity: number;
+                            adultPrice: number;
+                            childQuantity: number;
+                            childPrice: number;
+                            atvSubtotal: number;
+                            adultSubtotal: number;
+                            childSubtotal: number;
+                            subtotal: number;
+                          };
+                        };
+                      }
+                    )?.metadata?.atvPricingSnapshot;
+                    if (!snap) return null;
+                    const cur = snap.currency || booking.currency || "THB";
+                    return (
+                      <div
+                        data-testid="staff-atv-pricing-snapshot"
+                        className="rounded-lg bg-white p-2.5 border border-[#E5EAED] space-y-1 text-xs"
+                      >
+                        <span className="text-[10px] uppercase font-bold text-[#176779] tracking-wider block">
+                          ATV Booking Breakdown ({snap.atvQuantity} ATV)
+                        </span>
+                        <div className="flex justify-between">
+                          <span className="text-[#74818A]">
+                            ATV Charter ({snap.atvQuantity} × {formatReportMoney(snap.atvCharterPrice, cur)})
+                          </span>
+                          <span className="font-semibold text-[#18282A]">
+                            {formatReportMoney(snap.atvSubtotal, cur)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-[#74818A]">
+                            Adults ({snap.adultQuantity} × {formatReportMoney(snap.adultPrice, cur)})
+                          </span>
+                          <span className="font-semibold text-[#18282A]">
+                            {formatReportMoney(snap.adultSubtotal, cur)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-[#74818A]">
+                            Children ({snap.childQuantity} × {formatReportMoney(snap.childPrice, cur)})
+                          </span>
+                          <span className="font-semibold text-[#18282A]">
+                            {formatReportMoney(snap.childSubtotal, cur)}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Historical Buggy Pricing Snapshot (if present) */}
+                  {(() => {
+                    const snap = (
+                      booking as {
+                        metadata?: {
+                          buggyPricingSnapshot?: {
+                            currency?: string;
+                            buggyQuantity: number;
+                            riderQuantity: number;
+                            riderPrice: number;
+                            adultPassengerQuantity: number;
+                            adultPassengerPrice: number;
+                            childPassengerQuantity: number;
+                            childPassengerPrice: number;
+                            riderSubtotal: number;
+                            adultPassengerSubtotal: number;
+                            childPassengerSubtotal: number;
+                            subtotal: number;
+                          };
+                        };
+                      }
+                    )?.metadata?.buggyPricingSnapshot;
+                    if (!snap) return null;
+                    const cur = snap.currency || booking.currency || "THB";
+                    return (
+                      <div
+                        data-testid="staff-buggy-pricing-snapshot"
+                        className="rounded-lg bg-white p-2.5 border border-[#E5EAED] space-y-1 text-xs"
+                      >
+                        <span className="text-[10px] uppercase font-bold text-[#176779] tracking-wider block">
+                          Buggy Booking Breakdown ({snap.buggyQuantity} Buggy)
+                        </span>
+                        <div className="flex justify-between">
+                          <span className="text-[#74818A]">
+                            Riders ({snap.riderQuantity} × {formatReportMoney(snap.riderPrice, cur)})
+                          </span>
+                          <span className="font-semibold text-[#18282A]">
+                            {formatReportMoney(snap.riderSubtotal, cur)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-[#74818A]">
+                            Adult Passengers ({snap.adultPassengerQuantity} × {formatReportMoney(snap.adultPassengerPrice, cur)})
+                          </span>
+                          <span className="font-semibold text-[#18282A]">
+                            {formatReportMoney(snap.adultPassengerSubtotal, cur)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-[#74818A]">
+                            Child Passengers ({snap.childPassengerQuantity} × {formatReportMoney(snap.childPassengerPrice, cur)})
+                          </span>
+                          <span className="font-semibold text-[#18282A]">
+                            {formatReportMoney(snap.childPassengerSubtotal, cur)}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
                   {/* Admin Approved Discount */}
                   <div className="rounded-lg bg-white p-2.5 border border-emerald-200 space-y-1" data-testid="detail-approved-discount-box">
                     <span className="text-[10px] uppercase font-bold text-emerald-800 tracking-wider block">

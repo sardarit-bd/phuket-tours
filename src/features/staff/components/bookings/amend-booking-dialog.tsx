@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { SingleDatePicker } from "@/components/ui/single-date-picker";
 import { CustomSelect, type SelectOption } from "@/components/ui/custom-select";
 import {
   useAmendStaffBookingMutation,
@@ -936,11 +937,11 @@ export function AmendBookingDialog({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="text-[11px] font-semibold text-[#18282A] block mb-1.5">Travel Date</label>
-              <input
-                type="date"
+              <SingleDatePicker
                 value={travelDate}
-                onChange={(e) => setTravelDate(e.target.value)}
-                className="w-full h-9 text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 text-[#18282A] focus:border-[#176779] focus:outline-none"
+                onChange={(nextDate) => setTravelDate(nextDate)}
+                placeholder="Select travel date"
+                triggerClassName="h-9 text-xs rounded-lg border-[#CCD7DC] bg-white"
                 data-testid="edit-travel-date-input"
               />
             </div>
@@ -1078,19 +1079,22 @@ export function AmendBookingDialog({
               <label className="text-[11px] font-semibold text-[#18282A] block mb-1.5">
                 Pickup Zone
               </label>
-              <select
+              <CustomSelect
+                size="sm"
+                searchable
+                searchPlaceholder="Search pickup zone..."
                 value={selectedPickupZoneId}
-                onChange={(e) => setSelectedPickupZoneId(e.target.value)}
-                className="w-full h-9 text-xs rounded-lg border border-[#CCD7DC] bg-white px-3 text-[#18282A] focus:border-[#176779] focus:outline-none"
+                onChange={(nextVal) => setSelectedPickupZoneId(String(nextVal))}
+                options={[
+                  { value: "", label: "No Zone / Direct Pier Arrival" },
+                  ...pickupZones.map((z) => ({
+                    value: z.id,
+                    label: `${z.zoneName} (Surcharge: ${formatReportMoney(z.surchargeAmount, "THB")})`,
+                  })),
+                ]}
+                triggerClassName="h-9 text-xs rounded-lg border-[#CCD7DC] bg-white"
                 data-testid="edit-pickup-zone-select"
-              >
-                <option value="">No Zone / Direct Pier Arrival</option>
-                {pickupZones.map((z) => (
-                  <option key={z.id} value={z.id}>
-                    {z.zoneName} (Surcharge: {formatReportMoney(z.surchargeAmount, "THB")})
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           )}
 

@@ -174,7 +174,34 @@ function CheckoutContent() {
     )
   );
   const isAtvTour = Boolean(isPackageTour && (editorType === "ATV" || /\batv\b/i.test(tour?.title || "")));
+  const atvPricingConfig = (
+    (tour as { metadata?: { atvPricingConfig?: { atvCharterPrice?: number; adultPrice?: number; childPrice?: number } } } | undefined)?.metadata?.atvPricingConfig ?? null
+  );
+  const isAtvWithPricing = Boolean(
+    isAtvTour &&
+      atvPricingConfig &&
+      ((atvPricingConfig.atvCharterPrice ?? 0) > 0 ||
+        (atvPricingConfig.adultPrice ?? 0) > 0 ||
+        (atvPricingConfig.childPrice ?? 0) > 0)
+  );
+  const [atvQuantity, setAtvQuantity] = useState<number>(1);
+  const [atvAdults, setAtvAdults] = useState<number>(1);
+  const [atvChildren, setAtvChildren] = useState<number>(0);
   const isBuggyTour = Boolean(isPackageTour && (editorType === "BUGGY" || /\bbuggy\b/i.test(tour?.title || "")));
+  const buggyPricingConfig = (
+    (tour as { metadata?: { buggyPricingConfig?: { riderPrice?: number; adultPassengerPrice?: number; childPassengerPrice?: number } } } | undefined)?.metadata?.buggyPricingConfig ?? null
+  );
+  const isBuggyWithPricing = Boolean(
+    isBuggyTour &&
+      buggyPricingConfig &&
+      ((buggyPricingConfig.riderPrice ?? 0) > 0 ||
+        (buggyPricingConfig.adultPassengerPrice ?? 0) > 0 ||
+        (buggyPricingConfig.childPassengerPrice ?? 0) > 0)
+  );
+  const [buggyQuantity, setBuggyQuantity] = useState<number>(1);
+  const [buggyRiders, setBuggyRiders] = useState<number>(1);
+  const [buggyAdultPassengers, setBuggyAdultPassengers] = useState<number>(0);
+  const [buggyChildPassengers, setBuggyChildPassengers] = useState<number>(0);
   const isJetskiTour = Boolean(
     isPackageTour &&
     editorType !== "AQUATHRILL" &&
@@ -1294,6 +1321,312 @@ function CheckoutContent() {
                     </div>
                   </div>
                   )}
+                </div>
+              );
+            })()}
+
+            {/* ATV Dedicated Checkout Card */}
+            {isAtvWithPricing && atvPricingConfig && (() => {
+              const activePkg =
+                tour?.packages?.find((p) => p.id === selectedPackageId) ||
+                tour?.packages?.find((p) => p.isActive) ||
+                tour?.packages?.[0];
+              const maxPerAtv = Math.max(1, Number(activePkg?.maxCapacity ?? 2));
+              const maxPassengers = atvQuantity * maxPerAtv;
+              const totalPassengers = atvAdults + atvChildren;
+              const isOverCapacity = totalPassengers > maxPassengers;
+              const atvCharterPrice = Number(atvPricingConfig.atvCharterPrice ?? 0);
+              const adultPrice = Number(atvPricingConfig.adultPrice ?? 0);
+              const childPrice = Number(atvPricingConfig.childPrice ?? 0);
+              const atvTotal =
+                atvQuantity * atvCharterPrice +
+                atvAdults * adultPrice +
+                atvChildren * childPrice;
+
+              return (
+                <div
+                  className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-4"
+                  data-testid="atv-checkout-section"
+                >
+                  <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
+                    <div>
+                      <h2 className="font-outfit text-base font-bold text-[#18282A]">
+                        ATV Configuration &amp; Guests
+                      </h2>
+                      {activePkg && (
+                        <p className="text-xs text-[#74818A] mt-0.5">
+                          {activePkg.name} • {activePkg.durationMinutes} min • Max {maxPerAtv} Pax per ATV
+                        </p>
+                      )}
+                    </div>
+                    <span className="text-xs font-semibold text-[#176779] bg-[#E8F6F8] px-2.5 py-1 rounded-full">
+                      {totalPassengers} / {maxPassengers} guests
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {[
+                      {
+                        label: "ATV Quantity",
+                        sub: `${formatPrice(atvCharterPrice, currency)} / ATV`,
+                        value: atvQuantity,
+                        min: 1,
+                        max: 20,
+                        testId: "atv-qty",
+                        onChange: (next: number) => {
+                          setAtvQuantity(next);
+                          setPackageQuantity(next);
+                        },
+                      },
+                      {
+                        label: "Adult Quantity",
+                        sub: `${formatPrice(adultPrice, currency)} / Adult`,
+                        value: atvAdults,
+                        min: 0,
+                        max: Math.max(0, maxPassengers - atvChildren),
+                        testId: "atv-adults",
+                        onChange: (next: number) => {
+                          setAtvAdults(next);
+                          setAdults(Math.max(1, next));
+                        },
+                      },
+                      {
+                        label: "Child Quantity",
+                        sub: `${formatPrice(childPrice, currency)} / Child`,
+                        value: atvChildren,
+                        min: 0,
+                        max: Math.max(0, maxPassengers - atvAdults),
+                        testId: "atv-children",
+                        onChange: (next: number) => {
+                          setAtvChildren(next);
+                          setChildren(next);
+                        },
+                      },
+                    ].map((row) => (
+                      <div
+                        key={row.testId}
+                        className="flex items-center justify-between rounded-xl border border-[#E5EAED] bg-[#F8FAFC] p-3"
+                      >
+                        <div>
+                          <span className="text-xs font-bold text-[#18282A] block">{row.label}</span>
+                          <span className="text-[11px] text-[#74818A]">{row.sub}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={row.value <= row.min}
+                            onClick={() => row.onChange(Math.max(row.min, row.value - 1))}
+                            data-testid={`${row.testId}-dec`}
+                            className="h-8 w-8 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs disabled:opacity-40 cursor-pointer"
+                          >
+                            -
+                          </button>
+                          <span
+                            className="text-sm font-bold text-[#18282A] min-w-[24px] text-center"
+                            data-testid={`${row.testId}-count`}
+                          >
+                            {row.value}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={row.value >= row.max}
+                            onClick={() => row.onChange(Math.min(row.max, row.value + 1))}
+                            data-testid={`${row.testId}-inc`}
+                            className="h-8 w-8 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs disabled:opacity-40 cursor-pointer"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {isOverCapacity && (
+                    <p className="text-xs font-semibold text-rose-600" data-testid="atv-capacity-error">
+                      Maximum {maxPassengers} passengers allowed for {atvQuantity} ATV unit(s) (max {maxPerAtv} per ATV).
+                    </p>
+                  )}
+
+                  <div className="rounded-xl bg-[#F8FAFC] border border-[#E5EAED] p-3 text-xs space-y-1">
+                    <div className="flex justify-between">
+                      <span>ATV Charter ({atvQuantity} × {formatPrice(atvCharterPrice, currency)})</span>
+                      <span className="font-semibold">{formatPrice(atvQuantity * atvCharterPrice, currency)}</span>
+                    </div>
+                    {atvAdults > 0 && (
+                      <div className="flex justify-between">
+                        <span>Adults ({atvAdults} × {formatPrice(adultPrice, currency)})</span>
+                        <span className="font-semibold">{formatPrice(atvAdults * adultPrice, currency)}</span>
+                      </div>
+                    )}
+                    {atvChildren > 0 && (
+                      <div className="flex justify-between">
+                        <span>Children ({atvChildren} × {formatPrice(childPrice, currency)})</span>
+                        <span className="font-semibold">{formatPrice(atvChildren * childPrice, currency)}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between border-t border-[#E5EAED] pt-1.5 font-bold text-[#176779]">
+                      <span>Estimated ATV Total (verified by server)</span>
+                      <span data-testid="atv-estimated-total">{formatPrice(atvTotal, currency)}</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Buggy Separate Pricing & Occupancy Checkout Card */}
+            {isBuggyWithPricing && buggyPricingConfig && (() => {
+              const activePkg =
+                tour?.packages?.find((p) => p.id === selectedPackageId) ||
+                tour?.packages?.find((p) => p.isActive) ||
+                tour?.packages?.[0];
+              const maxPerBuggy = Math.max(1, Number(activePkg?.maxCapacity ?? 2));
+              const maxOccupants = buggyQuantity * maxPerBuggy;
+              const totalOccupants = buggyRiders + buggyAdultPassengers + buggyChildPassengers;
+              const riderPrice = Number(buggyPricingConfig.riderPrice ?? 0);
+              const adultPassengerPrice = Number(buggyPricingConfig.adultPassengerPrice ?? 0);
+              const childPassengerPrice = Number(buggyPricingConfig.childPassengerPrice ?? 0);
+              const buggyTotal =
+                buggyRiders * riderPrice +
+                buggyAdultPassengers * adultPassengerPrice +
+                buggyChildPassengers * childPassengerPrice;
+
+              return (
+                <div
+                  className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-4"
+                  data-testid="buggy-checkout-section"
+                >
+                  <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
+                    <div>
+                      <h2 className="font-outfit text-base font-bold text-[#18282A]">
+                        Buggy Configuration &amp; Occupants
+                      </h2>
+                      {activePkg && (
+                        <p className="text-xs text-[#74818A] mt-0.5">
+                          {activePkg.name} • {activePkg.durationMinutes} min • Max {maxPerBuggy} per Buggy
+                        </p>
+                      )}
+                    </div>
+                    <span className="text-xs font-semibold text-[#176779] bg-[#E8F6F8] px-2.5 py-1 rounded-full">
+                      {totalOccupants} / {maxOccupants} seats
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {[
+                      {
+                        label: "Number of Buggies",
+                        sub: `Max ${maxPerBuggy} occupants per Buggy`,
+                        value: buggyQuantity,
+                        min: 1,
+                        max: 20,
+                        testId: "buggy-qty",
+                        onChange: (next: number) => {
+                          setBuggyQuantity(next);
+                          setPackageQuantity(next);
+                        },
+                      },
+                      {
+                        label: "Number of Riders",
+                        sub: `${formatPrice(riderPrice, currency)} / Rider (optional — can be 0)`,
+                        value: buggyRiders,
+                        min: 0,
+                        max: Math.max(0, maxOccupants - buggyAdultPassengers - buggyChildPassengers),
+                        testId: "buggy-riders",
+                        onChange: setBuggyRiders,
+                      },
+                      {
+                        label: "Number of Adult Passengers",
+                        sub: `${formatPrice(adultPassengerPrice, currency)} / Adult Passenger`,
+                        value: buggyAdultPassengers,
+                        min: 0,
+                        max: Math.max(0, maxOccupants - buggyRiders - buggyChildPassengers),
+                        testId: "buggy-adult-passengers",
+                        onChange: (next: number) => {
+                          setBuggyAdultPassengers(next);
+                          setAdults(Math.max(1, next));
+                        },
+                      },
+                      {
+                        label: "Number of Child Passengers",
+                        sub: `${formatPrice(childPassengerPrice, currency)} / Child Passenger`,
+                        value: buggyChildPassengers,
+                        min: 0,
+                        max: Math.max(0, maxOccupants - buggyRiders - buggyAdultPassengers),
+                        testId: "buggy-child-passengers",
+                        onChange: (next: number) => {
+                          setBuggyChildPassengers(next);
+                          setChildren(next);
+                        },
+                      },
+                    ].map((row) => (
+                      <div
+                        key={row.testId}
+                        className="flex items-center justify-between rounded-xl border border-[#E5EAED] bg-[#F8FAFC] p-3"
+                      >
+                        <div>
+                          <span className="text-xs font-bold text-[#18282A] block">{row.label}</span>
+                          <span className="text-[11px] text-[#74818A]">{row.sub}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={row.value <= row.min}
+                            onClick={() => row.onChange(Math.max(row.min, row.value - 1))}
+                            data-testid={`${row.testId}-dec`}
+                            className="h-8 w-8 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs disabled:opacity-40 cursor-pointer"
+                          >
+                            -
+                          </button>
+                          <span
+                            className="text-sm font-bold text-[#18282A] min-w-[24px] text-center"
+                            data-testid={`${row.testId}-count`}
+                          >
+                            {row.value}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={row.value >= row.max}
+                            onClick={() => row.onChange(Math.min(row.max, row.value + 1))}
+                            data-testid={`${row.testId}-inc`}
+                            className="h-8 w-8 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs disabled:opacity-40 cursor-pointer"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {totalOccupants < 1 && (
+                    <p className="text-xs font-semibold text-rose-600">
+                      Please select at least 1 occupant (rider or passenger).
+                    </p>
+                  )}
+
+                  <div className="rounded-xl bg-[#F8FAFC] border border-[#E5EAED] p-3 text-xs space-y-1">
+                    {buggyRiders > 0 && (
+                      <div className="flex justify-between">
+                        <span>Riders ({buggyRiders} × {formatPrice(riderPrice, currency)})</span>
+                        <span className="font-semibold">{formatPrice(buggyRiders * riderPrice, currency)}</span>
+                      </div>
+                    )}
+                    {buggyAdultPassengers > 0 && (
+                      <div className="flex justify-between">
+                        <span>Adult Passengers ({buggyAdultPassengers} × {formatPrice(adultPassengerPrice, currency)})</span>
+                        <span className="font-semibold">{formatPrice(buggyAdultPassengers * adultPassengerPrice, currency)}</span>
+                      </div>
+                    )}
+                    {buggyChildPassengers > 0 && (
+                      <div className="flex justify-between">
+                        <span>Child Passengers ({buggyChildPassengers} × {formatPrice(childPassengerPrice, currency)})</span>
+                        <span className="font-semibold">{formatPrice(buggyChildPassengers * childPassengerPrice, currency)}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between border-t border-[#E5EAED] pt-1.5 font-bold text-[#176779]">
+                      <span>Estimated Buggy Total (verified by server)</span>
+                      <span data-testid="buggy-estimated-total">{formatPrice(buggyTotal, currency)}</span>
+                    </div>
+                  </div>
                 </div>
               );
             })()}
