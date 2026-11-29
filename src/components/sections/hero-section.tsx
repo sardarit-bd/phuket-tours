@@ -7,22 +7,24 @@ import { Container } from "@/components/layout/container";
 
 export function HeroSection() {
   return (
-    <section className="relative w-full overflow-hidden min-h-[500px] sm:min-h-[560px] md:min-h-[620px] lg:min-h-hero flex flex-col justify-start lg:justify-center">
+    <section className="relative w-full overflow-hidden min-h-0 md:min-h-[620px] lg:min-h-hero flex flex-col justify-center md:justify-start lg:justify-center">
       {/* Full-bleed Phuket Tropical Beach Background with mobile-tuned crop */}
       <Image
         src="/images/hero/hero-img.jpg"
         alt="Tropical beach in Phuket with turquoise sea and longtail boats"
         fill
         priority
-        className="object-cover object-[58%_bottom] sm:object-[60%_bottom] md:object-[62%_center] lg:object-center"
+        className="object-cover object-center md:object-[62%_center] lg:object-center"
         sizes="100vw"
       />
 
       {/* Subtle, low-opacity left-side gradient to preserve natural bright photo colors */}
       <div className="absolute inset-0 bg-gradient-to-r from-black/30 via-black/15 to-transparent pointer-events-none" />
+      {/* Subtle mobile-only vertical scrim for text legibility on compact hero */}
+      <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/15 to-black/30 pointer-events-none md:hidden" />
 
-      {/* Hero Content Constrained by Shared Container with upper-middle mobile placement */}
-      <Container className="max-w-[1320px] lg:px-0 relative z-10 pt-8 pb-14 sm:pt-10 sm:pb-16 md:pt-12 md:pb-20 lg:py-24">
+      {/* Hero Content Constrained by Shared Container with balanced mobile spacing */}
+      <Container className="max-w-[1320px] lg:px-0 relative z-10 pt-14 pb-14 sm:pt-16 sm:pb-16 md:pt-12 md:pb-20 lg:py-24">
         {/* Content Frame close to Figma frame */}
         <div className="max-w-[820px]">
           {/* Outlined Badge with Compact Responsive Spacing */}

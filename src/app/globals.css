@@ -115,6 +115,10 @@
   --radius-card: 0.75rem;
   --radius-button: 999px;
   --radius: 0.75rem;
+
+  /* Centralized Typography Letter-Spacing System */
+  --tracking-default: 1px;
+  --tracking-prose: 0.4px;
 }
 
 .dark {
@@ -152,8 +156,16 @@
   body {
     @apply bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary;
     font-feature-settings: "rlig" 1, "calt" 1;
+    letter-spacing: var(--tracking-default);
   }
   h1, h2, h3, h4, h5, h6 {
-    @apply tracking-tight font-semibold text-foreground;
+    @apply font-semibold text-foreground;
+    letter-spacing: var(--tracking-default);
+  }
+  a, button, input, select, textarea, label, nav, footer {
+    letter-spacing: var(--tracking-default);
+  }
+  p, li {
+    letter-spacing: var(--tracking-prose);
   }
 }
