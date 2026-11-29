@@ -36,7 +36,18 @@ export default function TourDetailsPage() {
     skip: !tourId,
   });
 
+  const [selectedImageIndex, setSelectedImageIndex] = React.useState<number>(0);
   const [lightboxIndex, setLightboxIndex] = React.useState<number | undefined>(undefined);
+
+  React.useEffect(() => {
+    if (!tour) return;
+    if (tour.featuredImage && tour.images.length > 0) {
+      const idx = tour.images.indexOf(tour.featuredImage);
+      setSelectedImageIndex(idx >= 0 ? idx : 0);
+    } else {
+      setSelectedImageIndex(0);
+    }
+  }, [tour?.id, tour?.featuredImage, tour?.images]);
   const [activeTab, setActiveTab] = React.useState<TabId>("overview");
   const visibleTabs = React.useMemo<TabId[]>(() => {
     if (!tour) return ["overview"];
@@ -147,6 +158,8 @@ export default function TourDetailsPage() {
           <div className="lg:col-span-2">
             <TourGallery
               tour={tour}
+              selectedIndex={selectedImageIndex}
+              onSelectIndex={setSelectedImageIndex}
               onImageClick={setLightboxIndex}
             />
           </div>
@@ -186,7 +199,10 @@ export default function TourDetailsPage() {
         <Lightbox
           images={tour.images}
           activeIndex={lightboxIndex}
-          onIndexChange={setLightboxIndex}
+          onIndexChange={(nextIdx) => {
+            setLightboxIndex(nextIdx);
+            setSelectedImageIndex(nextIdx);
+          }}
           onClose={() => setLightboxIndex(undefined)}
           title={tour.title}
         />
