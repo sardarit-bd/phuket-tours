@@ -1,11 +1,17 @@
 export type DraftRevisionStatus = "ACTIVE" | "APPLIED" | "DISCARDED";
 
-export type BuilderPackageType = "JETSKI" | "ATV";
+export type BuilderPackageType = "JETSKI" | "ATV" | "BUGGY";
 
 export interface AtvPricingConfig {
   atvCharterPrice: number;
   adultPrice: number;
   childPrice: number;
+}
+
+export interface BuggyPricingConfig {
+  riderPrice: number;
+  adultPassengerPrice: number;
+  childPassengerPrice: number;
 }
 
 export interface AtvPickupSessionItem {
@@ -111,13 +117,15 @@ export interface BuilderDraftData {
   // Step 3: Jet Ski Models (ServicePackage[])
   packages: BuilderOptionItem[];
 
-  // Step 4: Pricing (ServicePricing + optional ATV 3-mode pricing config)
+  // Step 4: Pricing (ServicePricing + optional ATV/Buggy pricing config)
   pricing: BuilderPricingData;
   atvPricingConfig?: AtvPricingConfig;
+  buggyPricingConfig?: BuggyPricingConfig;
 
-  // Step 5: Pickup (ServicePickupZoneAssignment[] + optional ATV 3-session schedule & transfer charges)
+  // Step 5: Pickup (ServicePickupZoneAssignment[] + optional ATV/Buggy pickup schedule & transfer charges)
   pickupAssignments: BuilderPickupAssignment[];
   atvPickupSchedule?: AtvPickupScheduleConfig;
+  buggyPickupSchedule?: AtvPickupScheduleConfig;
 
   // Step 6: Photos & Gallery (Service.metadata)
   featuredImage?: string | null;

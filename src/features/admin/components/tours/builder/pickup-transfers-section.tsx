@@ -92,8 +92,10 @@ export function PickupTransfersSection({
   onChangeAtvPickupSchedule,
 }: PickupTransfersSectionProps) {
   const isAtv = packageType === "ATV";
+  const isBuggy = packageType === "BUGGY";
+  const isCustomVehiclePickup = isAtv || isBuggy;
   const { data, isLoading, isError } = useGetGlobalPickupZonesQuery(undefined, {
-    skip: isAtv,
+    skip: isCustomVehiclePickup,
   });
   const globalZones: GlobalPickupZone[] = data?.data ?? [];
 
@@ -108,9 +110,9 @@ export function PickupTransfersSection({
     return map;
   }, [assignments]);
 
-  // Auto-apply Standard Pickup Schedule once by default for Jet Ski only (never for ATV)
+  // Auto-apply Standard Pickup Schedule once by default for Jet Ski only (never for ATV or Buggy)
   React.useEffect(() => {
-    if (!isAtv && !autoAppliedRef.current && globalZones.length > 0 && assignments.length === 0) {
+    if (!isCustomVehiclePickup && !autoAppliedRef.current && globalZones.length > 0 && assignments.length === 0) {
       autoAppliedRef.current = true;
       onChange(
         globalZones.map((zone, idx) => ({
@@ -124,10 +126,12 @@ export function PickupTransfersSection({
         }))
       );
     }
-  }, [isAtv, globalZones, assignments.length, onChange]);
+  }, [isCustomVehiclePickup, globalZones, assignments.length, onChange]);
 
-  if (isAtv && onChangeAtvPickupSchedule) {
-    const schedule = atvPickupSchedule ?? DEFAULT_ATV_PICKUP_SCHEDULE;
+  if (isCustomVehiclePickup && onChangeAtvPickupSchedule) {
+    const schedule =
+      atvPickupSchedule ??
+      (isAtv ? DEFAULT_ATV_PICKUP_SCHEDULE : { sessions: [], transferGroups: [] });
     const updateSession = (idx: number, patch: Partial<AtvPickupSessionItem>) => {
       onChangeAtvPickupSchedule({
         ...schedule,
@@ -211,20 +215,26 @@ export function PickupTransfersSection({
       <div className="space-y-6" data-testid="section-atv-pickup">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
-            <h2 className="text-xl font-bold text-[#18282A]">ATV Pickup Schedule &amp; Transfers</h2>
+            <h2 className="text-xl font-bold text-[#18282A]">
+              {isBuggy ? "Buggy Pickup Schedule & Transfers" : "ATV Pickup Schedule & Transfers"}
+            </h2>
             <p className="text-sm text-[#74818A]">
-              Manage ATV-specific pickup sessions (First, Second, Third Pickup) and area transfer charges.
+              {isBuggy
+                ? "Configure Buggy-specific pickup areas, pickup times, and dynamic transfer charge tiers."
+                : "Manage ATV-specific pickup sessions (First, Second, Third Pickup) and area transfer charges."}
             </p>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onChangeAtvPickupSchedule(DEFAULT_ATV_PICKUP_SCHEDULE)}
-            data-testid="apply-atv-pickup-defaults"
-            className="rounded-xl text-xs font-semibold cursor-pointer"
-          >
-            Reset to ATV Reference Schedule
-          </Button>
+          {isAtv && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onChangeAtvPickupSchedule(DEFAULT_ATV_PICKUP_SCHEDULE)}
+              data-testid="apply-atv-pickup-defaults"
+              className="rounded-xl text-xs font-semibold cursor-pointer"
+            >
+              Reset to ATV Reference Schedule
+            </Button>
+          )}
         </div>
 
         {/* 3-Session Pickup Table */}

@@ -41,7 +41,9 @@ export function getPublishValidation(
   invalidSteps: Set<PreviewTargetStep>;
 } {
   const isAtv = packageType === "ATV";
+  const isBuggy = packageType === "BUGGY";
   const atvCfg = draft.atvPricingConfig;
+  const buggyCfg = draft.buggyPricingConfig;
   const plainDescription = draft.description.replace(/<[^>]*>/g, "").trim();
   const activePackages = draft.packages.filter((p) => p.isActive);
   const hasValidActivePackage =
@@ -53,21 +55,29 @@ export function getPublishValidation(
         p.durationMinutes >= 1 &&
         Number.isFinite(p.maxCapacity) &&
         p.maxCapacity >= 1 &&
-        Number.isFinite(p.sellingPrice) &&
-        p.sellingPrice > 0
+        (isBuggy ? true : Number.isFinite(p.sellingPrice) && p.sellingPrice > 0)
     );
   const hasValidCurrency = (draft.pricing.currency || "").trim().length === 3;
   const hasValidAtvPrice =
     isAtv && atvCfg
       ? atvCfg.atvCharterPrice > 0 || atvCfg.adultPrice > 0 || atvCfg.childPrice > 0
       : false;
+  const hasValidBuggyPrice =
+    isBuggy && buggyCfg
+      ? buggyCfg.riderPrice > 0 ||
+        buggyCfg.adultPassengerPrice > 0 ||
+        buggyCfg.childPassengerPrice > 0
+      : false;
   const hasValidPrice = isAtv
     ? hasValidAtvPrice || draft.pricing.basePrice > 0 || activePackages.some((p) => p.sellingPrice > 0)
-    : draft.pricing.basePrice > 0 || activePackages.some((p) => p.sellingPrice > 0);
+    : isBuggy
+      ? hasValidBuggyPrice || draft.pricing.basePrice > 0 || activePackages.some((p) => p.sellingPrice > 0)
+      : draft.pricing.basePrice > 0 || activePackages.some((p) => p.sellingPrice > 0);
   const hasPickupConfig =
     draft.pickupAssignments.length > 0 ||
     draft.timeSlots.length > 0 ||
-    (isAtv && (draft.atvPickupSchedule?.sessions?.length ?? 0) > 0);
+    (isAtv && (draft.atvPickupSchedule?.sessions?.length ?? 0) > 0) ||
+    (isBuggy && (draft.buggyPickupSchedule?.sessions?.length ?? 0) > 0);
 
   const allItems: PublishValidationItem[] = [
     {
@@ -88,7 +98,7 @@ export function getPublishValidation(
       step: "basic",
     },
     {
-      label: isAtv ? "ATV Configuration" : "Jet Ski Models",
+      label: isAtv ? "ATV Configuration" : isBuggy ? "Buggy Configuration" : "Jet Ski Models",
       status: hasValidActivePackage
         ? `${activePackages.length} active option${activePackages.length > 1 ? "s" : ""}`
         : activePackages.length === 0

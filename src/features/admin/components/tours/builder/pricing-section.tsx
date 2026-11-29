@@ -4,6 +4,7 @@ import * as React from "react";
 import { Input } from "@/components/ui/input";
 import type {
   AtvPricingConfig,
+  BuggyPricingConfig,
   BuilderOptionItem,
   BuilderPackageType,
   BuilderPricingData,
@@ -14,8 +15,10 @@ export interface PricingSectionProps {
   packages: BuilderOptionItem[];
   packageType?: BuilderPackageType;
   atvPricingConfig?: AtvPricingConfig;
+  buggyPricingConfig?: BuggyPricingConfig;
   onChangePricing: (patch: Partial<BuilderPricingData>) => void;
   onChangeAtvPricing?: (patch: Partial<AtvPricingConfig>) => void;
+  onChangeBuggyPricing?: (patch: Partial<BuggyPricingConfig>) => void;
 }
 
 const DEFAULT_ATV_PRICING: AtvPricingConfig = {
@@ -24,16 +27,26 @@ const DEFAULT_ATV_PRICING: AtvPricingConfig = {
   childPrice: 0,
 };
 
+const DEFAULT_BUGGY_PRICING: BuggyPricingConfig = {
+  riderPrice: 0,
+  adultPassengerPrice: 0,
+  childPassengerPrice: 0,
+};
+
 export function PricingSection({
   pricing,
   packages,
   packageType = "JETSKI",
   atvPricingConfig,
+  buggyPricingConfig,
   onChangePricing,
   onChangeAtvPricing,
+  onChangeBuggyPricing,
 }: PricingSectionProps) {
   const isAtv = packageType === "ATV";
+  const isBuggy = packageType === "BUGGY";
   const atv = atvPricingConfig ?? DEFAULT_ATV_PRICING;
+  const buggy = buggyPricingConfig ?? DEFAULT_BUGGY_PRICING;
   const currency = pricing.currency || "THB";
 
   return (
@@ -43,9 +56,74 @@ export function PricingSection({
         <p className="text-sm text-[#74818A]">
           {isAtv
             ? "Configure ATV Charter Price, Adult Price, and Child Price separately."
-            : "Configure service-level display pricing, currency, and tax rate. Individual Jet Ski model prices are managed in Step 3."}
+            : isBuggy
+              ? "Configure Rider Price, Adult Passenger Price, and Child Passenger Price separately. Rider is optional."
+              : "Configure service-level display pricing, currency, and tax rate. Individual Jet Ski model prices are managed in Step 3."}
         </p>
       </div>
+
+      {/* Buggy Separate Pricing Categories */}
+      {isBuggy && onChangeBuggyPricing && (
+        <div
+          className="rounded-2xl border border-[#E5EAED] bg-white p-6 space-y-4"
+          data-testid="buggy-pricing-config"
+        >
+          <h3 className="text-sm font-bold text-[#18282A]">Buggy Package Pricing</h3>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[#334155]">
+                Rider Price ({currency} / Rider)
+              </label>
+              <Input
+                type="number"
+                min={0}
+                value={Number.isFinite(buggy.riderPrice) ? buggy.riderPrice : 0}
+                onChange={(e) =>
+                  onChangeBuggyPricing({ riderPrice: Math.max(0, Number(e.target.value) || 0) })
+                }
+                data-testid="input-buggy-rider-price"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[#334155]">
+                Adult Passenger Price ({currency} / Adult Passenger)
+              </label>
+              <Input
+                type="number"
+                min={0}
+                value={Number.isFinite(buggy.adultPassengerPrice) ? buggy.adultPassengerPrice : 0}
+                onChange={(e) =>
+                  onChangeBuggyPricing({
+                    adultPassengerPrice: Math.max(0, Number(e.target.value) || 0),
+                  })
+                }
+                data-testid="input-buggy-adult-passenger-price"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[#334155]">
+                Child Passenger Price ({currency} / Child Passenger)
+              </label>
+              <Input
+                type="number"
+                min={0}
+                value={Number.isFinite(buggy.childPassengerPrice) ? buggy.childPassengerPrice : 0}
+                onChange={(e) =>
+                  onChangeBuggyPricing({
+                    childPassengerPrice: Math.max(0, Number(e.target.value) || 0),
+                  })
+                }
+                data-testid="input-buggy-child-passenger-price"
+              />
+            </div>
+          </div>
+          <p className="text-xs text-[#74818A]">
+            Formula: (Rider Quantity × Rider Price) + (Adult Passenger Quantity × Adult Passenger Price) + (Child Passenger Quantity × Child Passenger Price). Rider quantity can be 0.
+          </p>
+        </div>
+      )}
 
       {/* ATV Pricing Fields (3 separate fields, no pricing mode selector) */}
       {isAtv && onChangeAtvPricing && (

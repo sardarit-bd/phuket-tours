@@ -20,12 +20,13 @@ export function JetskiModelsSection({
   onChange,
 }: JetskiModelsSectionProps) {
   const isAtv = packageType === "ATV";
+  const isBuggy = packageType === "BUGGY";
   const handleAdd = () => {
     const next: BuilderOptionItem = {
       name: "",
       boatSize: "",
       description: "",
-      durationMinutes: isAtv ? 60 : 180,
+      durationMinutes: isAtv || isBuggy ? 60 : 180,
       minPax: 1,
       maxCapacity: 2,
       sellingPrice: 0,
@@ -64,12 +65,14 @@ export function JetskiModelsSection({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <h2 className="text-xl font-bold text-[#18282A]">
-            {isAtv ? "ATV Configuration" : "Jet Ski Models"}
+            {isAtv ? "ATV Configuration" : isBuggy ? "Buggy Configuration" : "Jet Ski Models"}
           </h2>
           <p className="text-sm text-[#74818A]">
             {isAtv
               ? "Configure ATV models, engine capacity, duration, guest capacity per ATV, and charter pricing."
-              : "Add the Jet Ski models or package options guests can choose from. Existing option IDs are preserved on publish."}
+              : isBuggy
+                ? "Configure Buggy models, engine capacity, duration, maximum seating capacity, and option details."
+                : "Add the Jet Ski models or package options guests can choose from. Existing option IDs are preserved on publish."}
           </p>
         </div>
         <Button
@@ -79,19 +82,25 @@ export function JetskiModelsSection({
           className="inline-flex items-center gap-1.5 rounded-xl bg-[#176779] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125261] cursor-pointer"
         >
           <Plus className="h-4 w-4" />
-          <span>{isAtv ? "Add ATV Option" : "Add Model Option"}</span>
+          <span>{isAtv ? "Add ATV Option" : isBuggy ? "Add Buggy Option" : "Add Model Option"}</span>
         </Button>
       </div>
 
       {packages.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[#CBD5E1] bg-white p-8 text-center">
           <p className="text-sm font-medium text-[#334155]">
-            {isAtv ? "No ATV options added yet." : "No Jet Ski models added yet."}
+            {isAtv
+              ? "No ATV options added yet."
+              : isBuggy
+                ? "No Buggy options added yet."
+                : "No Jet Ski models added yet."}
           </p>
           <p className="mt-1 text-xs text-[#74818A]">
             {isAtv
               ? "Add at least one ATV option with its model/engine capacity, duration, max guests per ATV, and charter price."
-              : "Add at least one model option with its duration, passenger capacity, and selling price."}
+              : isBuggy
+                ? "Add at least one Buggy option with its model/engine capacity, duration, and maximum seating capacity."
+                : "Add at least one model option with its duration, passenger capacity, and selling price."}
           </p>
         </div>
       ) : (

@@ -50,8 +50,13 @@ export function AdminToursView() {
   const builderTypeParam = (searchParams?.get("type") || "").toLowerCase();
   const isSharedBuilderOpen =
     searchParams?.get("mode") === "builder" &&
-    (builderTypeParam === "jetski" || builderTypeParam === "atv");
-  const builderPackageType = builderTypeParam === "atv" ? "ATV" : "JETSKI";
+    (builderTypeParam === "jetski" || builderTypeParam === "atv" || builderTypeParam === "buggy");
+  const builderPackageType =
+    builderTypeParam === "atv"
+      ? "ATV"
+      : builderTypeParam === "buggy"
+        ? "BUGGY"
+        : "JETSKI";
   const builderServiceId = searchParams?.get("serviceId") || undefined;
   const builderStep = searchParams?.get("step") || undefined;
   const { hasPermission, isAdmin } = usePermissions();
@@ -344,7 +349,7 @@ export function AdminToursView() {
       } else if (editorType === "ATV") {
         router.push(`${toursBasePath}?mode=builder&type=atv&serviceId=${tour.id}`);
       } else if (editorType === "BUGGY") {
-        router.push(`${toursBasePath}/edit-buggy/${tour.id}`);
+        router.push(`${toursBasePath}?mode=builder&type=buggy&serviceId=${tour.id}`);
       } else if (editorType === "JETSKI" || operator.includes("JETSKI") || operator.includes("SUNRISE")) {
         router.push(`${toursBasePath}?mode=builder&type=jetski&serviceId=${tour.id}`);
       } else if (
@@ -580,7 +585,7 @@ export function AdminToursView() {
               router.push(`${toursBasePath}?mode=builder&type=atv`);
               break;
             case "BUGGY":
-              router.push(`${toursBasePath}/create-buggy`);
+              router.push(`${toursBasePath}?mode=builder&type=buggy`);
               break;
             case "SIREY_ELEPHANTS":
               router.push(`${toursBasePath}/create-sirey-elephants`);

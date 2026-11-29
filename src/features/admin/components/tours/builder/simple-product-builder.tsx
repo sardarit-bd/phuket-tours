@@ -30,6 +30,7 @@ import {
 import type {
   AtvPickupScheduleConfig,
   AtvPricingConfig,
+  BuggyPricingConfig,
   BuilderDraftData,
   BuilderOptionItem,
   BuilderPackageType,
@@ -185,8 +186,14 @@ function hydrateDraftFromRevision(revision: ServiceDraftRevision): BuilderDraftD
     atvPricingConfig: (raw.atvPricingConfig ?? meta.atvPricingConfig) as
       | AtvPricingConfig
       | undefined,
+    buggyPricingConfig: (raw.buggyPricingConfig ?? meta.buggyPricingConfig) as
+      | BuggyPricingConfig
+      | undefined,
     pickupAssignments: Array.isArray(raw.pickupAssignments) ? raw.pickupAssignments : [],
     atvPickupSchedule: (raw.atvPickupSchedule ?? meta.atvPickupSchedule) as
+      | AtvPickupScheduleConfig
+      | undefined,
+    buggyPickupSchedule: (raw.buggyPickupSchedule ?? meta.buggyPickupSchedule) as
       | AtvPickupScheduleConfig
       | undefined,
     featuredImage:
@@ -234,6 +241,8 @@ function serializeDraftForApi(
       editorType: existingMeta.editorType || packageType,
       ...(draft.atvPricingConfig ? { atvPricingConfig: draft.atvPricingConfig } : {}),
       ...(draft.atvPickupSchedule ? { atvPickupSchedule: draft.atvPickupSchedule } : {}),
+      ...(draft.buggyPricingConfig ? { buggyPricingConfig: draft.buggyPricingConfig } : {}),
+      ...(draft.buggyPickupSchedule ? { buggyPickupSchedule: draft.buggyPickupSchedule } : {}),
       itineraryContent: draft.itineraryContent,
       featuredImage: draft.featuredImage ?? null,
       images: draft.images,
@@ -269,7 +278,11 @@ export function SimpleProductBuilder({
   const [baseServiceVersion, setBaseServiceVersion] = React.useState<number>(1);
   const [draft, setDraft] = React.useState<BuilderDraftData>(EMPTY_DRAFT);
   const effectivePackageType: BuilderPackageType =
-    packageType === "ATV" || draft.metadata?.editorType === "ATV" ? "ATV" : "JETSKI";
+    packageType === "BUGGY" || draft.metadata?.editorType === "BUGGY"
+      ? "BUGGY"
+      : packageType === "ATV" || draft.metadata?.editorType === "ATV"
+        ? "ATV"
+        : "JETSKI";
   const [isDirty, setIsDirty] = React.useState(false);
   const [saveState, setSaveState] = React.useState<
     "idle" | "saving" | "saved" | "error" | "conflict"
@@ -789,7 +802,9 @@ export function SimpleProductBuilder({
                       <span className="truncate">
                         {step.id === "models" && effectivePackageType === "ATV"
                           ? "ATV Configuration"
-                          : step.label}
+                          : step.id === "models" && effectivePackageType === "BUGGY"
+                            ? "Buggy Configuration"
+                            : step.label}
                       </span>
                     </span>
                     {hasError && (
@@ -839,6 +854,7 @@ export function SimpleProductBuilder({
                     packages={draft.packages}
                     packageType={effectivePackageType}
                     atvPricingConfig={draft.atvPricingConfig}
+                    buggyPricingConfig={draft.buggyPricingConfig}
                     onChangePricing={(patch) =>
                       updateDraft({ pricing: { ...draft.pricing, ...patch } })
                     }
@@ -853,6 +869,17 @@ export function SimpleProductBuilder({
                         },
                       })
                     }
+                    onChangeBuggyPricing={(patch) =>
+                      updateDraft({
+                        buggyPricingConfig: {
+                          riderPrice: 0,
+                          adultPassengerPrice: 0,
+                          childPassengerPrice: 0,
+                          ...(draft.buggyPricingConfig ?? {}),
+                          ...patch,
+                        },
+                      })
+                    }
                   />
                 )}
                 {activeStep === "pickup" && (
@@ -860,11 +887,19 @@ export function SimpleProductBuilder({
                     assignments={draft.pickupAssignments}
                     timeSlots={draft.timeSlots}
                     packageType={effectivePackageType}
-                    atvPickupSchedule={draft.atvPickupSchedule}
+                    atvPickupSchedule={
+                      effectivePackageType === "BUGGY"
+                        ? draft.buggyPickupSchedule
+                        : draft.atvPickupSchedule
+                    }
                     onChange={(pickupAssignments) => updateDraft({ pickupAssignments })}
                     onChangeTimeSlots={(timeSlots) => updateDraft({ timeSlots })}
-                    onChangeAtvPickupSchedule={(atvPickupSchedule) =>
-                      updateDraft({ atvPickupSchedule })
+                    onChangeAtvPickupSchedule={(schedule) =>
+                      updateDraft(
+                        effectivePackageType === "BUGGY"
+                          ? { buggyPickupSchedule: schedule }
+                          : { atvPickupSchedule: schedule }
+                      )
                     }
                   />
                 )}
