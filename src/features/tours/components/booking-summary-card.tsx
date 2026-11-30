@@ -207,7 +207,14 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
             </div>
             <ul className="space-y-2">
               {packages.map((pkg) => (
-                <PackageOptionRow key={pkg.id} pkg={pkg} currency={pkg.currency || currency} tourId={tour.id} isElephant={isElephant} />
+                <PackageOptionRow
+                  key={pkg.id}
+                  pkg={pkg}
+                  currency={pkg.currency || currency}
+                  tourId={tour.id}
+                  isElephant={isElephant}
+                  isJetski={isJetski}
+                />
               ))}
             </ul>
           </div>
@@ -236,11 +243,13 @@ function PackageOptionRow({
   currency,
   tourId,
   isElephant,
+  isJetski,
 }: {
   pkg: TourPackageItem;
   currency: string;
   tourId: string;
   isElephant?: boolean;
+  isJetski?: boolean;
 }) {
   const formattedPrice = (() => {
     try {
@@ -258,8 +267,12 @@ function PackageOptionRow({
         </span>
         <span className="text-[10px] text-[#74818A] flex items-center gap-1.5 mt-0.5">
           <span>{pkg.durationMinutes} min</span>
-          <span>•</span>
-          <span>Max {pkg.maxCapacity} {isElephant ? "Guests" : "Pax"}</span>
+          {!isJetski && (
+            <>
+              <span>•</span>
+              <span>Max {pkg.maxCapacity} {isElephant ? "Guests" : "Pax"}</span>
+            </>
+          )}
         </span>
       </div>
       <span className="shrink-0 font-bold text-primary">

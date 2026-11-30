@@ -4,6 +4,7 @@ import * as React from "react";
 import { Compass, Calendar, Clock, MapPin, Car, ShieldCheck, Check } from "lucide-react";
 import type { Tour, TourItineraryItem, TourTimeSlotItem, TourPickupZoneItem } from "@/features/tours/types/tour";
 import { formatPrice } from "@/lib/utils";
+import { formatDepartureTime, formatSessionName } from "@/features/tours/utils/format-session-time";
 
 /**
  * Tour Details tab:
@@ -222,8 +223,10 @@ function DepartureSessionsSection({ timeSlots }: { timeSlots: TourTimeSlotItem[]
 
       <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
         {timeSlots.map((slot) => {
+          const sessionName = formatSessionName(slot.name);
+          const displayTime = formatDepartureTime(slot.departureTime);
           const isAfternoon =
-            slot.name.toLowerCase().includes("afternoon") || slot.departureTime >= "12:00";
+            sessionName.toLowerCase().includes("afternoon") || slot.departureTime >= "12:00";
           const arrivalCutoff = isAfternoon ? "12:30 PM" : "08:30 AM";
 
           return (
@@ -233,16 +236,16 @@ function DepartureSessionsSection({ timeSlots }: { timeSlots: TourTimeSlotItem[]
               data-testid={`session-${slot.id}`}
             >
               <div className="flex items-center justify-between">
-                <h3 className="font-outfit text-sm font-bold text-[#18282A]">{slot.name}</h3>
+                <h3 className="font-outfit text-sm font-bold text-[#18282A]">{sessionName}</h3>
                 <span className="font-mono text-xs font-bold text-[#176779] bg-[#EBF7F5] px-2.5 py-1 rounded-md border border-[#CDEAE5]">
-                  {slot.departureTime}
+                  {displayTime}
                 </span>
               </div>
 
               <div className="mt-3.5 space-y-2 border-t border-[#EEF2F3] pt-3 text-xs text-[#5C6C6E]">
                 <div className="flex items-center justify-between">
                   <span className="text-[#74818A]">Departure Time:</span>
-                  <span className="font-bold text-[#18282A] font-mono">{slot.departureTime}</span>
+                  <span className="font-bold text-[#18282A] font-mono">{displayTime}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-[#74818A]">Pier Arrival Deadline:</span>

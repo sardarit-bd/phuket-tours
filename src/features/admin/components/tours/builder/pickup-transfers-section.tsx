@@ -903,7 +903,7 @@ export function PickupTransfersSection({
     onChangeTimeSlots([
       ...timeSlots,
       {
-        name: `${customPeriod} Custom Pickup`,
+        name: `${customPeriod} Session`,
         departureTime: customTime.trim(),
         capacity: null,
         isActive: true,
