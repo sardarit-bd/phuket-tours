@@ -32,6 +32,7 @@ import {
 } from "@/features/auth/slices/auth-slice";
 import { useGetTourByIdQuery } from "@/features/tours/api/tours-api";
 import { resolveTourDuration } from "@/features/tours/utils/format-tour-duration";
+import { formatDepartureTime, formatSessionName } from "@/features/tours/utils/format-session-time";
 import {
   extractTourPackagePricing,
   extractTourPackagePickup,
@@ -2210,6 +2211,8 @@ function CheckoutContent() {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {tour.timeSlots.map((slot) => {
                           const isSelected = selectedTimeSlotId === slot.id;
+                          const sessionName = formatSessionName(slot.name);
+                          const displayTime = formatDepartureTime(slot.departureTime);
                           return (
                             <div
                               key={slot.id}
@@ -2221,9 +2224,9 @@ function CheckoutContent() {
                               }`}
                             >
                               <div className="flex items-center justify-between">
-                                <span className="text-xs font-bold text-[#18282A]">{slot.name}</span>
+                                <span className="text-xs font-bold text-[#18282A]">{sessionName}</span>
                                 <span className="text-xs font-mono font-bold text-[#176779] bg-white px-2 py-0.5 rounded-md border border-[#E5EAED]">
-                                  {slot.departureTime}
+                                  {displayTime}
                                 </span>
                               </div>
                             </div>
