@@ -249,3 +249,44 @@ describe("Jet Ski Models — Responsive UI & Custom Selector Refactoring", () =>
     }
   });
 });
+
+  it("renders Buggy-specific labels and terminology for BUGGY packageType", () => {
+    const packages: BuilderOptionItem[] = [
+      {
+        id: "pkg-buggy-001",
+        name: "Buggy 1 Hour Safari",
+        boatSize: "600cc Off-Road Buggy",
+        description: "2-seater off-road adventure",
+        durationMinutes: 60,
+        minPax: 1,
+        maxCapacity: 2,
+        sellingPrice: 2800,
+        netPrice: 2200,
+        currency: "THB",
+        isActive: true,
+        sortOrder: 0,
+      },
+    ];
+
+    render(
+      <JetskiModelsSection
+        packages={packages}
+        packageType="BUGGY"
+        onChange={vi.fn()}
+      />
+    );
+
+    // Verify Buggy-specific titles and labels
+    expect(screen.getByText("Buggy Configuration")).toBeInTheDocument();
+    expect(screen.getByText(/Buggy Option Name/)).toBeInTheDocument();
+    expect(screen.getByText("Buggy Model / Engine Capacity")).toBeInTheDocument();
+    expect(screen.getByText(/Buggy Duration/)).toBeInTheDocument();
+    expect(screen.getByText("Max Guests per Buggy")).toBeInTheDocument();
+    expect(screen.getByText(/Buggy Price/)).toBeInTheDocument();
+    expect(screen.getByText("Buggy Specifications & Rider Notes")).toBeInTheDocument();
+
+    // Verify Jet Ski labels are NOT present
+    expect(screen.queryByText("Jet Ski Models")).not.toBeInTheDocument();
+    expect(screen.queryByText("Jet Ski Model")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Jet Ski Duration/)).not.toBeInTheDocument();
+  });

@@ -761,44 +761,47 @@ export function SimpleProductBuilder({
     <div className="min-h-screen w-full max-w-full overflow-x-clip bg-white rounded-2xl border border-[#E5EAED]" data-testid="simple-product-builder">
       {/* Top Header Bar */}
       <header className="sticky top-16 z-20 border-b border-[#E5EAED] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-3 py-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            {onClose ? (
-              <button
-                type="button"
-                onClick={onClose}
-                data-testid="back-to-tours-button"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-[#74818A] hover:bg-[#F8FAFC] hover:text-[#176779] cursor-pointer"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Tours</span>
-              </button>
-            ) : (
-              <Link
-                href={basePath}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-[#74818A] hover:bg-[#F8FAFC] hover:text-[#176779]"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Tours</span>
-              </Link>
-            )}
-            <span className="text-[#CBD5E1]">/</span>
-            <div className="flex items-center gap-2">
-              <h1 className="text-sm sm:text-base font-bold text-[#18282A]">
-                {serviceId ? "Edit Package" : "Create Package"}
-              </h1>
-              {isArchived ? (
-                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
-                  Archived
-                </span>
-              ) : liveStatus ? (
-                <span className="rounded-full bg-[#E8F6F8] px-2.5 py-0.5 text-[11px] font-semibold text-[#176779]">
-                  {liveStatus}
-                </span>
-              ) : null}
+        <div className="mx-auto flex max-w-6xl flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 px-3 py-3 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+              {onClose ? (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  data-testid="back-to-tours-button"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-[#74818A] hover:bg-[#F8FAFC] hover:text-[#176779] cursor-pointer"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Tours</span>
+                </button>
+              ) : (
+                <Link
+                  href={basePath}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-[#74818A] hover:bg-[#F8FAFC] hover:text-[#176779]"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Tours</span>
+                </Link>
+              )}
+              <span className="text-[#CBD5E1]">/</span>
+              <div className="flex items-center gap-2 min-w-0">
+                <h1 className="text-sm sm:text-base font-bold text-[#18282A] truncate">
+                  {serviceId ? "Edit Package" : "Create Package"}
+                </h1>
+                {isArchived ? (
+                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 shrink-0">
+                    Archived
+                  </span>
+                ) : liveStatus ? (
+                  <span className="rounded-full bg-[#E8F6F8] px-2.5 py-0.5 text-[11px] font-semibold text-[#176779] shrink-0">
+                    {liveStatus}
+                  </span>
+                ) : null}
+              </div>
             </div>
+
             <div
-              className="hidden sm:flex items-center gap-1.5 text-xs text-[#74818A]"
+              className="flex items-center gap-1.5 text-xs text-[#74818A]"
               data-testid="save-status-indicator"
             >
               {saveState === "saving" && (
@@ -819,7 +822,7 @@ export function SimpleProductBuilder({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
             {serviceId && revisionId && (
               <Button
                 type="button"

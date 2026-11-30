@@ -82,17 +82,20 @@ export function DurationPickerField({
   }, [allowedUnits]);
 
   return (
-    <div className={`space-y-1.5 ${className}`} data-testid="duration-picker-field">
+    <div className={`space-y-1.5 min-w-0 max-w-full ${className}`} data-testid="duration-picker-field">
       {label && (
-        <label htmlFor={id} className="block text-xs font-semibold text-[#18282A]">
-          {label} <span className="text-red-500">*</span>
-        </label>
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <label htmlFor={id} className="block text-xs font-semibold text-[#18282A]">
+            {label} <span className="text-red-500">*</span>
+          </label>
+          {/* Badge displayed in header on desktop/tablet if space permits, or inline */}
+        </div>
       )}
 
-      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0 max-w-full">
         {/* Integrated Duration Control: Value + Unit */}
-        <div className="flex items-center gap-1.5 w-full sm:w-auto shrink-0">
-          <div className="w-20 sm:w-24 shrink-0">
+        <div className="flex items-center gap-1.5 w-full sm:w-auto min-w-0 shrink-0">
+          <div className="w-20 sm:w-22 shrink-0">
             <Input
               id={id}
               type="number"
@@ -100,12 +103,12 @@ export function DurationPickerField({
               max={currentUnit === "Days" ? 30 : currentUnit === "Hours" ? 72 : 480}
               value={currentValue}
               onChange={(e) => handleValueChange(e.target.value)}
-              className="h-9.5 text-center font-medium"
+              className="h-9.5 text-center font-medium w-full"
               data-testid="duration-value-input"
             />
           </div>
 
-          <div className="min-w-[110px] flex-1 sm:flex-initial">
+          <div className="w-28 sm:w-32 min-w-0 shrink-0">
             <CustomSelect<DurationUnit>
               id={`${id}-unit`}
               options={unitOptions}
@@ -113,19 +116,22 @@ export function DurationPickerField({
               onChange={(val) => handleUnitChange(val)}
               usePortal={true}
               size="md"
-              triggerClassName="h-9.5"
+              triggerClassName="h-9.5 w-full"
               data-testid="duration-unit-select"
               aria-label="Duration Unit"
             />
           </div>
         </div>
 
-        <span
-          data-testid="duration-badge-preview"
-          className="text-xs font-bold text-[#176779] bg-[#E8F8F5] px-2.5 py-1.5 rounded-lg border border-[#CDEAE5] whitespace-nowrap shrink-0"
-        >
-          {formatFriendlyDuration(currentValue, currentUnit)}
-        </span>
+        {/* Dynamic Duration Preview Badge */}
+        <div className="flex items-center min-w-0 max-w-full">
+          <span
+            data-testid="duration-badge-preview"
+            className="inline-flex items-center text-xs font-bold text-[#176779] bg-[#E8F8F5] px-2.5 py-1.5 rounded-lg border border-[#CDEAE5] whitespace-nowrap overflow-hidden text-ellipsis max-w-full box-border"
+          >
+            {formatFriendlyDuration(currentValue, currentUnit)}
+          </span>
+        </div>
       </div>
 
       {description && <p className="text-[11px] text-[#74818A]">{description}</p>}
