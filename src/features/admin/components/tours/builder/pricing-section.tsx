@@ -273,8 +273,7 @@ export function PricingSection({
                       {boat.boatModel} ({boat.boatLengthFt} FT)
                     </h3>
                     <p className="text-xs text-[#74818A]">
-                      {dur?.label ?? boat.durationId} • Max {boat.maxPassengers} pax /{" "}
-                      {boat.maxWeightKg} KG
+                      {dur?.label ?? boat.durationId} • Maximum Passenger Capacity: {boat.maxPassengers} • Maximum Weight: {boat.maxWeightKg} KG
                     </p>
                   </div>
                   <label className="flex items-center gap-1.5 text-xs text-[#475569]">

@@ -121,6 +121,8 @@ export interface CreateCustomerBookingInput {
   adults?: number;
   children?: number;
   infants?: number;
+  riders?: number;
+  passengers?: number;
   notes?: string;
   referralCode?: string;
 }
@@ -165,6 +167,8 @@ export interface CreateGuestBookingInput {
   adults?: number;
   children?: number;
   infants?: number;
+  riders?: number;
+  passengers?: number;
   notes?: string;
   referralCode?: string;
 }

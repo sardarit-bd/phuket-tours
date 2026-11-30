@@ -275,6 +275,66 @@ function hydrateDraftFromRevision(
 }
 
 /**
+ * Converts AquaThrill duration + boat options into relational ServicePackage items
+ * while preserving existing package UUIDs so repeated saves do not duplicate or corrupt records.
+ */
+export function syncAquaThrillBoatsToPackages(
+  aquaConfig: AquaThrillConfig,
+  existingPackages: BuilderOptionItem[] = []
+): BuilderOptionItem[] {
+  const durationsMap = new Map((aquaConfig.durations || []).map((d) => [d.id, d]));
+  const existingByBoatSizeAndDuration = new Map<string, BuilderOptionItem>();
+  const existingById = new Map<string, BuilderOptionItem>();
+
+  for (const pkg of existingPackages) {
+    if (pkg.id) {
+      existingById.set(pkg.id, pkg);
+      const key = `${(pkg.boatSize || "").trim().toLowerCase()}__${pkg.durationMinutes}`;
+      if (!existingByBoatSizeAndDuration.has(key)) {
+        existingByBoatSizeAndDuration.set(key, pkg);
+      }
+    }
+  }
+
+  const isUuid = (id?: string): boolean =>
+    Boolean(id && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id));
+
+  return (aquaConfig.boats || []).map((boat, idx) => {
+    const dur = durationsMap.get(boat.durationId);
+    const durationMinutes = dur?.durationMinutes || 60;
+    const boatSizeLabel = `${boat.boatLengthFt} FT`;
+    const lookupKey = `${boatSizeLabel.toLowerCase()}__${durationMinutes}`;
+
+    // Preserve existing database UUID if present
+    const matchedExisting =
+      (boat.id && isUuid(boat.id) ? existingById.get(boat.id) : undefined) ||
+      (boat.id && existingById.has(boat.id) ? existingById.get(boat.id) : undefined) ||
+      existingByBoatSizeAndDuration.get(lookupKey);
+
+    const stableId = (boat.id && isUuid(boat.id))
+      ? boat.id
+      : (matchedExisting?.id && isUuid(matchedExisting.id))
+        ? matchedExisting.id
+        : undefined;
+
+    return {
+      ...(stableId ? { id: stableId } : {}),
+      name: `${boat.boatModel} (${dur?.label || `${durationMinutes} Min`})`,
+      description: `High performance speedboat charter (${boat.boatLengthFt} FT). Maximum passenger capacity: ${boat.maxPassengers}. Maximum weight: ${boat.maxWeightKg} KG.`,
+      boatSize: boatSizeLabel,
+      durationMinutes,
+      minPax: Math.max(1, boat.minPax || 1),
+      maxCapacity: Math.max(1, boat.maxPassengers || 2),
+      sellingPrice: Number(boat.sellingPrice) || 0,
+      netPrice: boat.netPrice != null ? Number(boat.netPrice) : null,
+      currency: boat.currency || aquaConfig.currency || "THB",
+      isActive: Boolean(boat.isActive && (dur ? dur.isActive : true)),
+      sortOrder: idx,
+    };
+  });
+}
+
+/**
  * Merges edited fields into existing Service.metadata so legacy keys
  * (slug, destination, location, pricingTiers, editorType, etc.) are never lost.
  */
@@ -283,12 +343,19 @@ function serializeDraftForApi(
   packageType: BuilderPackageType = "JETSKI"
 ): BuilderDraftData {
   const existingMeta = draft.metadata ?? {};
+  const isAqua = packageType === "AQUATHRILL" || existingMeta.editorType === "AQUATHRILL";
   const resolvedAquaConfig =
     draft.aquaThrillConfig ??
-    (packageType === "AQUATHRILL" ? structuredClone(DEFAULT_AQUATHRILL_CONFIG) : undefined);
+    (isAqua ? structuredClone(DEFAULT_AQUATHRILL_CONFIG) : undefined);
+
+  const syncedPackages =
+    isAqua && resolvedAquaConfig
+      ? syncAquaThrillBoatsToPackages(resolvedAquaConfig, draft.packages)
+      : draft.packages;
 
   return {
     ...draft,
+    packages: syncedPackages,
     ...(resolvedAquaConfig ? { aquaThrillConfig: resolvedAquaConfig } : {}),
     pricingType: packageType === "TOUR_PACKAGE" ? "PER_PERSON" : "PER_PACKAGE",
     metadata: {

@@ -363,7 +363,7 @@ describe("CheckoutPage", () => {
     // Passenger counter should be located inside package card
     const packageCard = screen.getByTestId("package-selection-card");
     expect(packageCard).toContainElement(screen.getByText("Number of Passengers"));
-    expect(screen.getByText(/Maximum 6 passengers for this boat/i)).toBeInTheDocument();
+    expect(screen.getByText(/Maximum capacity: 6 passengers/i)).toBeInTheDocument();
     
     // Travel Date card does not have duplicate passenger counter or Adults/Children/Infants
     expect(screen.queryByText("Adults (12+)")).not.toBeInTheDocument();
@@ -384,12 +384,13 @@ describe("CheckoutPage", () => {
     expect(decrementBtn).not.toBeDisabled();
 
     // Switch to larger package (minPax: 4, maxCapacity: 12)
-    const secondPackage = screen.getByText("AquaThrill 45ft Speedboat");
-    fireEvent.click(secondPackage);
+    const secondPackageCard = screen.getByTestId("package-card-pkg-speedboat-2");
+    fireEvent.click(secondPackageCard);
 
-    // Revalidated and clamped to new minPax (4)
-    expect(countDisplay).toHaveTextContent("4");
-    expect(screen.getByText(/Maximum 12 passengers for this boat/i)).toBeInTheDocument();
+    // Dynamic passenger counter for the active single selected package
+    const secondCountDisplay = screen.getByTestId("passengers-count");
+    expect(secondCountDisplay).toHaveTextContent("4");
+    expect(screen.getByText(/Maximum capacity: 12 passengers/i)).toBeInTheDocument();
   });
 
   it("renders SingleDatePicker for travel date selection", async () => {
@@ -618,7 +619,9 @@ describe("CheckoutPage", () => {
     expect(screen.getByText("Speedboat Variant & Charter Duration")).toBeInTheDocument();
     expect(screen.getByText("Number of Passengers")).toBeInTheDocument();
     expect(screen.queryByText("Jet Ski Model & Safari Package")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("jetski-quantity-count")).not.toBeInTheDocument();
+    const totalsCard = screen.getByTestId("aquathrill-combined-totals");
+    expect(totalsCard).toBeInTheDocument();
+    expect(totalsCard).toHaveTextContent(/Selected:\s*1 Speedboat\s*•\s*1 Passenger/i);
   });
 
   it("preserves Sirey Elephants and General Tour checkout interfaces without Jet Ski or Speedboat controls", async () => {
@@ -667,6 +670,316 @@ describe("CheckoutPage", () => {
     expect(screen.queryByText("Jet Ski Model & Safari Package")).not.toBeInTheDocument();
     expect(screen.queryByText("Speedboat Variant & Charter Duration")).not.toBeInTheDocument();
     expect(screen.queryByTestId("jetski-quantity-count")).not.toBeInTheDocument();
+
+    // Passenger selection is rendered immediately below Sanctuary Program Selection
+    expect(screen.getByTestId("sanctuary-passengers-card")).toBeInTheDocument();
+    expect(screen.queryByTestId("standard-passengers-card")).not.toBeInTheDocument();
+  });
+
+  it("renders Passenger Selection directly below Sanctuary Program Selection with program-based pricing", async () => {
+    const store = createMockStore({
+      id: "cust-1",
+      email: "traveler@example.com",
+      name: "John Traveler",
+      role: "customer",
+    });
+
+    useGetTourByIdQuery.mockReturnValue({
+      data: {
+        ...mockTour,
+        title: "Sirey Ethical Elephant Care & Sanctuary Experience",
+        categoryName: "Sanctuary",
+        pricingType: "PER_PERSON",
+        editorType: "SIREY_ELEPHANTS",
+        metadata: {
+          editorType: "SIREY_ELEPHANTS",
+          operator: "SIREY",
+          programs: [
+            {
+              id: "pkg-prog-1",
+              name: "Program 1: Feed, Care & Walk Experience",
+              adultPrice: 2500,
+              childPrice: 900,
+            },
+            {
+              id: "pkg-prog-2",
+              name: "Program 2: Feed, Bathe & Natural Beach Walk",
+              adultPrice: 3200,
+              childPrice: 2500,
+            },
+          ],
+        },
+        price: { amount: 2500, currency: "THB", hasPrice: true },
+        packages: [
+          {
+            id: "pkg-prog-1",
+            name: "Program 1: Feed, Care & Walk Experience",
+            durationMinutes: 180,
+            minPax: 1,
+            maxCapacity: 25,
+            sellingPrice: 2500,
+            currency: "THB",
+            isActive: true,
+            sortOrder: 0,
+          },
+          {
+            id: "pkg-prog-2",
+            name: "Program 2: Feed, Bathe & Natural Beach Walk",
+            durationMinutes: 240,
+            minPax: 1,
+            maxCapacity: 25,
+            sellingPrice: 3200,
+            currency: "THB",
+            isActive: true,
+            sortOrder: 1,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    });
+
+    render(
+      <Provider store={store}>
+        <CheckoutPage />
+      </Provider>
+    );
+
+    await screen.findByText("Sirey Ethical Elephant Care & Sanctuary Experience");
+
+    // 1. Program selection card exists
+    const programCard = screen.getByTestId("elephant-program-selection-card");
+    expect(programCard).toBeInTheDocument();
+    expect(screen.getByText("Sanctuary Program Selection")).toBeInTheDocument();
+
+    // 2. Sanctuary Passenger Selection card exists immediately below program selection
+    const passengerCard = screen.getByTestId("sanctuary-passengers-card");
+    expect(passengerCard).toBeInTheDocument();
+    expect(passengerCard.compareDocumentPosition(programCard)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
+
+    // Initial pricing with Program 1 (Adult: 2500 THB, Child: 900 THB)
+    expect(screen.getByText("Adults (12+)")).toBeInTheDocument();
+    expect(screen.getByText("Children (4–11)")).toBeInTheDocument();
+    expect(screen.getByText("Infants (0–3)")).toBeInTheDocument();
+
+    expect(screen.getByTestId("adults-count")).toHaveTextContent("1");
+    expect(screen.getByTestId("children-count")).toHaveTextContent("0");
+    expect(screen.getByTestId("infants-count")).toHaveTextContent("0");
+
+    // Total should initially be 1 Adult = 2,500 THB
+    expect(screen.getByTestId("checkout-total-price")).toHaveTextContent("THB 2,500");
+
+    // Increment children (1 child @ 900 THB) -> Total = 3,400 THB
+    fireEvent.click(screen.getByTestId("children-increment"));
+    expect(screen.getByTestId("children-count")).toHaveTextContent("1");
+    expect(screen.getByTestId("checkout-total-price")).toHaveTextContent("THB 3,400");
+
+    // Switch to Program 2 (Adult: 3200 THB, Child: 2500 THB)
+    fireEvent.click(screen.getByTestId("program-option-pkg-prog-2"));
+    // Price recalculates immediately: 1 Adult (3,200) + 1 Child (2,500) = 5,700 THB
+    expect(screen.getByTestId("checkout-total-price")).toHaveTextContent("THB 5,700");
+
+    // Increment infants (Infants 0-3 are Free) -> Total remains 5,700 THB
+    fireEvent.click(screen.getByTestId("infants-increment"));
+    expect(screen.getByTestId("infants-count")).toHaveTextContent("1");
+    expect(screen.getByTestId("checkout-total-price")).toHaveTextContent("THB 5,700");
+
+    // General tour passenger card must NOT be present
+    expect(screen.queryByTestId("standard-passengers-card")).not.toBeInTheDocument();
+  });
+
+  it("renders single Passengers section and keeps Travel Date section dedicated without duplicate passenger selectors", async () => {
+    const store = createMockStore({
+      id: "cust-1",
+      email: "traveler@example.com",
+      name: "John Traveler",
+      role: "customer",
+    });
+
+    render(
+      <Provider store={store}>
+        <CheckoutPage />
+      </Provider>
+    );
+
+    await screen.findByText("Phi Phi Island Luxury Day Tour");
+
+    // Travel Date heading exists without "Travel Schedule & Guests"
+    expect(screen.getByRole("heading", { name: "Travel Date" })).toBeInTheDocument();
+    expect(screen.queryByText("Travel Schedule & Guests")).not.toBeInTheDocument();
+
+    // Single Passengers card exists
+    expect(screen.getByTestId("standard-passengers-card")).toBeInTheDocument();
+    expect(screen.getAllByTestId("adults-count")).toHaveLength(1);
+    expect(screen.getAllByTestId("children-count")).toHaveLength(1);
+    expect(screen.getAllByTestId("infants-count")).toHaveLength(1);
+  });
+
+  it("renders Buggy-specific section title and controls without Jet Ski terminology or duplicate passenger controls", async () => {
+    const store = createMockStore({
+      id: "cust-1",
+      email: "traveler@example.com",
+      name: "John Traveler",
+      role: "customer",
+    });
+
+    useGetTourByIdQuery.mockReturnValue({
+      data: {
+        ...mockTour,
+        title: "Phuket Extreme 600cc Off-Road Buggy Adventure",
+        categoryName: "Off-Road Adventure",
+        pricingType: "PER_PACKAGE",
+        editorType: "BUGGY",
+        operator: "BUGGY_EXPEDITION",
+        metadata: {
+          editorType: "BUGGY",
+          operator: "BUGGY_EXPEDITION",
+          buggyPricingConfig: {
+            currency: "THB",
+            buggyCharterPrice: 3800,
+            riderPrice: 3800,
+            adultPassengerPrice: 1200,
+            childPassengerPrice: 800,
+          },
+        },
+        price: { amount: 3800, currency: "THB", hasPrice: true },
+        packages: [
+          {
+            id: "pkg-buggy-600",
+            name: "CFMoto 600cc Trail Buggy",
+            durationMinutes: 120,
+            minPax: 1,
+            maxCapacity: 2,
+            sellingPrice: 3800,
+            currency: "THB",
+            isActive: true,
+            sortOrder: 0,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    });
+
+    render(
+      <Provider store={store}>
+        <CheckoutPage />
+      </Provider>
+    );
+
+    await screen.findByText("Phuket Extreme 600cc Off-Road Buggy Adventure");
+
+    // Title should be Buggy Model & Package Selection
+    expect(screen.getByText("Buggy Model & Package Selection")).toBeInTheDocument();
+    expect(screen.getByText("Per Buggy")).toBeInTheDocument();
+
+    // Jet Ski terminology must NOT appear
+    expect(screen.queryByText("Jet Ski Model & Safari Package")).not.toBeInTheDocument();
+    expect(screen.queryByText("Per Jet Ski")).not.toBeInTheDocument();
+    expect(screen.queryByText("Number of Jet Skis")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("jetski-quantity-count")).not.toBeInTheDocument();
+
+    // Buggy configuration card should be rendered
+    expect(screen.getByTestId("buggy-checkout-section")).toBeInTheDocument();
+    expect(screen.getByTestId("buggy-qty-count")).toHaveTextContent("1");
+    expect(screen.getByTestId("buggy-riders-count")).toHaveTextContent("1");
+    expect(screen.getByTestId("buggy-adult-passengers-count")).toHaveTextContent("0");
+    expect(screen.getByTestId("buggy-child-passengers-count")).toHaveTextContent("0");
+
+    // Standard passenger card must NOT be rendered (no duplicate controls)
+    expect(screen.queryByTestId("standard-passengers-card")).not.toBeInTheDocument();
+
+    // Capacity check: initially 1 seat out of 2 used
+    expect(screen.getByText(/1 \/ 2 seats/i)).toBeInTheDocument();
+
+    // Pricing breakdown check: 1 rider @ 3,800 THB = 3,800 THB
+    expect(screen.getByTestId("buggy-estimated-total")).toHaveTextContent("THB 3,800");
+    expect(screen.getByTestId("checkout-total-price")).toHaveTextContent("THB 3,800");
+  });
+
+  it("updates capacity dynamically when buggy quantity changes and prevents exceeding max capacity", async () => {
+    const store = createMockStore({
+      id: "cust-1",
+      email: "traveler@example.com",
+      name: "John Traveler",
+      role: "customer",
+    });
+
+    useGetTourByIdQuery.mockReturnValue({
+      data: {
+        ...mockTour,
+        title: "Phuket Extreme 600cc Off-Road Buggy Adventure",
+        categoryName: "Off-Road Adventure",
+        pricingType: "PER_PACKAGE",
+        editorType: "BUGGY",
+        operator: "BUGGY_EXPEDITION",
+        metadata: {
+          editorType: "BUGGY",
+          operator: "BUGGY_EXPEDITION",
+          buggyPricingConfig: {
+            currency: "THB",
+            riderPrice: 3800,
+            adultPassengerPrice: 1200,
+            childPassengerPrice: 800,
+          },
+        },
+        price: { amount: 3800, currency: "THB", hasPrice: true },
+        packages: [
+          {
+            id: "pkg-buggy-600",
+            name: "CFMoto 600cc Trail Buggy",
+            durationMinutes: 120,
+            minPax: 1,
+            maxCapacity: 2,
+            sellingPrice: 3800,
+            currency: "THB",
+            isActive: true,
+            sortOrder: 0,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    });
+
+    render(
+      <Provider store={store}>
+        <CheckoutPage />
+      </Provider>
+    );
+
+    await screen.findByText("Phuket Extreme 600cc Off-Road Buggy Adventure");
+
+    // Add 1 adult passenger: seats become 2 / 2
+    fireEvent.click(screen.getByTestId("buggy-adult-passengers-inc"));
+    expect(screen.getByText(/2 \/ 2 seats/i)).toBeInTheDocument();
+    expect(screen.getByTestId("buggy-adult-passengers-count")).toHaveTextContent("1");
+
+    // Now capacity is full (2/2). Adult passenger inc and child passenger inc should be disabled
+    expect(screen.getByTestId("buggy-adult-passengers-inc")).toBeDisabled();
+    expect(screen.getByTestId("buggy-child-passengers-inc")).toBeDisabled();
+
+    // Pricing: 1 Rider (3800) + 1 Adult Passenger (1200) = 5000 THB
+    expect(screen.getByTestId("buggy-estimated-total")).toHaveTextContent("THB 5,000");
+    expect(screen.getByTestId("checkout-total-price")).toHaveTextContent("THB 5,000");
+
+    // Increase Buggy quantity to 2 -> Capacity expands to 4 seats
+    fireEvent.click(screen.getByTestId("buggy-qty-inc"));
+    expect(screen.getByTestId("buggy-qty-count")).toHaveTextContent("2");
+    expect(screen.getByText(/2 \/ 4 seats/i)).toBeInTheDocument();
+
+    // Buttons should now be enabled again
+    expect(screen.getByTestId("buggy-child-passengers-inc")).not.toBeDisabled();
+
+    // Add 2 child passengers (occupancy becomes 4/4)
+    fireEvent.click(screen.getByTestId("buggy-child-passengers-inc"));
+    fireEvent.click(screen.getByTestId("buggy-child-passengers-inc"));
+    expect(screen.getByTestId("buggy-child-passengers-count")).toHaveTextContent("2");
+    expect(screen.getByText(/4 \/ 4 seats/i)).toBeInTheDocument();
+
+    // Price: 1 Rider (3800) + 1 Adult (1200) + 2 Children (2x800=1600) = 6600 THB
+    expect(screen.getByTestId("buggy-estimated-total")).toHaveTextContent("THB 6,600");
+    expect(screen.getByTestId("checkout-total-price")).toHaveTextContent("THB 6,600");
   });
 });
 

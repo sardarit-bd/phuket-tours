@@ -310,63 +310,67 @@ export function AquaThrillBoatsSection({ config, onChange }: AquaThrillBoatsSect
         <h3 className="text-xs font-semibold uppercase tracking-wide text-[#475569]">
           Duration Options
         </h3>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {durations.map((dur, idx) => (
             <div
               key={dur.id}
-              className="rounded-xl border border-[#E5EAED] bg-[#FAFCFD] p-4 space-y-3"
+              className="rounded-xl border border-[#E5EAED] bg-[#FAFCFD] p-4 space-y-3 flex flex-col justify-between"
             >
-              <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-semibold text-[#18282A]">Duration Label</label>
-                {durations.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => removeDuration(dur.id)}
-                    className="text-red-500 hover:text-red-700"
-                    title="Remove duration"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-              <Input
-                value={dur.label}
-                onChange={(e) => updateDuration(idx, { label: e.target.value })}
-                placeholder="e.g., 4 Hours (Adventure / Half Day Trip)"
-              />
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-[11px] text-[#475569]">Minutes</label>
-                  <Input
-                    type="number"
-                    min={15}
-                    value={dur.durationMinutes}
-                    onChange={(e) =>
-                      updateDuration(idx, {
-                        durationMinutes: Math.max(15, Number(e.target.value) || 60),
-                      })
-                    }
-                  />
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-semibold text-[#18282A]">Duration Label</label>
+                  {durations.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removeDuration(dur.id)}
+                      className="text-red-500 hover:text-red-700 transition-colors"
+                      title="Remove duration"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
-                <div>
-                  <label className="text-[11px] text-[#475569]">Transfer Mode</label>
-                  <CustomSelect<"SELF_TRANSFER" | "HOTEL_TRANSFER">
-                    id={`aquathrill-transfer-mode-${dur.id}`}
-                    data-testid={`aquathrill-transfer-mode-${dur.id}`}
-                    aria-label="Transfer Mode"
-                    size="sm"
-                    value={dur.transferMode}
-                    onChange={(val) => updateDuration(idx, { transferMode: val })}
-                    options={[
-                      { value: "SELF_TRANSFER", label: "Self-transfer to pier" },
-                      { value: "HOTEL_TRANSFER", label: "Hotel transfers available" },
-                    ]}
-                    className="w-full"
-                    triggerClassName="h-9 w-full"
-                  />
+                <Input
+                  className="w-full text-xs"
+                  value={dur.label}
+                  onChange={(e) => updateDuration(idx, { label: e.target.value })}
+                  placeholder="e.g., 4 Hours (Adventure / Half Day Trip)"
+                />
+                <div className="grid grid-cols-1 gap-2 xs:grid-cols-2">
+                  <div className="min-w-0">
+                    <label className="text-[11px] text-[#475569] block mb-1">Minutes</label>
+                    <Input
+                      type="number"
+                      min={15}
+                      className="w-full text-xs"
+                      value={dur.durationMinutes}
+                      onChange={(e) =>
+                        updateDuration(idx, {
+                          durationMinutes: Math.max(15, Number(e.target.value) || 60),
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <label className="text-[11px] text-[#475569] block mb-1">Transfer Mode</label>
+                    <CustomSelect<"SELF_TRANSFER" | "HOTEL_TRANSFER">
+                      id={`aquathrill-transfer-mode-${dur.id}`}
+                      data-testid={`aquathrill-transfer-mode-${dur.id}`}
+                      aria-label="Transfer Mode"
+                      size="sm"
+                      value={dur.transferMode}
+                      onChange={(val) => updateDuration(idx, { transferMode: val })}
+                      options={[
+                        { value: "SELF_TRANSFER", label: "Self-transfer to pier" },
+                        { value: "HOTEL_TRANSFER", label: "Hotel transfers available" },
+                      ]}
+                      className="w-full"
+                      triggerClassName="h-9 w-full text-xs truncate"
+                    />
+                  </div>
                 </div>
               </div>
-              <label className="flex items-center gap-2 text-xs text-[#475569]">
+              <label className="flex items-center gap-2 text-xs text-[#475569] pt-2 border-t border-[#EEF2F3]">
                 <input
                   type="checkbox"
                   checked={dur.isActive}
@@ -388,9 +392,9 @@ export function AquaThrillBoatsSection({ config, onChange }: AquaThrillBoatsSect
           {boats.map((boat, idx) => (
             <div
               key={boat.id}
-              className="rounded-xl border border-[#E5EAED] bg-white p-4 space-y-3"
+              className="rounded-xl border border-[#E5EAED] bg-white p-4 space-y-3 shadow-2xs"
             >
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] pb-2">
                 <span className="text-xs font-bold text-[#176779]">
                   {boat.boatModel || "Boat Option"} — {boat.boatLengthFt} FT
                 </span>
@@ -407,7 +411,7 @@ export function AquaThrillBoatsSection({ config, onChange }: AquaThrillBoatsSect
                     <button
                       type="button"
                       onClick={() => removeBoat(boat.id)}
-                      className="text-red-500 hover:text-red-700"
+                      className="text-red-500 hover:text-red-700 transition-colors"
                       title="Remove boat option"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -416,9 +420,9 @@ export function AquaThrillBoatsSection({ config, onChange }: AquaThrillBoatsSect
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                <div>
-                  <label className="text-[11px] text-[#475569]">Duration</label>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+                <div className="min-w-0">
+                  <label className="text-[11px] font-medium text-[#475569] block mb-1">Compatible Duration</label>
                   <CustomSelect<string>
                     id={`aquathrill-boat-duration-${boat.id}`}
                     data-testid={`aquathrill-boat-duration-${boat.id}`}
@@ -429,44 +433,48 @@ export function AquaThrillBoatsSection({ config, onChange }: AquaThrillBoatsSect
                     onChange={(val) => updateBoat(idx, { durationId: val })}
                     options={durations.map((d) => ({ value: d.id, label: d.label }))}
                     className="w-full"
-                    triggerClassName="h-9 w-full"
+                    triggerClassName="h-9 w-full text-xs truncate"
                   />
                 </div>
-                <div>
-                  <label className="text-[11px] text-[#475569]">Boat Model</label>
+                <div className="min-w-0">
+                  <label className="text-[11px] font-medium text-[#475569] block mb-1">Boat Model</label>
                   <Input
+                    className="w-full text-xs"
                     value={boat.boatModel}
                     onChange={(e) => updateBoat(idx, { boatModel: e.target.value })}
                     placeholder="e.g., Aquathrill 12 FT"
                   />
                 </div>
-                <div>
-                  <label className="text-[11px] text-[#475569]">Boat Length (FT)</label>
+                <div className="min-w-0">
+                  <label className="text-[11px] font-medium text-[#475569] block mb-1">Boat Length (FT)</label>
                   <Input
                     type="number"
                     min={1}
+                    className="w-full text-xs"
                     value={boat.boatLengthFt}
                     onChange={(e) =>
                       updateBoat(idx, { boatLengthFt: Math.max(1, Number(e.target.value) || 12) })
                     }
                   />
                 </div>
-                <div>
-                  <label className="text-[11px] text-[#475569]">Passenger Capacity</label>
+                <div className="min-w-0">
+                  <label className="text-[11px] font-medium text-[#475569] block mb-1">Passenger Capacity</label>
                   <Input
                     type="number"
                     min={1}
+                    className="w-full text-xs"
                     value={boat.maxPassengers}
                     onChange={(e) =>
                       updateBoat(idx, { maxPassengers: Math.max(1, Number(e.target.value) || 2) })
                     }
                   />
                 </div>
-                <div>
-                  <label className="text-[11px] text-[#475569]">Maximum Weight (KG)</label>
+                <div className="min-w-0">
+                  <label className="text-[11px] font-medium text-[#475569] block mb-1">Maximum Weight (KG)</label>
                   <Input
                     type="number"
                     min={50}
+                    className="w-full text-xs"
                     value={boat.maxWeightKg}
                     onChange={(e) =>
                       updateBoat(idx, { maxWeightKg: Math.max(0, Number(e.target.value) || 200) })

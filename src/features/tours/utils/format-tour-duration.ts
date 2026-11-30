@@ -12,7 +12,7 @@ export function formatTourDuration(
   const lower = raw.toLowerCase();
 
   // Normalize raw category slugs if stored directly as duration
-  if (lower === "full-day") return "Full Day";
+  if (lower === "full-day") return "1 Day";
   if (lower === "half-day") return "Half Day";
   if (lower === "multi-day") return "Multi-Day";
 

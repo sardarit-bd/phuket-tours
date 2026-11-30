@@ -4,6 +4,8 @@ import * as React from "react";
 import { Input } from "@/components/ui/input";
 import type { BuilderDraftData, BuilderPackageType } from "../../../types/product-builder";
 import { RichTextEditor } from "./rich-text-editor";
+import { DurationPickerField } from "@/features/tours/components/duration-picker-field";
+import { getDurationCategory } from "@/features/tours/utils/duration-converter";
 
 export const PACKAGE_NAME_PLACEHOLDERS: Record<BuilderPackageType, string> = {
   TOUR_PACKAGE: "e.g., Phi Phi Island Tour Phuket",
@@ -79,6 +81,34 @@ export function TourInfoSection({
             Use headings, bullet lists, and bold text to structure your package overview.
           </p>
         </div>
+
+        {/* User-friendly Duration for General Tour Packages */}
+        {packageType === "TOUR_PACKAGE" && (
+          <div className="pt-4 border-t border-[#EEF2F3]">
+            <DurationPickerField
+              id="builder-general-duration"
+              label="Tour Duration"
+              description="Select the overall duration of this general tour (e.g., 1 Day, 2 Days, 6 Hours, 8 Hours)."
+              value={
+                (data.metadata?.duration as string) ||
+                (data.metadata?.durationCategory as string) ||
+                "1 Day"
+              }
+              allowedUnits={["Hours", "Days"]}
+              defaultUnit="Days"
+              onChange={({ formatted, value, unit }) => {
+                const category = getDurationCategory(value, unit);
+                onChange({
+                  metadata: {
+                    ...data.metadata,
+                    duration: formatted,
+                    durationCategory: category,
+                  },
+                });
+              }}
+            />
+          </div>
+        )}
       </div>
     </div>
   );
