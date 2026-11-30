@@ -1,0 +1,134 @@
+"use client";
+
+import * as React from "react";
+import { Input } from "@/components/ui/input";
+import { CustomSelect, type SelectOption } from "@/components/ui/custom-select";
+import {
+  type DurationUnit,
+  parseDuration,
+  formatFriendlyDuration,
+  durationToMinutes,
+} from "../utils/duration-converter";
+
+export interface DurationPickerFieldProps {
+  id?: string;
+  label?: string;
+  description?: string;
+  value?: string | number | null;
+  allowedUnits?: DurationUnit[];
+  defaultUnit?: DurationUnit;
+  onChange: (result: {
+    formatted: string;
+    value: number;
+    unit: DurationUnit;
+    minutes: number;
+  }) => void;
+  className?: string;
+}
+
+export function DurationPickerField({
+  id = "duration-picker",
+  label = "Tour Duration",
+  description,
+  value,
+  allowedUnits = ["Hours", "Days"],
+  defaultUnit = "Hours",
+  onChange,
+  className = "",
+}: DurationPickerFieldProps) {
+  const initial = React.useMemo(() => {
+    const parsed = parseDuration(value, defaultUnit);
+    const unitToUse = allowedUnits.includes(parsed.unit)
+      ? parsed.unit
+      : allowedUnits[0] ?? "Hours";
+    return {
+      value: parsed.value || 1,
+      unit: unitToUse,
+    };
+  }, [value, defaultUnit, allowedUnits]);
+
+  const [currentValue, setCurrentValue] = React.useState<number>(initial.value);
+  const [currentUnit, setCurrentUnit] = React.useState<DurationUnit>(initial.unit);
+
+  React.useEffect(() => {
+    const parsed = parseDuration(value, defaultUnit);
+    const unitToUse = allowedUnits.includes(parsed.unit)
+      ? parsed.unit
+      : allowedUnits[0] ?? "Hours";
+    setCurrentValue(parsed.value || 1);
+    setCurrentUnit(unitToUse);
+  }, [value, defaultUnit, allowedUnits]);
+
+  const handleValueChange = (valStr: string) => {
+    const num = Math.max(1, parseInt(valStr, 10) || 1);
+    setCurrentValue(num);
+    const formatted = formatFriendlyDuration(num, currentUnit);
+    const minutes = durationToMinutes(num, currentUnit);
+    onChange({ formatted, value: num, unit: currentUnit, minutes });
+  };
+
+  const handleUnitChange = (unit: DurationUnit) => {
+    setCurrentUnit(unit);
+    const formatted = formatFriendlyDuration(currentValue, unit);
+    const minutes = durationToMinutes(currentValue, unit);
+    onChange({ formatted, value: currentValue, unit, minutes });
+  };
+
+  const unitOptions: SelectOption<DurationUnit>[] = React.useMemo(() => {
+    return allowedUnits.map((u) => ({
+      value: u,
+      label: u,
+    }));
+  }, [allowedUnits]);
+
+  return (
+    <div className={`space-y-1.5 ${className}`} data-testid="duration-picker-field">
+      {label && (
+        <label htmlFor={id} className="block text-xs font-semibold text-[#18282A]">
+          {label} <span className="text-red-500">*</span>
+        </label>
+      )}
+
+      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+        {/* Integrated Duration Control: Value + Unit */}
+        <div className="flex items-center gap-1.5 w-full sm:w-auto shrink-0">
+          <div className="w-20 sm:w-24 shrink-0">
+            <Input
+              id={id}
+              type="number"
+              min={1}
+              max={currentUnit === "Days" ? 30 : currentUnit === "Hours" ? 72 : 480}
+              value={currentValue}
+              onChange={(e) => handleValueChange(e.target.value)}
+              className="h-9.5 text-center font-medium"
+              data-testid="duration-value-input"
+            />
+          </div>
+
+          <div className="min-w-[110px] flex-1 sm:flex-initial">
+            <CustomSelect<DurationUnit>
+              id={`${id}-unit`}
+              options={unitOptions}
+              value={currentUnit}
+              onChange={(val) => handleUnitChange(val)}
+              usePortal={true}
+              size="md"
+              triggerClassName="h-9.5"
+              data-testid="duration-unit-select"
+              aria-label="Duration Unit"
+            />
+          </div>
+        </div>
+
+        <span
+          data-testid="duration-badge-preview"
+          className="text-xs font-bold text-[#176779] bg-[#E8F8F5] px-2.5 py-1.5 rounded-lg border border-[#CDEAE5] whitespace-nowrap shrink-0"
+        >
+          {formatFriendlyDuration(currentValue, currentUnit)}
+        </span>
+      </div>
+
+      {description && <p className="text-[11px] text-[#74818A]">{description}</p>}
+    </div>
+  );
+}

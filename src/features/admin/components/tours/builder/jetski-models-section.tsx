@@ -5,6 +5,7 @@ import { Plus, Trash2, ArrowUp, ArrowDown, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { BuilderOptionItem, BuilderPackageType } from "../../../types/product-builder";
+import { DurationPickerField } from "@/features/tours/components/duration-picker-field";
 
 export interface JetskiModelsSectionProps {
   packages: BuilderOptionItem[];
@@ -132,67 +133,70 @@ export function JetskiModelsSection({
               data-testid={`option-card-${idx}`}
               className="rounded-2xl border border-[#E5EAED] bg-white p-5 space-y-4"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] pb-3">
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#E8F6F8] text-xs font-bold text-[#176779]">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-[#F1F5F9] pb-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#E8F6F8] text-xs font-bold text-[#176779] shrink-0">
                     {idx + 1}
                   </span>
-                  <span className="text-sm font-semibold text-[#18282A]">
+                  <span className="text-sm font-semibold text-[#18282A] break-words">
                     {pkg.name.trim() ||
                       (isTourPackage ? `Tour Option ${idx + 1}` : `Model Option ${idx + 1}`)}
                   </span>
                   {pkg.id && (
                     <span
                       data-testid={`option-id-badge-${idx}`}
-                      className="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-mono text-[#74818A]"
+                      className="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-mono text-[#74818A] shrink-0"
                     >
                       ID: {pkg.id}
                     </span>
                   )}
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#475569] mr-2 cursor-pointer">
+                <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto pt-1 sm:pt-0">
+                  <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#475569] cursor-pointer shrink-0">
                     <input
                       type="checkbox"
                       checked={pkg.isActive}
                       onChange={(e) => handleUpdate(idx, { isActive: e.target.checked })}
-                      className="h-4 w-4 rounded border-[#CBD5E1] accent-[#176779]"
+                      className="h-4 w-4 rounded border-[#CBD5E1] accent-[#176779] cursor-pointer"
                     />
                     <span>Active</span>
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => handleMove(idx, -1)}
-                    disabled={idx === 0}
-                    aria-label="Move option up"
-                    className="rounded-lg border border-[#E5EAED] p-1.5 text-[#475569] hover:bg-[#F8FAFC] disabled:opacity-40 cursor-pointer"
-                  >
-                    <ArrowUp className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleMove(idx, 1)}
-                    disabled={idx === packages.length - 1}
-                    aria-label="Move option down"
-                    className="rounded-lg border border-[#E5EAED] p-1.5 text-[#475569] hover:bg-[#F8FAFC] disabled:opacity-40 cursor-pointer"
-                  >
-                    <ArrowDown className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleRemove(idx)}
-                    aria-label="Remove option"
-                    data-testid={`remove-option-${idx}`}
-                    className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50 cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleMove(idx, -1)}
+                      disabled={idx === 0}
+                      aria-label="Move option up"
+                      className="rounded-lg border border-[#E5EAED] p-1.5 text-[#475569] hover:bg-[#F8FAFC] disabled:opacity-40 cursor-pointer"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleMove(idx, 1)}
+                      disabled={idx === packages.length - 1}
+                      aria-label="Move option down"
+                      className="rounded-lg border border-[#E5EAED] p-1.5 text-[#475569] hover:bg-[#F8FAFC] disabled:opacity-40 cursor-pointer"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRemove(idx)}
+                      aria-label="Remove option"
+                      data-testid={`remove-option-${idx}`}
+                      className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <div className="space-y-1">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {/* Option Name */}
+                <div className="space-y-1.5">
                   <label className="block text-xs font-semibold text-[#334155]">
                     {isAtv
                       ? "ATV Option Name"
@@ -212,11 +216,13 @@ export function JetskiModelsSection({
                           : "e.g., Yamaha 1100 Single/Double"
                     }
                     data-testid={`option-name-${idx}`}
+                    className="w-full"
                   />
                 </div>
 
+                {/* Jet Ski Model */}
                 {!isTourPackage && (
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <label className="block text-xs font-semibold text-[#334155]">
                       {isAtv ? "ATV Model / Engine Capacity" : "Jet Ski Model"}
                     </label>
@@ -226,28 +232,32 @@ export function JetskiModelsSection({
                       placeholder={
                         isAtv ? "e.g., 200cc Automatic ATV" : "e.g., Yamaha VX 1100 / Sea-Doo GTX"
                       }
+                      className="w-full"
                     />
                   </div>
                 )}
 
-                <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-[#334155]">
-                    {isTourPackage ? "Duration (minutes)" : "Duration (minutes)"}{" "}
-                    <span className="text-red-500">*</span>
-                  </label>
-                  <Input
-                    type="number"
-                    min={15}
-                    value={pkg.durationMinutes ?? 180}
-                    onChange={(e) =>
-                      handleUpdate(idx, { durationMinutes: Math.max(1, Number(e.target.value) || 60) })
+                {/* Duration */}
+                <div className="space-y-1.5">
+                  <DurationPickerField
+                    id={`pkg-duration-${idx}`}
+                    label={isTourPackage ? "Option Duration" : "Jet Ski Duration"}
+                    description={
+                      isTourPackage
+                        ? "Duration for this specific tour option (e.g., 4 Hours, 1 Day)."
+                        : "Rental or safari duration per Jet Ski (e.g., 30 Minutes, 1 Hour, 3 Hours)."
                     }
+                    value={pkg.durationMinutes ?? (isTourPackage ? 480 : 180)}
+                    allowedUnits={isTourPackage ? ["Hours", "Days"] : ["Minutes", "Hours"]}
+                    defaultUnit={isTourPackage ? "Hours" : "Hours"}
+                    onChange={({ minutes }) => handleUpdate(idx, { durationMinutes: minutes })}
                   />
                 </div>
 
-                <div className="space-y-1">
+                {/* Minimum Passengers */}
+                <div className="space-y-1.5">
                   <label className="block text-xs font-semibold text-[#334155]">
-                    {isTourPackage ? "Minimum Guests (optional)" : "Min Passengers"}
+                    {isTourPackage ? "Minimum Guests (optional)" : "Minimum Passengers"}
                   </label>
                   <Input
                     type="number"
@@ -256,16 +266,18 @@ export function JetskiModelsSection({
                     onChange={(e) =>
                       handleUpdate(idx, { minPax: Math.max(1, Number(e.target.value) || 1) })
                     }
+                    className="w-full"
                   />
                 </div>
 
-                <div className="space-y-1">
+                {/* Maximum Passenger Capacity */}
+                <div className="space-y-1.5">
                   <label className="block text-xs font-semibold text-[#334155]">
                     {isAtv
                       ? "Max Guests per ATV"
                       : isTourPackage
                         ? "Maximum Guests (optional)"
-                        : "Max Capacity"}
+                        : "Maximum Passenger Capacity"}
                   </label>
                   <Input
                     type="number"
@@ -274,10 +286,12 @@ export function JetskiModelsSection({
                     onChange={(e) =>
                       handleUpdate(idx, { maxCapacity: Math.max(1, Number(e.target.value) || 2) })
                     }
+                    className="w-full"
                   />
                 </div>
 
-                <div className="space-y-1">
+                {/* Selling Price */}
+                <div className="space-y-1.5">
                   <label className="block text-xs font-semibold text-[#334155]">
                     {isAtv
                       ? `ATV Charter Price (${pkg.currency || "THB"})`
@@ -292,13 +306,15 @@ export function JetskiModelsSection({
                       handleUpdate(idx, { sellingPrice: Math.max(0, Number(e.target.value) || 0) })
                     }
                     data-testid={`option-price-${idx}`}
+                    className="w-full"
                   />
                 </div>
 
+                {/* Internal Cost */}
                 {!isTourPackage && (
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <label className="flex items-center gap-1 text-xs font-semibold text-[#74818A]">
-                      <Lock className="h-3 w-3 text-[#176779]" />
+                      <Lock className="h-3 w-3 text-[#176779] shrink-0" />
                       <span>Internal Cost (Admin-only)</span>
                     </label>
                     <Input
@@ -311,11 +327,13 @@ export function JetskiModelsSection({
                         })
                       }
                       placeholder="Optional net cost"
+                      className="w-full"
                     />
                   </div>
                 )}
 
-                <div className="sm:col-span-2 space-y-1">
+                {/* Model Specifications & Rider Notes */}
+                <div className={`space-y-1.5 ${isTourPackage ? "md:col-span-2 xl:col-span-3" : "md:col-span-2 xl:col-span-2"}`}>
                   <label className="block text-xs font-semibold text-[#334155]">
                     {isTourPackage ? "Option Description" : "Model Specifications & Rider Notes"}
                   </label>
@@ -327,6 +345,7 @@ export function JetskiModelsSection({
                         ? "e.g., Includes snorkeling equipment, buffet lunch, and island transfers"
                         : "e.g., 1,049cc TR-1 High Output, great for solo or couples"
                     }
+                    className="w-full"
                   />
                 </div>
               </div>

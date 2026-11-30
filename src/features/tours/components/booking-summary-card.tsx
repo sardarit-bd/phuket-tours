@@ -6,6 +6,7 @@ import { Clock, Users, Check, ArrowRight, CalendarCheck, Ship, Waves, HeartHands
 import { formatPrice, cn } from "@/lib/utils";
 import type { Tour, TourPricingTier, TourPackageItem } from "@/features/tours/types/tour";
 import { resolveTourDuration } from "@/features/tours/utils/format-tour-duration";
+import { resolveCanonicalTourType } from "@/features/tours/utils/tour-type-resolver";
 import { useAppSelector } from "@/store/hooks";
 import { selectIsAuthenticated } from "@/features/auth/slices/auth-slice";
 import { useAffiliateReferral } from "@/features/affiliate/hooks/use-affiliate-referral";
@@ -171,16 +172,13 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
 
       {/* Speedboat / Charter / Jet Ski / Elephant packages list */}
       {packages.length > 0 && (() => {
-        const isJetski =
-          tour.title?.toLowerCase().includes("jet ski") ||
-          tour.title?.toLowerCase().includes("jetski") ||
-          tour.categoryName?.toLowerCase().includes("jet ski") ||
-          tour.categoryName?.toLowerCase().includes("jetski");
+        const canonicalType = resolveCanonicalTourType(tour);
+        if (canonicalType === "GENERAL") {
+          return null;
+        }
 
-        const isElephant =
-          tour.title?.toLowerCase().includes("elephant") ||
-          tour.title?.toLowerCase().includes("sirey") ||
-          tour.categoryName?.toLowerCase().includes("elephant");
+        const isJetski = canonicalType === "JETSKI";
+        const isElephant = canonicalType === "SANCTUARY";
 
         return (
           <div className="mt-5 border-t border-[#EEF2F3] pt-4" data-testid="charter-packages-list">
@@ -265,12 +263,17 @@ function PackageOptionRow({
         <span className="block font-semibold text-[#18282A] truncate">
           {pkg.boatSize ? `${pkg.boatSize} • ` : ""}{pkg.name}
         </span>
+        {pkg.description && (
+          <span className="block text-[11px] text-[#5C6C6E] truncate mt-0.5">
+            {pkg.description}
+          </span>
+        )}
         <span className="text-[10px] text-[#74818A] flex items-center gap-1.5 mt-0.5">
           <span>{pkg.durationMinutes} min</span>
           {!isJetski && (
             <>
               <span>•</span>
-              <span>Max {pkg.maxCapacity} {isElephant ? "Guests" : "Pax"}</span>
+              <span>Capacity: {pkg.maxCapacity} {isElephant ? "Guests" : "Passengers"}</span>
             </>
           )}
         </span>

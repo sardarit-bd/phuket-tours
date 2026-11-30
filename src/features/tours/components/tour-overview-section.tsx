@@ -15,18 +15,23 @@ import {
 } from "lucide-react";
 import type { Tour } from "@/features/tours/types/tour";
 import { formatPrice } from "@/lib/utils";
+import { resolveCanonicalTourType } from "../utils/tour-type-resolver";
+import { resolveTourDuration } from "../utils/format-tour-duration";
 
 /**
  * Overview tab: compact tour description, key facts, and highlights.
  * Only renders fields that have actual values — no placeholder cards.
  */
 export function OverviewSection({ tour }: { tour: Tour }) {
+  const displayDuration = resolveTourDuration(tour) || tour.duration;
+  const canonicalType = resolveCanonicalTourType(tour);
+
   const facts: {
     icon: React.ReactNode;
     label: string;
     value?: string;
   }[] = [
-    { icon: <Clock className="h-4 w-4" />, label: "Duration", value: tour.duration },
+    { icon: <Clock className="h-4 w-4" />, label: "Duration", value: displayDuration },
     {
       icon: <MapPin className="h-4 w-4" />,
       label: "Destination",
@@ -141,18 +146,10 @@ export function OverviewSection({ tour }: { tour: Tour }) {
         </section>
       )}
 
-      {/* Package Fleet, Sanctuary Programs & Vehicle Options */}
-      {tour.packages && tour.packages.length > 0 && (() => {
-        const isJetski =
-          tour.title?.toLowerCase().includes("jet ski") ||
-          tour.title?.toLowerCase().includes("jetski") ||
-          tour.categoryName?.toLowerCase().includes("jet ski") ||
-          tour.categoryName?.toLowerCase().includes("jetski");
-
-        const isElephant =
-          tour.title?.toLowerCase().includes("elephant") ||
-          tour.title?.toLowerCase().includes("sirey") ||
-          tour.categoryName?.toLowerCase().includes("elephant");
+      {/* Package Fleet, Sanctuary Programs & Vehicle Options (ONLY for specialized vehicle/sanctuary tours) */}
+      {tour.packages && tour.packages.length > 0 && canonicalType !== "GENERAL" && (() => {
+        const isJetski = canonicalType === "JETSKI";
+        const isElephant = canonicalType === "SANCTUARY";
 
         return (
           <section data-testid="speedboat-fleet-section">
@@ -231,7 +228,7 @@ export function OverviewSection({ tour }: { tour: Tour }) {
                             <Users className="h-3 w-3 text-[#176779]" /> Capacity:
                           </span>
                           <span className="font-semibold text-[#18282A]">
-                            Max {pkg.maxCapacity} {isElephant ? "Guests" : isJetski ? (pkg.maxCapacity > 1 ? "Riders" : "Rider") : "Guests"}
+                            {pkg.maxCapacity} {isElephant ? "Guests" : isJetski ? (pkg.maxCapacity > 1 ? "Riders" : "Rider") : "Passengers"}
                           </span>
                         </div>
                       </div>

@@ -161,7 +161,9 @@ export function getPublishValidation(
           ? `${sireyCfg?.programs?.length ?? 0} active program${(sireyCfg?.programs?.length ?? 0) > 1 ? "s" : ""}`
           : isAquaThrill
             ? `${activeAquaBoats.length} active boat option${activeAquaBoats.length > 1 ? "s" : ""} across ${activeAquaDurations.length} duration${activeAquaDurations.length > 1 ? "s" : ""}`
-            : `${activePackages.length} active option${activePackages.length > 1 ? "s" : ""}`
+            : isTourPackage && activePackages.length === 0
+              ? "Optional (none configured — standard tour pricing applies)"
+              : `${activePackages.length} active option${activePackages.length > 1 ? "s" : ""}`
         : (isSirey
               ? (sireyCfg?.programs?.length ?? 0) === 0
               : isAquaThrill
@@ -174,7 +176,7 @@ export function getPublishValidation(
               : "Missing active package option"
           : "Incomplete option (name, duration, capacity & price > 0 required)",
       isMissing: !hasValidActivePackage,
-      isRequired: true,
+      isRequired: !isTourPackage,
       step: "models",
     },
     {
@@ -496,8 +498,8 @@ export function PreviewPublishSection({
                         <p className="text-xs text-[#74818A]">
                           {[
                             dur?.label,
-                            `Up to ${boat.maxPassengers} pax`,
-                            `${boat.maxWeightKg} KG max`,
+                            `Capacity: Up to ${boat.maxPassengers} passengers`,
+                            `Max weight: ${boat.maxWeightKg} KG`,
                           ]
                             .filter(Boolean)
                             .join(" · ")}

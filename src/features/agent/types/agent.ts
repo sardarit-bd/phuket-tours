@@ -183,6 +183,8 @@ export interface CreateAgentBookingInput {
   adults?: number;
   children?: number;
   infants?: number;
+  riders?: number;
+  passengers?: number;
   proposedPrice: number;
   notes?: string;
 }

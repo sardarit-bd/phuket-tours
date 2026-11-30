@@ -32,6 +32,7 @@ import {
 } from "@/features/auth/slices/auth-slice";
 import { useGetTourByIdQuery } from "@/features/tours/api/tours-api";
 import { resolveTourDuration } from "@/features/tours/utils/format-tour-duration";
+import { resolveCanonicalTourType } from "@/features/tours/utils/tour-type-resolver";
 import { formatDepartureTime, formatSessionName } from "@/features/tours/utils/format-session-time";
 import {
   extractTourPackagePricing,
@@ -145,7 +146,9 @@ function CheckoutContent() {
   const [children, setChildren] = useState(0);
   const [infants, setInfants] = useState(0);
 
-  // Package & Charter Tour states (Authoritative metadata.editorType / operator first, with safe fallbacks)
+  // Package & Charter Tour states (Authoritative canonical tour type first)
+  const canonicalTourType = resolveCanonicalTourType(tour);
+  const isGeneralTour = canonicalTourType === "GENERAL";
   const tourMetadata = (tour?.metadata || {}) as Record<string, unknown>;
   const editorType = String(tour?.editorType || tourMetadata.editorType || "").toUpperCase();
   const operator = String(tour?.operator || tourMetadata.operator || "").toUpperCase();
@@ -157,17 +160,21 @@ function CheckoutContent() {
     editorType === "AQUATHRILL";
 
   const isElephantTour = Boolean(
-    !isExplicitNonElephantEditor &&
-      (editorType === "SIREY_ELEPHANTS" ||
+    !isGeneralTour &&
+      !isExplicitNonElephantEditor &&
+      (canonicalTourType === "SANCTUARY" ||
+        editorType === "SIREY_ELEPHANTS" ||
         operator.includes("ELEPHANT") ||
-        (tour?.pricingType === "PER_PERSON" && tour?.packages && tour.packages.length > 0) ||
-        tour?.title?.toLowerCase().includes("elephant") ||
-        tour?.title?.toLowerCase().includes("sirey") ||
-        tour?.categoryName?.toLowerCase().includes("elephant"))
+        (tour?.pricingType === "PER_PERSON" && tour?.packages && tour.packages.length > 0))
   );
   const isPackageTour = Boolean(
+    !isGeneralTour &&
     !isElephantTour &&
-    (editorType === "JETSKI" ||
+    (canonicalTourType === "JETSKI" ||
+      canonicalTourType === "AQUATHRILL" ||
+      canonicalTourType === "ATV" ||
+      canonicalTourType === "BUGGY" ||
+      editorType === "JETSKI" ||
       editorType === "ATV" ||
       editorType === "BUGGY" ||
       editorType === "AQUATHRILL" ||
@@ -175,13 +182,14 @@ function CheckoutContent() {
       (tour?.packages && tour.packages.length > 0))
   );
   const hasJetskiPackageSignal = Boolean(
+    !isGeneralTour &&
     tour?.packages?.some((p) =>
       /jet\s*ski|jetski|sea-?doo|yamaha/i.test(
         `${p.name || ""} ${(p as { boatType?: string }).boatType || ""}`
       )
     )
   );
-  const isAtvTour = Boolean(isPackageTour && (editorType === "ATV" || /\batv\b/i.test(tour?.title || "")));
+  const isAtvTour = Boolean(!isGeneralTour && isPackageTour && (editorType === "ATV" || /\batv\b/i.test(tour?.title || "")));
   const atvPricingConfig = (
     (tour as { metadata?: { atvPricingConfig?: { atvCharterPrice?: number; adultPrice?: number; childPrice?: number } } } | undefined)?.metadata?.atvPricingConfig ?? null
   );
@@ -195,7 +203,7 @@ function CheckoutContent() {
   const [atvQuantity, setAtvQuantity] = useState<number>(1);
   const [atvAdults, setAtvAdults] = useState<number>(1);
   const [atvChildren, setAtvChildren] = useState<number>(0);
-  const isBuggyTour = Boolean(isPackageTour && (editorType === "BUGGY" || /\bbuggy\b/i.test(tour?.title || "")));
+  const isBuggyTour = Boolean(!isGeneralTour && isPackageTour && (editorType === "BUGGY" || /\bbuggy\b/i.test(tour?.title || "")));
   const buggyPricingConfig = (
     (tour as { metadata?: { buggyPricingConfig?: { riderPrice?: number; adultPassengerPrice?: number; childPassengerPrice?: number } } } | undefined)?.metadata?.buggyPricingConfig ?? null
   );
@@ -292,20 +300,27 @@ function CheckoutContent() {
   const [selectedAquaDurationId, setSelectedAquaDurationId] = useState<string>("");
   const [selectedAquaBoatId, setSelectedAquaBoatId] = useState<string>("");
   const [selectedAquaPickupArea, setSelectedAquaPickupArea] = useState<string>("");
+  const isAquaThrillTour = Boolean(
+    !isGeneralTour &&
+      (canonicalTourType === "AQUATHRILL" ||
+        editorType === "AQUATHRILL" ||
+        operator.includes("AQUATHRILL") ||
+        tour?.categoryName?.toLowerCase().includes("speedboat") ||
+        tour?.packages?.some((p) => p.name.toLowerCase().includes("aquathrill")))
+  );
   const isJetskiTour = Boolean(
+    !isGeneralTour &&
     isPackageTour &&
+    !isAquaThrillTour &&
+    !isBuggyTour &&
+    !isAtvTour &&
     editorType !== "AQUATHRILL" &&
-    (editorType === "JETSKI" ||
-      editorType === "ATV" ||
-      editorType === "BUGGY" ||
-      isAtvTour ||
-      isBuggyTour ||
+    (canonicalTourType === "JETSKI" ||
+      editorType === "JETSKI" ||
       operator.includes("JETSKI") ||
       operator.includes("JET_SKI") ||
       operator.includes("SUNRISE") ||
-      hasJetskiPackageSignal ||
-      /jet\s*ski|jetski/i.test(tour?.title || "") ||
-      /jet\s*ski|jetski/i.test(tour?.categoryName || ""))
+      hasJetskiPackageSignal)
   );
   const [selectedPackageId, setSelectedPackageId] = useState<string>("");
   const [packageQuantity, setPackageQuantity] = useState<number>(1);
@@ -348,8 +363,9 @@ function CheckoutContent() {
       const firstActive = tour.packages.find((p) => p.isActive) || tour.packages[0];
       if (firstActive) {
         setSelectedPackageId(firstActive.id);
+        const initialRiders = Math.max(firstActive.minPax ?? 1, 1);
         setSelectedJetskiModels((prev) =>
-          Object.keys(prev).length === 0 ? { [firstActive.id]: { quantity: 1, riders: 1 } } : prev
+          Object.keys(prev).length === 0 ? { [firstActive.id]: { quantity: 1, riders: initialRiders } } : prev
         );
       }
     }
@@ -428,15 +444,23 @@ function CheckoutContent() {
   const elephantAdultPrice = selectedPackage ? selectedPackage.sellingPrice : unitAdultPrice;
   const elephantChildPrice = useMemo(() => {
     if (!isElephantTour) return 0;
-    // Program 1: 900 THB child, Program 2: 2500 THB child
-    if (selectedPackage?.name?.includes("Program 1") || selectedPackage?.name?.toLowerCase().includes("feed and care")) {
+    // Check if metadata.programs defines specific adult/child rates
+    const metaPrograms = (tourMetadata?.programs as Array<{ id?: string; name?: string; adultPrice?: number; childPrice?: number }>) || [];
+    const metaProg = metaPrograms.find(
+      (p) => (p.id && p.id === selectedPackage?.id) || (p.name && p.name === selectedPackage?.name)
+    );
+    if (metaProg && typeof metaProg.childPrice === "number") {
+      return metaProg.childPrice;
+    }
+    // Fallbacks for known Sanctuary programs
+    if (selectedPackage?.name?.includes("Program 1") || selectedPackage?.name?.toLowerCase().includes("feed and care") || selectedPackage?.name?.toLowerCase().includes("feed, care")) {
       return 900;
     }
     if (selectedPackage?.name?.includes("Program 2") || selectedPackage?.name?.toLowerCase().includes("bathe")) {
       return 2500;
     }
     return selectedPackage ? Math.min(selectedPackage.sellingPrice, 2500) : 900;
-  }, [isElephantTour, selectedPackage]);
+  }, [isElephantTour, selectedPackage, tourMetadata]);
 
   const effectiveAdultPrice = isElephantTour ? elephantAdultPrice : unitAdultPrice;
   const effectiveChildPrice = isElephantTour
@@ -459,6 +483,14 @@ function CheckoutContent() {
       setAdults((prev) => {
         if (prev < min) return min;
         if (prev > max) return max;
+        return prev;
+      });
+      setSelectedJetskiModels((prev) => {
+        const cur = prev[selectedPackage.id];
+        if (!cur) return prev;
+        if (cur.riders < min) {
+          return { ...prev, [selectedPackage.id]: { ...cur, riders: min } };
+        }
         return prev;
       });
       setChildren(0);
@@ -519,13 +551,13 @@ function CheckoutContent() {
   }, [selectedZone, isAfternoonSession]);
 
   const selectedMultiModels = useMemo(() => {
-    if (!isJetskiTour || !tour?.packages) return [];
+    if ((!isJetskiTour && !isAquaThrillTour) || !tour?.packages) return [];
     return tour.packages
       .filter((p) => Boolean(selectedJetskiModels[p.id]))
       .map((p) => {
         const entry = selectedJetskiModels[p.id];
         const qty = Math.max(1, Math.min(20, entry.quantity));
-        const maxRiders = (p.maxCapacity || 2) * qty;
+        const maxRiders = (p.maxCapacity || (isAquaThrillTour ? 8 : 2)) * qty;
         const riders = Math.max(1, Math.min(maxRiders, entry.riders));
         return {
           packageId: p.id,
@@ -534,13 +566,13 @@ function CheckoutContent() {
           currency: p.currency || currency,
           quantity: qty,
           riders,
-          maxCapacity: p.maxCapacity || 2,
+          maxCapacity: p.maxCapacity || (isAquaThrillTour ? 8 : 2),
           subtotal: Math.round(p.sellingPrice * qty * 100) / 100,
         };
       });
-  }, [isJetskiTour, tour?.packages, selectedJetskiModels, currency]);
+  }, [isJetskiTour, isAquaThrillTour, tour?.packages, selectedJetskiModels, currency]);
 
-  const isMultiModelSelection = isJetskiTour && selectedMultiModels.length > 1;
+  const isMultiModelSelection = (isJetskiTour || isAquaThrillTour) && selectedMultiModels.length > 1;
   const totalMultiQuantity = useMemo(
     () => selectedMultiModels.reduce((sum, m) => sum + m.quantity, 0),
     [selectedMultiModels]
@@ -561,16 +593,24 @@ function CheckoutContent() {
     }
     if (selectedZone.surchargeUnit === "PER_PERSON") {
       const paxCount =
-        isJetskiTour && selectedMultiModels.length > 0
+        (isJetskiTour || isAquaThrillTour) && selectedMultiModels.length > 0
           ? totalMultiRiders
           : adults + children + infants;
       return selectedZone.surchargeAmount * paxCount;
     }
     return selectedZone.surchargeAmount;
-  }, [selectedZone, isPrivateTransfer, isJetskiTour, selectedMultiModels.length, totalMultiRiders, adults, children, infants]);
+  }, [selectedZone, isPrivateTransfer, isJetskiTour, isAquaThrillTour, selectedMultiModels.length, totalMultiRiders, adults, children, infants]);
 
   const toggleJetskiModel = (pkgId: string) => {
+    setSelectedPackageId(pkgId);
     setSelectedJetskiModels((prev) => {
+      // For single-package speedboats (where user clicks another card to switch package)
+      if (isAquaThrillTour) {
+        const pkg = tour?.packages?.find((p) => p.id === pkgId);
+        const initialRiders = Math.max(pkg?.minPax ?? 1, 1);
+        return { [pkgId]: { quantity: 1, riders: initialRiders } };
+      }
+
       const exists = Boolean(prev[pkgId]);
       if (exists) {
         const keys = Object.keys(prev);
@@ -581,8 +621,9 @@ function CheckoutContent() {
         if (firstRemaining) setSelectedPackageId(firstRemaining);
         return next;
       }
-      setSelectedPackageId(pkgId);
-      return { ...prev, [pkgId]: { quantity: 1, riders: 1 } };
+      const pkg = tour?.packages?.find((p) => p.id === pkgId);
+      const initialRiders = Math.max(pkg?.minPax ?? 1, 1);
+      return { ...prev, [pkgId]: { quantity: 1, riders: initialRiders } };
     });
   };
 
@@ -592,10 +633,13 @@ function CheckoutContent() {
     updater: (cur: { quantity: number; riders: number }) => { quantity: number; riders: number }
   ) => {
     setSelectedJetskiModels((prev) => {
-      const cur = prev[pkgId] || { quantity: 1, riders: 1 };
+      const pkg = tour?.packages?.find((p) => p.id === pkgId);
+      const minPax = pkg?.minPax ?? 1;
+      const cur = prev[pkgId] || { quantity: 1, riders: Math.max(minPax, 1) };
       const raw = updater(cur);
       const quantity = Math.max(1, Math.min(20, raw.quantity));
-      const riders = Math.max(1, Math.min(maxPerUnit * quantity, raw.riders));
+      const minRiders = Math.max(1, minPax);
+      const riders = Math.max(minRiders, Math.min(maxPerUnit * quantity, raw.riders));
       return { ...prev, [pkgId]: { quantity, riders } };
     });
   };
@@ -631,7 +675,31 @@ function CheckoutContent() {
     if (isTourPackageDynamicCheckout && tourPackagePreview) {
       return tourPackagePreview.finalTotal;
     }
-    if (isJetskiTour && selectedMultiModels.length > 0) {
+    if (isBuggyWithPricing && buggyPricingConfig) {
+      const activePkg =
+        tour?.packages?.find((p) => p.id === selectedPackageId) ||
+        tour?.packages?.find((p) => p.isActive) ||
+        tour?.packages?.[0];
+      const riderPrice = Number(buggyPricingConfig.riderPrice ?? 0);
+      const adultPassengerPrice = Number(buggyPricingConfig.adultPassengerPrice ?? 0);
+      const childPassengerPrice = Number(buggyPricingConfig.childPassengerPrice ?? 0);
+      const buggyTotal =
+        buggyRiders * riderPrice +
+        buggyAdultPassengers * adultPassengerPrice +
+        buggyChildPassengers * childPassengerPrice;
+      return Math.round((buggyTotal + pickupSurcharge) * 100) / 100;
+    }
+    if (isAtvWithPricing && atvPricingConfig) {
+      const atvCharterPrice = Number(atvPricingConfig.atvCharterPrice ?? 0);
+      const adultPrice = Number(atvPricingConfig.adultPrice ?? 0);
+      const childPrice = Number(atvPricingConfig.childPrice ?? 0);
+      const atvTotal =
+        atvQuantity * atvCharterPrice +
+        atvAdults * adultPrice +
+        atvChildren * childPrice;
+      return Math.round((atvTotal + pickupSurcharge) * 100) / 100;
+    }
+    if ((isJetskiTour || isAquaThrillTour) && selectedMultiModels.length > 0) {
       return Math.round((multiModelSubtotal + pickupSurcharge) * 100) / 100;
     }
     if (isPackageTour && selectedPackage) {
@@ -647,9 +715,22 @@ function CheckoutContent() {
       ) / 100
     );
   }, [
+    isTourPackageDynamicCheckout,
+    tourPackagePreview,
     isJetskiTour,
+    isAquaThrillTour,
     selectedMultiModels.length,
     multiModelSubtotal,
+    isBuggyWithPricing,
+    buggyPricingConfig,
+    buggyRiders,
+    buggyAdultPassengers,
+    buggyChildPassengers,
+    isAtvWithPricing,
+    atvPricingConfig,
+    atvQuantity,
+    atvAdults,
+    atvChildren,
     isPackageTour,
     selectedPackage,
     effectivePackageQuantity,
@@ -749,11 +830,23 @@ function CheckoutContent() {
     }
 
     // Capacity validation for PER_PACKAGE tours
-    if (isPackageTour && selectedPackage) {
+    if (isPackageTour && selectedPackage && !isBuggyTour && !isAtvTour) {
       const min = selectedPackage.minPax ?? 1;
       const max = (selectedPackage.maxCapacity ?? 8) * effectivePackageQuantity;
       if (adults < min || adults > max) {
         errors.passengers = `Passenger count must be between ${min} and ${max} for ${selectedPackage.name}.`;
+      }
+    }
+
+    // Capacity validation for Buggy tours
+    if (isBuggyTour) {
+      const maxPerBuggy = Math.max(1, Number(selectedPackage?.maxCapacity ?? 2));
+      const totalBuggyOccupants = buggyRiders + buggyAdultPassengers + buggyChildPassengers;
+      const maxBuggyCapacity = buggyQuantity * maxPerBuggy;
+      if (totalBuggyOccupants < 1) {
+        errors.passengers = "Please select at least 1 occupant (rider or passenger).";
+      } else if (totalBuggyOccupants > maxBuggyCapacity) {
+        errors.passengers = `Total occupants (${totalBuggyOccupants}) exceed maximum vehicle capacity of ${maxBuggyCapacity} for ${buggyQuantity} buggy unit(s).`;
       }
     }
 
@@ -840,11 +933,17 @@ function CheckoutContent() {
           customerId: resolvedCustomerId,
           serviceId: tour!.id,
           packageId: isPackageTour
-            ? (isJetskiTour && selectedMultiModels[0] ? selectedMultiModels[0].packageId : selectedPackageId || undefined)
+            ? ((isJetskiTour || isAquaThrillTour) && selectedMultiModels[0] ? selectedMultiModels[0].packageId : selectedPackageId || undefined)
             : undefined,
-          packageQuantity: isJetskiTour ? totalMultiQuantity : undefined,
+          packageQuantity: (isJetskiTour || isAquaThrillTour)
+            ? totalMultiQuantity
+            : isBuggyTour
+            ? buggyQuantity
+            : isAtvTour
+            ? atvQuantity
+            : undefined,
           packageItems:
-            isJetskiTour && selectedMultiModels.length > 0
+            (isJetskiTour || isAquaThrillTour) && selectedMultiModels.length > 0
               ? selectedMultiModels.map((m) => ({
                   packageId: m.packageId,
                   quantity: m.quantity,
@@ -858,9 +957,11 @@ function CheckoutContent() {
           isPrivateTransfer,
           ...(isTourPackageDynamicCheckout ? { includeLanguageGuide } : {}),
           travelDate,
-          adults,
-          children,
+          adults: isBuggyTour ? (buggyRiders + buggyAdultPassengers) : adults,
+          children: isBuggyTour ? buggyChildPassengers : children,
           infants,
+          riders: isBuggyTour ? buggyRiders : undefined,
+          passengers: isBuggyTour ? buggyAdultPassengers : undefined,
           proposedPrice: effectiveAgentPrice,
           notes: combinedNotes,
         }).unwrap();
@@ -919,11 +1020,17 @@ function CheckoutContent() {
           },
           serviceId: tour!.id,
           packageId: isPackageTour
-            ? (isJetskiTour && selectedMultiModels[0] ? selectedMultiModels[0].packageId : selectedPackageId || undefined)
+            ? ((isJetskiTour || isAquaThrillTour) && selectedMultiModels[0] ? selectedMultiModels[0].packageId : selectedPackageId || undefined)
             : undefined,
-          packageQuantity: isJetskiTour ? totalMultiQuantity : undefined,
+          packageQuantity: (isJetskiTour || isAquaThrillTour)
+            ? totalMultiQuantity
+            : isBuggyTour
+            ? buggyQuantity
+            : isAtvTour
+            ? atvQuantity
+            : undefined,
           packageItems:
-            isJetskiTour && selectedMultiModels.length > 0
+            (isJetskiTour || isAquaThrillTour) && selectedMultiModels.length > 0
               ? selectedMultiModels.map((m) => ({
                   packageId: m.packageId,
                   quantity: m.quantity,
@@ -937,9 +1044,11 @@ function CheckoutContent() {
           isPrivateTransfer,
           ...(isTourPackageDynamicCheckout ? { includeLanguageGuide } : {}),
           travelDate,
-          adults,
-          children,
+          adults: isBuggyTour ? (buggyRiders + buggyAdultPassengers) : adults,
+          children: isBuggyTour ? buggyChildPassengers : children,
           infants,
+          riders: isBuggyTour ? buggyRiders : undefined,
+          passengers: isBuggyTour ? buggyAdultPassengers : undefined,
           notes: combinedNotes,
           referralCode,
         }).unwrap();
@@ -982,11 +1091,17 @@ function CheckoutContent() {
           customerId: currentUser!.id,
           serviceId: tour!.id,
           packageId: isPackageTour
-            ? (isJetskiTour && selectedMultiModels[0] ? selectedMultiModels[0].packageId : selectedPackageId || undefined)
+            ? ((isJetskiTour || isAquaThrillTour) && selectedMultiModels[0] ? selectedMultiModels[0].packageId : selectedPackageId || undefined)
             : undefined,
-          packageQuantity: isJetskiTour ? totalMultiQuantity : undefined,
+          packageQuantity: (isJetskiTour || isAquaThrillTour)
+            ? totalMultiQuantity
+            : isBuggyTour
+            ? buggyQuantity
+            : isAtvTour
+            ? atvQuantity
+            : undefined,
           packageItems:
-            isJetskiTour && selectedMultiModels.length > 0
+            (isJetskiTour || isAquaThrillTour) && selectedMultiModels.length > 0
               ? selectedMultiModels.map((m) => ({
                   packageId: m.packageId,
                   quantity: m.quantity,
@@ -1000,9 +1115,11 @@ function CheckoutContent() {
           isPrivateTransfer,
           ...(isTourPackageDynamicCheckout ? { includeLanguageGuide } : {}),
           travelDate,
-          adults,
-          children,
+          adults: isBuggyTour ? (buggyRiders + buggyAdultPassengers) : adults,
+          children: isBuggyTour ? buggyChildPassengers : children,
           infants,
+          riders: isBuggyTour ? buggyRiders : undefined,
+          passengers: isBuggyTour ? buggyAdultPassengers : undefined,
           notes: combinedNotes,
           referralCode,
         }).unwrap();
@@ -1185,91 +1302,224 @@ function CheckoutContent() {
           <div className="space-y-6 lg:col-span-7">
             {/* Elephant Sanctuary Program Selection */}
             {isElephantTour && tour?.packages && tour.packages.length > 0 && (
-              <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs" data-testid="elephant-program-selection-card">
-                <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
-                  <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
-                    <HeartHandshake className="h-4 w-4 text-[#176779]" />
-                    <span>Sanctuary Program Selection</span>
-                  </h2>
-                  <span className="text-[11px] font-semibold text-[#176779] bg-[#E8F8F5] px-2 py-0.5 rounded-full">
-                    Ethical Non-Riding
-                  </span>
-                </div>
-                <p className="mt-2 text-xs text-[#74818A]">
-                  Choose your sanctuary program. Each program features feeding &amp; vitamin balls; Program 2 adds natural beach bathing &amp; Thai buffet.
-                </p>
+              <>
+                <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs" data-testid="elephant-program-selection-card">
+                  <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
+                    <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
+                      <HeartHandshake className="h-4 w-4 text-[#176779]" />
+                      <span>Sanctuary Program Selection</span>
+                    </h2>
+                    <span className="text-[11px] font-semibold text-[#176779] bg-[#E8F8F5] px-2 py-0.5 rounded-full">
+                      Ethical Non-Riding
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs text-[#74818A]">
+                    Choose your sanctuary program. Each program features feeding &amp; vitamin balls; Program 2 adds natural beach bathing &amp; Thai buffet.
+                  </p>
 
-                <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {tour.packages.map((pkg) => {
-                    const isSelected = selectedPackage?.id === pkg.id;
-                    const isProg1 = pkg.name.toLowerCase().includes("feed and care");
-                    return (
-                      <div
-                        key={pkg.id}
-                        onClick={() => setSelectedPackageId(pkg.id)}
-                        className={`rounded-xl border p-4 cursor-pointer transition-all ${
-                          isSelected
-                            ? "border-[#176779] bg-[#E8F8F5]/30 ring-1 ring-[#176779]"
-                            : "border-[#E5EAED] bg-white hover:border-slate-300"
-                        }`}
-                        data-testid={`program-option-${pkg.id}`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <span className="text-xs font-bold text-[#18282A] block">{pkg.name}</span>
-                            <span className="text-[11px] text-[#74818A] flex items-center gap-2 mt-1">
-                              <span>Duration: {pkg.durationMinutes} min</span>
-                              <span>•</span>
-                              <span>{isProg1 ? "Transfer Excluded" : "Free Central Transfer"}</span>
-                            </span>
-                            <span className="text-[10px] text-slate-500 block mt-1">
-                              Adult: {formatPrice(pkg.sellingPrice, currency)} | Child: {formatPrice(isProg1 ? 900 : 2500, currency)}
+                  <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {tour.packages.map((pkg) => {
+                      const isSelected = selectedPackage?.id === pkg.id;
+                      const isProg1 = pkg.name.toLowerCase().includes("feed and care");
+                      return (
+                        <div
+                          key={pkg.id}
+                          onClick={() => setSelectedPackageId(pkg.id)}
+                          className={`rounded-xl border p-4 cursor-pointer transition-all ${
+                            isSelected
+                              ? "border-[#176779] bg-[#E8F8F5]/30 ring-1 ring-[#176779]"
+                              : "border-[#E5EAED] bg-white hover:border-slate-300"
+                          }`}
+                          data-testid={`program-option-${pkg.id}`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <span className="text-xs font-bold text-[#18282A] block">{pkg.name}</span>
+                              <span className="text-[11px] text-[#74818A] flex items-center gap-2 mt-1">
+                                <span>Duration: {pkg.durationMinutes} min</span>
+                                <span>•</span>
+                                <span>{isProg1 ? "Transfer Excluded" : "Free Central Transfer"}</span>
+                              </span>
+                              <span className="text-[10px] text-slate-500 block mt-1">
+                                Adult: {formatPrice(pkg.sellingPrice, currency)} | Child: {formatPrice(isProg1 ? 900 : 2500, currency)}
+                              </span>
+                            </div>
+                            <span className="text-xs font-bold text-[#176779]">
+                              {formatPrice(pkg.sellingPrice, pkg.currency || currency)}
                             </span>
                           </div>
-                          <span className="text-xs font-bold text-[#176779]">
-                            {formatPrice(pkg.sellingPrice, pkg.currency || currency)}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Sanctuary Passenger Selection Card (Placed immediately below Sanctuary Program Selection) */}
+                <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs" data-testid="sanctuary-passengers-card">
+                  <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
+                    <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
+                      <Users className="h-4 w-4 text-[#176779]" />
+                      <span>Passengers</span>
+                    </h2>
+                    <span className="text-xs text-[#74818A]">
+                      {adults + children + infants} guest{adults + children + infants > 1 ? "s" : ""} selected
+                    </span>
+                  </div>
+
+                  <div className="mt-4">
+                    <div className="grid grid-cols-3 gap-3">
+                      <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-3 text-center">
+                        <span className="text-[11px] font-semibold text-[#74818A] block">Adults (12+)</span>
+                        <span className="text-xs text-[#176779] font-bold block mb-2">
+                          {formatPrice(effectiveAdultPrice, currency)}
+                        </span>
+                        <div className="flex items-center justify-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setAdults((a) => Math.max(1, a - 1))}
+                            className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
+                            data-testid="adults-decrement"
+                          >
+                            -
+                          </button>
+                          <span className="text-sm font-bold text-[#18282A] min-w-[20px]" data-testid="adults-count">
+                            {adults}
                           </span>
+                          <button
+                            type="button"
+                            onClick={() => setAdults((a) => a + 1)}
+                            className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
+                            data-testid="adults-increment"
+                          >
+                            +
+                          </button>
                         </div>
                       </div>
-                    );
-                  })}
+
+                      <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-3 text-center">
+                        <span className="text-[11px] font-semibold text-[#74818A] block">Children (4–11)</span>
+                        <span className="text-xs text-[#176779] font-bold block mb-2">
+                          {formatPrice(effectiveChildPrice, currency)}
+                        </span>
+                        <div className="flex items-center justify-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setChildren((c) => Math.max(0, c - 1))}
+                            className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
+                            data-testid="children-decrement"
+                          >
+                            -
+                          </button>
+                          <span className="text-sm font-bold text-[#18282A] min-w-[20px]" data-testid="children-count">
+                            {children}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setChildren((c) => c + 1)}
+                            className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
+                            data-testid="children-increment"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-3 text-center">
+                        <span className="text-[11px] font-semibold text-[#74818A] block">Infants (0–3)</span>
+                        <span className="text-xs text-[#0E7A67] font-bold block mb-2">
+                          {effectiveInfantPrice === 0 ? "Free" : formatPrice(effectiveInfantPrice, currency)}
+                        </span>
+                        <div className="flex items-center justify-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setInfants((i) => Math.max(0, i - 1))}
+                            className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
+                            data-testid="infants-decrement"
+                          >
+                            -
+                          </button>
+                          <span className="text-sm font-bold text-[#18282A] min-w-[20px]" data-testid="infants-count">
+                            {infants}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setInfants((i) => i + 1)}
+                            className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-xs text-[#18282A] hover:bg-slate-100 cursor-pointer"
+                            data-testid="infants-increment"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              </>
             )}
 
-            {/* Speedboat / Jet Ski Variant & Charter Duration (Package Tours) */}
+            {/* Package / Vehicle Model Selection Card */}
             {isPackageTour && tour?.packages && tour.packages.length > 0 && (() => {
               const isJetski = isJetskiTour;
+              const isAqua = isAquaThrillTour;
+              const isBuggy = isBuggyTour;
+              const isAtv = isAtvTour;
+              const supportsMultiModel = isJetski || isAqua;
+
+              // Determine contextual title, badge, and description
+              const sectionTitle = isBuggy
+                ? "Buggy Model & Package Selection"
+                : isAtv
+                ? "ATV Model & Package Selection"
+                : isJetski
+                ? "Jet Ski Model & Safari Package"
+                : "Speedboat Variant & Charter Duration";
+
+              const badgeText = isBuggy
+                ? "Per Buggy"
+                : isAtv
+                ? "Per ATV"
+                : isJetski
+                ? "Per Jet Ski"
+                : "Private Boat";
+
+              const descriptionText = isBuggy
+                ? "Select your preferred Buggy model and trail package. Price is per vehicle (up to 2 occupants per buggy)."
+                : isAtv
+                ? "Select your preferred ATV model and trail package. Price is per vehicle."
+                : isJetski
+                ? "Select your preferred Jet Ski model and safari duration. Price is per vehicle (up to 2 riders per ski)."
+                : "Select your preferred private speedboat size and charter duration. You can book multiple speedboats for your group.";
 
               return (
                 <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs" data-testid="package-selection-card">
                   <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
                     <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
                       <Anchor className="h-4 w-4 text-[#176779]" />
-                      <span>{isJetski ? "Jet Ski Model & Safari Package" : "Speedboat Variant & Charter Duration"}</span>
+                      <span>{sectionTitle}</span>
                     </h2>
                     <span className="text-[11px] font-semibold text-[#176779] bg-[#E8F8F5] px-2 py-0.5 rounded-full">
-                      {isJetski ? "Per Jet Ski" : "Private Boat"}
+                      {badgeText}
                     </span>
                   </div>
                   <p className="mt-2 text-xs text-[#74818A]">
-                    {isJetski
-                      ? "Select your preferred Jet Ski model and safari duration. Price is per vehicle (up to 2 riders per ski)."
-                      : "Select your preferred private speedboat size and charter duration. Price is per boat up to maximum passenger capacity."}
+                    {descriptionText}
                   </p>
 
                   <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {tour.packages.map((pkg) => {
                       const multiEntry = selectedJetskiModels[pkg.id];
-                      const isSelected = isJetski ? Boolean(multiEntry) : selectedPackage?.id === pkg.id;
+                      const isSelected = supportsMultiModel ? Boolean(multiEntry) : selectedPackage?.id === pkg.id;
                       const entryQty = multiEntry?.quantity ?? 1;
                       const entryRiders = multiEntry?.riders ?? 1;
-                      const entryMaxRiders = (pkg.maxCapacity || 2) * entryQty;
+                      const defaultCapacity = isAqua ? 8 : 2;
+                      const entryMaxRiders = (pkg.maxCapacity || defaultCapacity) * entryQty;
+
+                      const minRiders = Math.max(pkg.minPax ?? 1, 1);
 
                       return (
                         <div
                           key={pkg.id}
-                          onClick={() => (isJetski ? toggleJetskiModel(pkg.id) : setSelectedPackageId(pkg.id))}
+                          onClick={() => (supportsMultiModel ? toggleJetskiModel(pkg.id) : setSelectedPackageId(pkg.id))}
                           data-testid={`package-card-${pkg.id}`}
                           className={`rounded-xl border p-4 cursor-pointer transition-all ${
                             isSelected
@@ -1283,14 +1533,20 @@ function CheckoutContent() {
                               <span className="text-[11px] text-[#74818A] flex flex-wrap items-center gap-1.5 mt-1">
                                 <span>Duration: {pkg.durationMinutes} min</span>
                                 <span>•</span>
-                                <span>Max {pkg.maxCapacity} {isJetski ? "Riders" : "Pax"}</span>
+                                <span>
+                                  {isBuggy
+                                    ? `Occupant Capacity: Up to ${pkg.maxCapacity || 2} Occupants`
+                                    : isAtv
+                                    ? `Passenger Capacity: Up to ${pkg.maxCapacity || 2} Passengers`
+                                    : `Passenger Capacity: Up to ${pkg.maxCapacity || defaultCapacity} ${isJetski ? "Riders" : "Passengers"}`}
+                                </span>
                               </span>
                             </div>
                             <div className="text-right shrink-0">
                               <span className="text-xs font-bold text-[#176779] block">
                                 {formatPrice(pkg.sellingPrice, pkg.currency || currency)}
                               </span>
-                              {isJetski && (
+                              {supportsMultiModel && (
                                 <span className={`text-[10px] font-semibold ${isSelected ? "text-[#176779]" : "text-[#8A9A9C]"}`}>
                                   {isSelected ? "Selected" : "+ Add"}
                                 </span>
@@ -1298,18 +1554,20 @@ function CheckoutContent() {
                             </div>
                           </div>
 
-                          {isJetski && isSelected && (
+                          {supportsMultiModel && isSelected && (
                             <div
                               className="mt-3 pt-3 border-t border-[#176779]/20 space-y-2"
                               onClick={(e) => e.stopPropagation()}
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                <span className="font-medium text-[#18282A] min-w-0">Number of Jet Skis</span>
+                                <span className="font-medium text-[#18282A] min-w-0">
+                                  {isJetski ? "Number of Jet Skis" : "Number of Speedboats"}
+                                </span>
                                 <div className="flex items-center gap-2 shrink-0">
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      updateJetskiModelEntry(pkg.id, pkg.maxCapacity || 2, (c) => ({
+                                      updateJetskiModelEntry(pkg.id, pkg.maxCapacity || defaultCapacity, (c) => ({
                                         ...c,
                                         quantity: c.quantity - 1,
                                       }))
@@ -1330,7 +1588,7 @@ function CheckoutContent() {
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      updateJetskiModelEntry(pkg.id, pkg.maxCapacity || 2, (c) => ({
+                                      updateJetskiModelEntry(pkg.id, pkg.maxCapacity || defaultCapacity, (c) => ({
                                         ...c,
                                         quantity: c.quantity + 1,
                                       }))
@@ -1346,24 +1604,26 @@ function CheckoutContent() {
                               </div>
                               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                                 <div className="min-w-0">
-                                  <span className="font-medium text-[#18282A] block">Number of Riders</span>
+                                  <span className="font-medium text-[#18282A] block">
+                                    {isJetski ? "Number of Riders" : "Number of Passengers"}
+                                  </span>
                                   <span className="text-[10px] text-[#74818A] block">
-                                    Maximum capacity: {entryMaxRiders} rider{entryMaxRiders > 1 ? "s" : ""}
+                                    Maximum capacity: {entryMaxRiders} {isJetski ? "rider" : "passenger"}{entryMaxRiders > 1 ? "s" : ""}
                                   </span>
                                 </div>
                                 <div className="flex items-center gap-2 shrink-0">
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      updateJetskiModelEntry(pkg.id, pkg.maxCapacity || 2, (c) => ({
+                                      updateJetskiModelEntry(pkg.id, pkg.maxCapacity || defaultCapacity, (c) => ({
                                         ...c,
                                         riders: c.riders - 1,
                                       }))
                                     }
-                                    disabled={entryRiders <= 1}
+                                    disabled={entryRiders <= minRiders}
                                     className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-[#18282A] disabled:opacity-40 cursor-pointer"
                                     data-testid={selectedMultiModels.length === 1 ? "passengers-decrement" : `model-riders-dec-${pkg.id}`}
-                                    aria-label={`Decrease riders for ${pkg.name}`}
+                                    aria-label={`Decrease passengers for ${pkg.name}`}
                                   >
                                     -
                                   </button>
@@ -1376,7 +1636,7 @@ function CheckoutContent() {
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      updateJetskiModelEntry(pkg.id, pkg.maxCapacity || 2, (c) => ({
+                                      updateJetskiModelEntry(pkg.id, pkg.maxCapacity || defaultCapacity, (c) => ({
                                         ...c,
                                         riders: c.riders + 1,
                                       }))
@@ -1384,7 +1644,7 @@ function CheckoutContent() {
                                     disabled={entryRiders >= entryMaxRiders}
                                     className="h-7 w-7 rounded-lg border border-[#E5EAED] bg-white font-bold text-[#18282A] disabled:opacity-40 cursor-pointer"
                                     data-testid={selectedMultiModels.length === 1 ? "passengers-increment" : `model-riders-inc-${pkg.id}`}
-                                    aria-label={`Increase riders for ${pkg.name}`}
+                                    aria-label={`Increase passengers for ${pkg.name}`}
                                   >
                                     +
                                   </button>
@@ -1397,15 +1657,15 @@ function CheckoutContent() {
                     })}
                   </div>
 
-                  {/* Read-only Combined Totals Summary for Jet Ski (replaces legacy global controls) */}
-                  {isJetski && selectedMultiModels.length > 0 && (
+                  {/* Read-only Combined Totals Summary for Jet Ski & AquaThrill */}
+                  {supportsMultiModel && selectedMultiModels.length > 0 && (
                     <div
                       className="mt-4 pt-3 border-t border-[#EEF2F3] flex flex-wrap items-center justify-between gap-2 text-xs text-[#5C6C6E]"
-                      data-testid="jetski-combined-totals"
+                      data-testid={isJetski ? "jetski-combined-totals" : "aquathrill-combined-totals"}
                     >
                       <span>
-                        Selected: <strong className="text-[#18282A]">{totalMultiQuantity} Jet Ski{totalMultiQuantity > 1 ? "s" : ""}</strong> •{" "}
-                        <strong className="text-[#18282A]">{totalMultiRiders} Rider{totalMultiRiders > 1 ? "s" : ""}</strong>
+                        Selected: <strong className="text-[#18282A]">{totalMultiQuantity} {isJetski ? "Jet Ski" : "Speedboat"}{totalMultiQuantity > 1 ? "s" : ""}</strong> •{" "}
+                        <strong className="text-[#18282A]">{totalMultiRiders} {isJetski ? "Rider" : "Passenger"}{totalMultiRiders > 1 ? "s" : ""}</strong>
                       </span>
                       <span className="font-bold text-[#176779]" data-testid="package-subtotal-price">
                         {formatPrice(multiModelSubtotal, currency)}
@@ -1413,19 +1673,17 @@ function CheckoutContent() {
                     </div>
                   )}
 
-                  {/* Passenger Count Selection for Non-Jet Ski Package Tours (e.g. AquaThrill) */}
-                  {!isJetski && (
+                  {/* Passenger Count Selection for Single-Package Non-JetSki Non-Aqua Non-Buggy Non-ATV Tours */}
+                  {!supportsMultiModel && !isBuggy && !isAtv && (
                   <div className="mt-4 pt-4 border-t border-[#EEF2F3]">
                     <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-4">
                       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div>
                           <span className="text-sm font-semibold text-[#18282A] block">
-                            {isJetski ? "Number of Riders" : "Number of Passengers"}
+                            Number of Passengers
                           </span>
                           <span className="text-xs text-[#74818A] block mt-0.5">
-                            {isJetski
-                              ? `Maximum ${maxPax} riders across ${packageQuantity} Jet Ski${packageQuantity > 1 ? "s" : ""}`
-                              : `Maximum ${maxPax} passengers for this boat`}
+                            Maximum {maxPax} passengers for this boat
                             {selectedPackage ? ` (${selectedPackage.name})` : ""}
                           </span>
                         </div>
@@ -1643,7 +1901,7 @@ function CheckoutContent() {
                               {boat.boatModel} ({boat.boatLengthFt} FT)
                             </div>
                             <div className="text-[11px] text-[#74818A]">
-                              1–{boat.maxPassengers} pax · Max {boat.maxWeightKg} KG
+                              1–{boat.maxPassengers} passengers · Max {boat.maxWeightKg} KG
                             </div>
                             <div className="mt-1 font-bold text-[#176779]">
                               {cur} {bPrice.toLocaleString()}
@@ -1915,7 +2173,7 @@ function CheckoutContent() {
                       </h2>
                       {activePkg && (
                         <p className="text-xs text-[#74818A] mt-0.5">
-                          {activePkg.name} • {activePkg.durationMinutes} min • Max {maxPerAtv} Pax per ATV
+                          {activePkg.name} • {activePkg.durationMinutes} min • Max {maxPerAtv} Passengers per ATV
                         </p>
                       )}
                     </div>
@@ -2158,8 +2416,14 @@ function CheckoutContent() {
                   </div>
 
                   {totalOccupants < 1 && (
-                    <p className="text-xs font-semibold text-rose-600">
+                    <p className="text-xs font-semibold text-rose-600" data-testid="buggy-capacity-error">
                       Please select at least 1 occupant (rider or passenger).
+                    </p>
+                  )}
+
+                  {totalOccupants > maxOccupants && (
+                    <p className="text-xs font-semibold text-rose-600" data-testid="buggy-capacity-error">
+                      Maximum {maxOccupants} occupants allowed across {buggyQuantity} Buggy unit(s) (max {maxPerBuggy} per Buggy).
                     </p>
                   )}
 
@@ -2450,12 +2714,12 @@ function CheckoutContent() {
               </div>
             )}
 
-            {/* Travel Date & Guests Card */}
+            {/* Travel Date Card */}
             <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs">
               <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
                 <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
                   <Calendar className="h-4 w-4 text-[#176779]" />
-                  <span>{isPackageTour ? "Travel Date" : "Travel Schedule & Guests"}</span>
+                  <span>Travel Date</span>
                 </h2>
               </div>
 
@@ -2482,9 +2746,24 @@ function CheckoutContent() {
                     <p className="mt-1 text-[11px] font-medium text-rose-600">{formErrors.travelDate}</p>
                   )}
                 </div>
+              </div>
+            </div>
 
-                {!isPackageTour && (
-                  <div className="grid grid-cols-3 gap-3 pt-2">
+            {/* Passengers Selection Card (Standard / Non-Package Tours without Dedicated Builder Panel, excluding Sanctuary tours where it appears under Program Selection) */}
+            {!isPackageTour && !isElephantTour && !isTourPackageDynamicCheckout && (
+              <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs" data-testid="standard-passengers-card">
+                <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
+                  <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
+                    <Users className="h-4 w-4 text-[#176779]" />
+                    <span>Passengers</span>
+                  </h2>
+                  <span className="text-xs text-[#74818A]">
+                    {adults + children + infants} guest{adults + children + infants > 1 ? "s" : ""} selected
+                  </span>
+                </div>
+
+                <div className="mt-4">
+                  <div className="grid grid-cols-3 gap-3">
                     <div className="rounded-xl border border-[#EEF2F3] bg-[#F8FAFB] p-3 text-center">
                       <span className="text-[11px] font-semibold text-[#74818A] block">Adults (12+)</span>
                       <span className="text-xs text-[#176779] font-bold block mb-2">
@@ -2569,9 +2848,9 @@ function CheckoutContent() {
                       </div>
                     </div>
                   </div>
-                )}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Mandatory Lead Traveler Contact Details Card */}
             <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs">
@@ -2915,18 +3194,18 @@ function CheckoutContent() {
 
               {/* Line items pricing breakdown */}
               <div className="mt-5 space-y-2.5 border-t border-[#EEF2F3] pt-4 text-xs">
-                {isJetskiTour && selectedMultiModels.length > 0 ? (
+                {(isJetskiTour || isAquaThrillTour) && selectedMultiModels.length > 0 ? (
                   <>
                     <div className="space-y-1.5" data-testid="multi-model-summary">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-[#74818A] block">
-                        Selected Jet Ski Models ({totalMultiQuantity} total • {totalMultiRiders} riders)
+                        Selected {isJetskiTour ? "Jet Ski" : "Speedboat"} Models ({totalMultiQuantity} total • {totalMultiRiders} {isJetskiTour ? "riders" : "passengers"})
                       </span>
                       {selectedMultiModels.map((m) => (
                         <div key={m.packageId} className="flex items-start justify-between gap-2 text-[#74818A]">
                           <span className="min-w-0">
                             {m.name} — {m.quantity} × {formatPrice(m.unitPrice, m.currency)}
                             <span className="block text-[10px] text-[#8A9A9C]">
-                              {m.riders} rider{m.riders > 1 ? "s" : ""}
+                              {m.riders} {isJetskiTour ? "rider" : "passenger"}{m.riders > 1 ? "s" : ""}
                             </span>
                           </span>
                           <span className="font-medium text-[#18282A] shrink-0">
@@ -2945,6 +3224,59 @@ function CheckoutContent() {
                         </span>
                       </div>
                     )}
+                  </>
+                ) : isBuggyWithPricing && buggyPricingConfig ? (
+                  <>
+                    <div className="space-y-1.5" data-testid="buggy-price-breakdown">
+                      <div className="flex items-center justify-between text-[#74818A]">
+                        <span>
+                          {selectedPackage?.name || "Buggy Model"} ({buggyQuantity} {buggyQuantity > 1 ? "Buggies" : "Buggy"})
+                        </span>
+                        <span className="font-medium text-[#18282A]">
+                          {buggyQuantity} unit{buggyQuantity > 1 ? "s" : ""}
+                        </span>
+                      </div>
+                      {buggyRiders > 0 && (
+                        <div className="flex items-center justify-between text-[#74818A]">
+                          <span>
+                            Riders ({buggyRiders} × {formatPrice(Number(buggyPricingConfig.riderPrice ?? 0), currency)})
+                          </span>
+                          <span className="font-medium text-[#18282A]">
+                            {formatPrice(buggyRiders * Number(buggyPricingConfig.riderPrice ?? 0), currency)}
+                          </span>
+                        </div>
+                      )}
+                      {buggyAdultPassengers > 0 && (
+                        <div className="flex items-center justify-between text-[#74818A]">
+                          <span>
+                            Adult Passengers ({buggyAdultPassengers} × {formatPrice(Number(buggyPricingConfig.adultPassengerPrice ?? 0), currency)})
+                          </span>
+                          <span className="font-medium text-[#18282A]">
+                            {formatPrice(buggyAdultPassengers * Number(buggyPricingConfig.adultPassengerPrice ?? 0), currency)}
+                          </span>
+                        </div>
+                      )}
+                      {buggyChildPassengers > 0 && (
+                        <div className="flex items-center justify-between text-[#74818A]">
+                          <span>
+                            Child Passengers ({buggyChildPassengers} × {formatPrice(Number(buggyPricingConfig.childPassengerPrice ?? 0), currency)})
+                          </span>
+                          <span className="font-medium text-[#18282A]">
+                            {formatPrice(buggyChildPassengers * Number(buggyPricingConfig.childPassengerPrice ?? 0), currency)}
+                          </span>
+                        </div>
+                      )}
+                      {pickupSurcharge > 0 && (
+                        <div className="flex items-center justify-between text-[#74818A]">
+                          <span>
+                            {isPrivateTransfer ? "Private Transfer Option" : `Transfer Surcharge (${selectedZone?.zoneName})`}
+                          </span>
+                          <span className="font-medium text-[#18282A]">
+                            +{formatPrice(pickupSurcharge, currency)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
                   </>
                 ) : isPackageTour && selectedPackage ? (
                   <>
