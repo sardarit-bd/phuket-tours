@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { CustomSelect } from "@/components/ui/custom-select";
+import { DurationPickerField } from "@/features/tours/components/duration-picker-field";
 import type { VehiclePricingMode } from "@/features/tours/utils/vehicle-tour";
 
 export interface VehicleModelItem {
@@ -142,7 +143,7 @@ export function VehicleModelSection({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              <div className="sm:col-span-2">
+              <div className="sm:col-span-2 min-w-0">
                 <label className="text-[11px] font-semibold text-[#18282A] block mb-1">
                   Package Name *
                 </label>
@@ -150,31 +151,33 @@ export function VehicleModelSection({
                   value={item.name}
                   onChange={(e) => handleUpdate(item.id, { name: e.target.value })}
                   placeholder={`e.g. ${unitLabel} 1 Hour Adventure`}
+                  className="w-full"
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="text-[11px] font-semibold text-[#18282A] block mb-1">
-                  Model / Variant
+                  {unitLabel} Model / Variant
                 </label>
                 <Input
                   value={item.model}
                   onChange={(e) => handleUpdate(item.id, { model: e.target.value })}
-                  placeholder="e.g. 600cc Off-Road"
+                  placeholder={editorType === "ATV" ? "e.g. 200cc Automatic ATV" : "e.g. 600cc Off-Road"}
+                  className="w-full"
                 />
               </div>
 
-              <div>
-                <label className="text-[11px] font-semibold text-[#18282A] block mb-1">
-                  Duration (Minutes)
-                </label>
-                <Input
-                  type="number"
-                  min={15}
+              <div className="min-w-0">
+                <DurationPickerField
+                  id={`vehicle-duration-${item.id}`}
+                  label={`${unitLabel} Duration`}
+                  description={`Rental or safari duration per ${unitLabel}.`}
                   value={item.durationMinutes}
-                  onChange={(e) => handleUpdate(item.id, { durationMinutes: Math.max(15, Number(e.target.value) || 60) })}
+                  allowedUnits={["Minutes", "Hours"]}
+                  defaultUnit="Minutes"
+                  onChange={({ minutes }) => handleUpdate(item.id, { durationMinutes: minutes })}
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="text-[11px] font-semibold text-[#18282A] block mb-1">
                   Max Passengers per {unitLabel}
                 </label>
@@ -184,10 +187,11 @@ export function VehicleModelSection({
                   max={10}
                   value={item.maxCapacity}
                   onChange={(e) => handleUpdate(item.id, { maxCapacity: Math.max(1, Number(e.target.value) || 1) })}
+                  className="w-full"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
+              <div className="grid grid-cols-2 gap-2 min-w-0">
+                <div className="min-w-0">
                   <label className="text-[11px] font-semibold text-[#18282A] block mb-1">
                     Min Qty
                   </label>
@@ -197,9 +201,10 @@ export function VehicleModelSection({
                     max={20}
                     value={item.minVehicles}
                     onChange={(e) => handleUpdate(item.id, { minVehicles: Math.max(1, Number(e.target.value) || 1) })}
+                    className="w-full"
                   />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="text-[11px] font-semibold text-[#18282A] block mb-1">
                     Max Qty
                   </label>
@@ -209,11 +214,12 @@ export function VehicleModelSection({
                     max={20}
                     value={item.maxVehicles}
                     onChange={(e) => handleUpdate(item.id, { maxVehicles: Math.min(20, Math.max(1, Number(e.target.value) || 1)) })}
+                    className="w-full"
                   />
                 </div>
               </div>
 
-              <div className="sm:col-span-2 lg:col-span-1">
+              <div className="sm:col-span-2 lg:col-span-1 min-w-0">
                 <label className="text-[11px] font-semibold text-[#18282A] block mb-1">
                   Pricing Mode
                 </label>
@@ -223,7 +229,7 @@ export function VehicleModelSection({
                   options={PRICING_MODE_OPTIONS}
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="text-[11px] font-semibold text-[#18282A] block mb-1">
                   Base / Vehicle Price ({currency}) *
                 </label>
@@ -232,9 +238,10 @@ export function VehicleModelSection({
                   min={0}
                   value={item.sellingPrice}
                   onChange={(e) => handleUpdate(item.id, { sellingPrice: Math.max(0, Number(e.target.value) || 0) })}
+                  className="w-full"
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="text-[11px] font-semibold text-[#18282A] block mb-1">
                   Net Cost ({currency})
                 </label>
@@ -243,12 +250,13 @@ export function VehicleModelSection({
                   min={0}
                   value={item.netPrice}
                   onChange={(e) => handleUpdate(item.id, { netPrice: Math.max(0, Number(e.target.value) || 0) })}
+                  className="w-full"
                 />
               </div>
 
               {item.pricingMode !== "PER_VEHICLE" && (
                 <>
-                  <div>
+                  <div className="min-w-0">
                     <label className="text-[11px] font-semibold text-[#18282A] block mb-1">
                       {item.pricingMode === "ADULT_CHILD" ? "Adult Price" : "Rider Price"} ({currency})
                     </label>
@@ -257,10 +265,11 @@ export function VehicleModelSection({
                       min={0}
                       value={item.riderPrice}
                       onChange={(e) => handleUpdate(item.id, { riderPrice: Math.max(0, Number(e.target.value) || 0) })}
+                      className="w-full"
                     />
                   </div>
                   {(item.pricingMode === "RIDER_PASSENGER_CHILD" || item.pricingMode === "PER_PASSENGER") && (
-                    <div>
+                    <div className="min-w-0">
                       <label className="text-[11px] font-semibold text-[#18282A] block mb-1">
                         Passenger Price ({currency})
                       </label>
@@ -269,12 +278,13 @@ export function VehicleModelSection({
                         min={0}
                         value={item.passengerPrice}
                         onChange={(e) => handleUpdate(item.id, { passengerPrice: Math.max(0, Number(e.target.value) || 0) })}
+                        className="w-full"
                       />
                     </div>
                   )}
                   {(item.pricingMode === "RIDER_PASSENGER_CHILD" || item.pricingMode === "ADULT_CHILD") && (
                     <>
-                      <div>
+                      <div className="min-w-0">
                         <label className="text-[11px] font-semibold text-[#18282A] block mb-1">
                           Child Price ({currency})
                         </label>
@@ -283,9 +293,10 @@ export function VehicleModelSection({
                           min={0}
                           value={item.childPrice}
                           onChange={(e) => handleUpdate(item.id, { childPrice: Math.max(0, Number(e.target.value) || 0) })}
+                          className="w-full"
                         />
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <label className="text-[11px] font-semibold text-[#18282A] block mb-1">
                           Child Age Range
                         </label>
@@ -293,6 +304,7 @@ export function VehicleModelSection({
                           value={item.childAgeRange}
                           onChange={(e) => handleUpdate(item.id, { childAgeRange: e.target.value })}
                           placeholder="e.g. 4-11"
+                          className="w-full"
                         />
                       </div>
                     </>
@@ -300,7 +312,7 @@ export function VehicleModelSection({
                 </>
               )}
 
-              <div className="sm:col-span-2 lg:col-span-3">
+              <div className="sm:col-span-2 lg:col-span-3 min-w-0">
                 <label className="text-[11px] font-semibold text-[#18282A] block mb-1">
                   Description / Notes
                 </label>
@@ -308,6 +320,7 @@ export function VehicleModelSection({
                   value={item.description}
                   onChange={(e) => handleUpdate(item.id, { description: e.target.value })}
                   placeholder="Optional details about this vehicle package..."
+                  className="w-full"
                 />
               </div>
             </div>

@@ -196,13 +196,15 @@ export function JetskiModelsSection({
 
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {/* Option Name */}
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 min-w-0">
                   <label className="block text-xs font-semibold text-[#334155]">
                     {isAtv
                       ? "ATV Option Name"
-                      : isTourPackage
-                        ? "Tour Option Name"
-                        : "Option Name"}{" "}
+                      : isBuggy
+                        ? "Buggy Option Name"
+                        : isTourPackage
+                          ? "Tour Option Name"
+                          : "Option Name"}{" "}
                     <span className="text-red-500">*</span>
                   </label>
                   <Input
@@ -211,26 +213,36 @@ export function JetskiModelsSection({
                     placeholder={
                       isAtv
                         ? "e.g., ATV 1 Hour Tour"
-                        : isTourPackage
-                          ? "e.g., Full Day Join Speedboat Tour"
-                          : "e.g., Yamaha 1100 Single/Double"
+                        : isBuggy
+                          ? "e.g., Buggy 1 Hour Safari"
+                          : isTourPackage
+                            ? "e.g., Full Day Join Speedboat Tour"
+                            : "e.g., Yamaha 1100 Single/Double"
                     }
                     data-testid={`option-name-${idx}`}
                     className="w-full"
                   />
                 </div>
 
-                {/* Jet Ski Model */}
+                {/* Vehicle / Jet Ski Model */}
                 {!isTourPackage && (
-                  <div className="space-y-1.5">
+                  <div className="space-y-1.5 min-w-0">
                     <label className="block text-xs font-semibold text-[#334155]">
-                      {isAtv ? "ATV Model / Engine Capacity" : "Jet Ski Model"}
+                      {isAtv
+                        ? "ATV Model / Engine Capacity"
+                        : isBuggy
+                          ? "Buggy Model / Engine Capacity"
+                          : "Jet Ski Model"}
                     </label>
                     <Input
                       value={pkg.boatSize ?? ""}
                       onChange={(e) => handleUpdate(idx, { boatSize: e.target.value })}
                       placeholder={
-                        isAtv ? "e.g., 200cc Automatic ATV" : "e.g., Yamaha VX 1100 / Sea-Doo GTX"
+                        isAtv
+                          ? "e.g., 200cc Automatic ATV"
+                          : isBuggy
+                            ? "e.g., 600cc Off-Road Buggy"
+                            : "e.g., Yamaha VX 1100 / Sea-Doo GTX"
                       }
                       className="w-full"
                     />
@@ -238,14 +250,26 @@ export function JetskiModelsSection({
                 )}
 
                 {/* Duration */}
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 min-w-0">
                   <DurationPickerField
                     id={`pkg-duration-${idx}`}
-                    label={isTourPackage ? "Option Duration" : "Jet Ski Duration"}
+                    label={
+                      isAtv
+                        ? "ATV Duration"
+                        : isBuggy
+                          ? "Buggy Duration"
+                          : isTourPackage
+                            ? "Option Duration"
+                            : "Jet Ski Duration"
+                    }
                     description={
                       isTourPackage
                         ? "Duration for this specific tour option (e.g., 4 Hours, 1 Day)."
-                        : "Rental or safari duration per Jet Ski (e.g., 30 Minutes, 1 Hour, 3 Hours)."
+                        : isAtv
+                          ? "Rental or safari duration per ATV (e.g., 30 Minutes, 1 Hour)."
+                          : isBuggy
+                            ? "Rental or safari duration per Buggy (e.g., 30 Minutes, 1 Hour, 2 Hours)."
+                            : "Rental or safari duration per Jet Ski (e.g., 30 Minutes, 1 Hour, 3 Hours)."
                     }
                     value={pkg.durationMinutes ?? (isTourPackage ? 480 : 180)}
                     allowedUnits={isTourPackage ? ["Hours", "Days"] : ["Minutes", "Hours"]}
@@ -255,7 +279,7 @@ export function JetskiModelsSection({
                 </div>
 
                 {/* Minimum Passengers */}
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 min-w-0">
                   <label className="block text-xs font-semibold text-[#334155]">
                     {isTourPackage ? "Minimum Guests (optional)" : "Minimum Passengers"}
                   </label>
@@ -271,13 +295,15 @@ export function JetskiModelsSection({
                 </div>
 
                 {/* Maximum Passenger Capacity */}
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 min-w-0">
                   <label className="block text-xs font-semibold text-[#334155]">
                     {isAtv
                       ? "Max Guests per ATV"
-                      : isTourPackage
-                        ? "Maximum Guests (optional)"
-                        : "Maximum Passenger Capacity"}
+                      : isBuggy
+                        ? "Max Guests per Buggy"
+                        : isTourPackage
+                          ? "Maximum Guests (optional)"
+                          : "Maximum Passenger Capacity"}
                   </label>
                   <Input
                     type="number"
@@ -291,11 +317,13 @@ export function JetskiModelsSection({
                 </div>
 
                 {/* Selling Price */}
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 min-w-0">
                   <label className="block text-xs font-semibold text-[#334155]">
                     {isAtv
                       ? `ATV Charter Price (${pkg.currency || "THB"})`
-                      : `Selling Price (${pkg.currency || "THB"})`}{" "}
+                      : isBuggy
+                        ? `Buggy Price (${pkg.currency || "THB"})`
+                        : `Selling Price (${pkg.currency || "THB"})`}{" "}
                     <span className="text-red-500">*</span>
                   </label>
                   <Input
@@ -312,7 +340,7 @@ export function JetskiModelsSection({
 
                 {/* Internal Cost */}
                 {!isTourPackage && (
-                  <div className="space-y-1.5">
+                  <div className="space-y-1.5 min-w-0">
                     <label className="flex items-center gap-1 text-xs font-semibold text-[#74818A]">
                       <Lock className="h-3 w-3 text-[#176779] shrink-0" />
                       <span>Internal Cost (Admin-only)</span>
@@ -333,9 +361,15 @@ export function JetskiModelsSection({
                 )}
 
                 {/* Model Specifications & Rider Notes */}
-                <div className={`space-y-1.5 ${isTourPackage ? "md:col-span-2 xl:col-span-3" : "md:col-span-2 xl:col-span-2"}`}>
+                <div className={`space-y-1.5 min-w-0 ${isTourPackage ? "md:col-span-2 xl:col-span-3" : "md:col-span-2 xl:col-span-2"}`}>
                   <label className="block text-xs font-semibold text-[#334155]">
-                    {isTourPackage ? "Option Description" : "Model Specifications & Rider Notes"}
+                    {isTourPackage
+                      ? "Option Description"
+                      : isBuggy
+                        ? "Buggy Specifications & Rider Notes"
+                        : isAtv
+                          ? "ATV Specifications & Rider Notes"
+                          : "Model Specifications & Rider Notes"}
                   </label>
                   <Input
                     value={pkg.description ?? ""}
