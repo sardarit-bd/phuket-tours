@@ -62,3 +62,33 @@ export function resolveTourPricing(
   };
 }
 
+/**
+ * Derives the automatic package-level starting display price for JETSKI services
+ * from the lowest valid Selling Price among active Jet Ski models.
+ *
+ * Returns null when no active model has a finite sellingPrice > 0.
+ * Never falls back to a stale Service-Level Base Price.
+ */
+export function deriveJetskiDisplayPrice(
+  packages:
+    | ReadonlyArray<{ isActive?: boolean; sellingPrice?: number | null }>
+    | undefined
+    | null
+): number | null {
+  if (!Array.isArray(packages) || packages.length === 0) {
+    return null;
+  }
+
+  const activePrices = packages
+    .filter((pkg) => pkg && pkg.isActive !== false)
+    .map((pkg) => Number(pkg.sellingPrice))
+    .filter((price) => Number.isFinite(price) && price > 0);
+
+  if (activePrices.length === 0) {
+    return null;
+  }
+
+  return Math.min(...activePrices);
+}
+
+

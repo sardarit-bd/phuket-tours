@@ -3,6 +3,7 @@
 import * as React from "react";
 import { CheckCircle2, AlertTriangle, Clock, MapPin, Users, Info, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { deriveJetskiDisplayPrice } from "@/lib/pricing";
 import type { BuilderDraftData, BuilderPackageType } from "../../../types/product-builder";
 
 export type PreviewTargetStep =
@@ -116,7 +117,7 @@ export function getPublishValidation(
             ? (draft.tourPackagePricing?.adultPrice ?? 0) > 0 ||
               draft.pricing.basePrice > 0 ||
               activePackages.some((p) => p.sellingPrice > 0)
-            : draft.pricing.basePrice > 0 || activePackages.some((p) => p.sellingPrice > 0);
+            : deriveJetskiDisplayPrice(draft.packages) !== null;
   const hasPickupConfig =
     draft.pickupAssignments.length > 0 ||
     draft.timeSlots.length > 0 ||
@@ -308,9 +309,11 @@ export function PreviewPublishSection({
             )
             .filter((n) => Number.isFinite(n) && n > 0)
         )
-      : draft.packages.length > 0
-        ? Math.min(...draft.packages.map((p) => p.sellingPrice))
-        : draft.pricing.basePrice;
+      : packageType === "JETSKI"
+        ? (deriveJetskiDisplayPrice(draft.packages) ?? 0)
+        : draft.packages.length > 0
+          ? Math.min(...draft.packages.map((p) => p.sellingPrice))
+          : draft.pricing.basePrice;
 
   return (
     <div className="space-y-6" data-testid="section-preview-publish">

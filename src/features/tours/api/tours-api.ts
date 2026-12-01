@@ -1,5 +1,5 @@
 import { baseApi } from "@/lib/api/base-api";
-import { resolveTourPricing } from "@/lib/pricing";
+import { resolveTourPricing, deriveJetskiDisplayPrice } from "@/lib/pricing";
 import {
   GetServicesParams,
   ServicesApiResponse,
@@ -231,7 +231,7 @@ export const toursApi = baseApi.injectEndpoints({
  * Maps a backend ServiceRecord to the frontend Tour type.
  * Handles missing optional fields gracefully.
  */
-function mapServiceToTour(
+export function mapServiceToTour(
   record: import("../types/tour").ServiceRecord &
     Partial<import("../types/tour").ServiceDetail>
 ): import("../types/tour").Tour {
@@ -307,21 +307,41 @@ function mapServiceToTour(
   const pricingRecord =
     (record as import("../types/tour").ServiceDetail).pricing?.[0];
   const pricingSource = pricingRecord ?? record.pricingSummary;
+  const detailPackages = (record as import("../types/tour").ServiceDetail).packages;
+  const isJetskiService =
+    String(metadata.editorType || "").toUpperCase() === "JETSKI";
 
   const resolvedPricing = pricingSource
     ? resolveTourPricing(pricingSource.basePrice, pricingSource.discountedPrice)
     : null;
 
-  const price =
-    pricingSource && resolvedPricing
-      ? {
-          amount: resolvedPricing.effectivePrice,
-          currency: pricingSource.currency || "USD",
-          originalAmount: resolvedPricing.originalPrice,
-          discountPercentage: resolvedPricing.discountPercentage,
-          hasPrice: true,
-        }
-      : { amount: 0, currency: "USD", hasPrice: false };
+  let price: import("../types/tour").Tour["price"];
+  if (isJetskiService && Array.isArray(detailPackages)) {
+    const derivedJetskiPrice = deriveJetskiDisplayPrice(detailPackages);
+    const derivedCurrency =
+      detailPackages.find((p) => p.isActive !== false && p.currency)?.currency ||
+      pricingSource?.currency ||
+      "THB";
+    price =
+      derivedJetskiPrice !== null
+        ? {
+            amount: derivedJetskiPrice,
+            currency: derivedCurrency,
+            hasPrice: true,
+          }
+        : { amount: 0, currency: derivedCurrency, hasPrice: false };
+  } else {
+    price =
+      pricingSource && resolvedPricing
+        ? {
+            amount: resolvedPricing.effectivePrice,
+            currency: pricingSource.currency || "USD",
+            originalAmount: resolvedPricing.originalPrice,
+            discountPercentage: resolvedPricing.discountPercentage,
+            hasPrice: true,
+          }
+        : { amount: 0, currency: "USD", hasPrice: false };
+  }
 
   // Extract pricing tiers from metadata (child/infant/adult rates)
   const pricingTiers = (metadata.pricingTiers as

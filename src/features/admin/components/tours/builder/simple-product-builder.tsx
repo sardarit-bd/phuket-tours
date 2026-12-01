@@ -53,6 +53,7 @@ import {
   DEFAULT_AQUATHRILL_CONFIG,
 } from "./aquathrill-boats-section";
 import { PricingSection } from "./pricing-section";
+import { deriveJetskiDisplayPrice } from "@/lib/pricing";
 import {
   PickupTransfersSection,
   DEFAULT_SIREY_PICKUP_SCHEDULE,
@@ -353,8 +354,18 @@ function serializeDraftForApi(
       ? syncAquaThrillBoatsToPackages(resolvedAquaConfig, draft.packages)
       : draft.packages;
 
+  const isJetski = packageType === "JETSKI";
+  const resolvedPricing = isJetski
+    ? {
+        ...draft.pricing,
+        basePrice: deriveJetskiDisplayPrice(syncedPackages) ?? 0,
+        discountedPrice: null,
+      }
+    : draft.pricing;
+
   return {
     ...draft,
+    pricing: resolvedPricing,
     packages: syncedPackages,
     ...(resolvedAquaConfig ? { aquaThrillConfig: resolvedAquaConfig } : {}),
     pricingType: packageType === "TOUR_PACKAGE" ? "PER_PERSON" : "PER_PACKAGE",

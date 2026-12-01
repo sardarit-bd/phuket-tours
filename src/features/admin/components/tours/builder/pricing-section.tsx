@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Input } from "@/components/ui/input";
+import { deriveJetskiDisplayPrice } from "@/lib/pricing";
 import type {
   AquaThrillConfig,
   AtvPricingConfig,
@@ -65,6 +66,7 @@ export function PricingSection({
   const isSirey = packageType === "SIREY_ELEPHANTS";
   const isAquaThrill = packageType === "AQUATHRILL";
   const isTourPackage = packageType === "TOUR_PACKAGE";
+  const isJetski = packageType === "JETSKI";
   const atv = atvPricingConfig ?? DEFAULT_ATV_PRICING;
   const buggy = buggyPricingConfig ?? DEFAULT_BUGGY_PRICING;
   const currency = pricing.currency || "THB";
@@ -516,6 +518,139 @@ export function PricingSection({
               </div>
             </div>
           )}
+        </div>
+      </div>
+    );
+  }
+
+  if (isJetski) {
+    const derivedDisplayPrice = deriveJetskiDisplayPrice(packages);
+    const activeModels = packages.filter((pkg) => pkg.isActive !== false);
+
+    return (
+      <div className="space-y-6" data-testid="section-pricing">
+        <div className="space-y-1">
+          <h2 className="text-xl font-bold text-[#18282A]">Pricing</h2>
+          <p className="text-sm text-[#74818A]">
+            Jet Ski model selling prices are configured in Step 3 (Jet Ski Models). The package
+            starting display price is automatically derived from the lowest active model price.
+          </p>
+        </div>
+
+        {/* Automatic Package Display Price Summary */}
+        <div
+          className="rounded-2xl border border-[#E5EAED] bg-white p-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+          data-testid="jetski-derived-display-price"
+        >
+          <div className="space-y-0.5">
+            <h3 className="text-sm font-bold text-[#18282A]">
+              Automatic Package Starting Price
+            </h3>
+            <p className="text-xs text-[#74818A]">
+              Derived automatically from the lowest Selling Price among active Jet Ski models.
+            </p>
+          </div>
+          <div className="rounded-xl bg-[#E8F6F8] px-4 py-2.5 text-right shrink-0">
+            <p className="text-[11px] font-medium text-[#125261]">Starting from</p>
+            <p className="text-lg font-bold text-[#176779]" data-testid="jetski-starting-price-value">
+              {derivedDisplayPrice !== null
+                ? `${derivedDisplayPrice.toLocaleString()} ${currency}`
+                : "No active model price"}
+            </p>
+          </div>
+        </div>
+
+        {/* Jet Ski Model Prices Summary (Authoritative from Step 3) */}
+        <div
+          className="rounded-2xl border border-[#E5EAED] bg-white p-6 space-y-3"
+          data-testid="jetski-model-prices-summary"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-[#18282A]">Jet Ski Model Selling Prices</h3>
+            <span className="text-xs text-[#74818A]">
+              {activeModels.length} active of {packages.length} configured in Step 3
+            </span>
+          </div>
+          {packages.length === 0 ? (
+            <p className="text-xs text-[#74818A]">
+              No Jet Ski models added yet. Add models in Step 3 to set per-model selling prices.
+            </p>
+          ) : (
+            <div className="divide-y divide-[#F1F5F9]">
+              {packages.map((pkg, idx) => {
+                const isInactive = pkg.isActive === false;
+                return (
+                  <div
+                    key={pkg.id ?? idx}
+                    className="flex items-center justify-between py-2.5 text-sm"
+                  >
+                    <div className="flex items-center gap-2">
+                      <div>
+                        <p
+                          className={`font-medium ${
+                            isInactive ? "text-[#94A3B8] line-through" : "text-[#18282A]"
+                          }`}
+                        >
+                          {pkg.name || `Model ${idx + 1}`}
+                        </p>
+                        {pkg.boatSize && (
+                          <p className="text-xs text-[#74818A]">{pkg.boatSize}</p>
+                        )}
+                      </div>
+                      {isInactive && (
+                        <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-medium text-[#64748B]">
+                          Inactive
+                        </span>
+                      )}
+                    </div>
+                    <span
+                      className={`font-semibold ${
+                        isInactive ? "text-[#94A3B8]" : "text-[#176779]"
+                      }`}
+                    >
+                      {pkg.sellingPrice.toLocaleString()} {pkg.currency || currency}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Currency & Tax Settings (preserves backend taxRate rule without duplicating model prices) */}
+        <div
+          className="rounded-2xl border border-[#E5EAED] bg-white p-6 space-y-4"
+          data-testid="jetski-tax-currency-config"
+        >
+          <h3 className="text-sm font-bold text-[#18282A]">Currency &amp; Tax Settings</h3>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[#334155]">Currency</label>
+              <Input
+                value={currency}
+                onChange={(e) =>
+                  onChangePricing({ currency: e.target.value.toUpperCase().slice(0, 3) })
+                }
+                placeholder="THB"
+                data-testid="input-jetski-currency"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[#334155]">Tax Rate (%)</label>
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                step="0.1"
+                value={Number.isFinite(pricing.taxRate) ? pricing.taxRate : 0}
+                onChange={(e) =>
+                  onChangePricing({ taxRate: Math.max(0, Number(e.target.value) || 0) })
+                }
+                data-testid="input-jetski-tax-rate"
+              />
+            </div>
+          </div>
         </div>
       </div>
     );
