@@ -2,9 +2,11 @@ import { describe, it, expect } from "vitest";
 import {
   parseDuration,
   formatFriendlyDuration,
+  formatDurationFromMinutes,
   durationToMinutes,
   getDurationCategory,
 } from "./duration-converter";
+import { formatTourDuration } from "./format-tour-duration";
 
 describe("duration-converter", () => {
   describe("formatFriendlyDuration", () => {
@@ -61,6 +63,28 @@ describe("duration-converter", () => {
       expect(getDurationCategory(2, "Days")).toBe("multi-day");
       expect(getDurationCategory(4, "Hours")).toBe("half-day");
       expect(getDurationCategory(8, "Hours")).toBe("full-day");
+    });
+  });
+
+  describe("formatDurationFromMinutes & formatTourDuration (Hours/Days standardization)", () => {
+    it("formats minute counts as Hours or Days without minute-based text", () => {
+      expect(formatDurationFromMinutes(60)).toBe("1 Hour");
+      expect(formatDurationFromMinutes(120)).toBe("2 Hours");
+      expect(formatDurationFromMinutes(180)).toBe("3 Hours");
+      expect(formatDurationFromMinutes(240)).toBe("4 Hours");
+      expect(formatDurationFromMinutes(30)).toBe("0.5 Hours");
+      expect(formatDurationFromMinutes(90)).toBe("1.5 Hours");
+      expect(formatDurationFromMinutes(1440)).toBe("1 Day");
+      expect(formatDurationFromMinutes(2880)).toBe("2 Days");
+    });
+
+    it("normalizes minute and 24h+ strings to Hours or Days", () => {
+      expect(formatTourDuration("180 min")).toBe("3 Hours");
+      expect(formatTourDuration("240 Minutes")).toBe("4 Hours");
+      expect(formatTourDuration("30 min")).toBe("0.5 Hours");
+      expect(formatTourDuration("1hr 30 min")).toBe("1.5 Hours");
+      expect(formatTourDuration("24 Hours")).toBe("1 Day");
+      expect(formatTourDuration("48 Hours")).toBe("2 Days");
     });
   });
 });

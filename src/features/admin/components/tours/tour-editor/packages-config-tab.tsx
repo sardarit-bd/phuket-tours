@@ -24,6 +24,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { ErrorAlert } from "@/components/ui/alert";
+import { formatDurationFromMinutes } from "@/features/tours/utils/duration-converter";
 import {
   useGetAdminServicePackagesQuery,
   useCreateAdminServicePackageMutation,
@@ -784,9 +785,8 @@ export function PackagesConfigTab({
                         <div className="text-[11px] text-[#74818A]">Boat: {pkg.boatSize}</div>
                       </td>
                       <td className="py-2.5 px-3">
-                        <span className="font-medium text-[#18282A]">{pkg.durationMinutes} min</span>
-                        <span className="text-[11px] text-[#74818A] ml-1">
-                          ({(pkg.durationMinutes / 60).toFixed(1).replace(".0", "")} hrs)
+                        <span className="font-medium text-[#18282A]">
+                          {formatDurationFromMinutes(pkg.durationMinutes)}
                         </span>
                       </td>
                       <td className="py-2.5 px-3 text-[#18282A]">

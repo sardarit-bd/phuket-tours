@@ -32,6 +32,7 @@ import {
 } from "@/features/auth/slices/auth-slice";
 import { useGetTourByIdQuery } from "@/features/tours/api/tours-api";
 import { resolveTourDuration } from "@/features/tours/utils/format-tour-duration";
+import { formatDurationFromMinutes } from "@/features/tours/utils/duration-converter";
 import { resolveCanonicalTourType } from "@/features/tours/utils/tour-type-resolver";
 import { formatDepartureTime, formatSessionName } from "@/features/tours/utils/format-session-time";
 import {
@@ -1336,7 +1337,7 @@ function CheckoutContent() {
                             <div>
                               <span className="text-xs font-bold text-[#18282A] block">{pkg.name}</span>
                               <span className="text-[11px] text-[#74818A] flex items-center gap-2 mt-1">
-                                <span>Duration: {pkg.durationMinutes} min</span>
+                                <span>Duration: {formatDurationFromMinutes(pkg.durationMinutes)}</span>
                                 <span>•</span>
                                 <span>{isProg1 ? "Transfer Excluded" : "Free Central Transfer"}</span>
                               </span>
@@ -1531,8 +1532,12 @@ function CheckoutContent() {
                             <div className="min-w-0">
                               <span className="text-xs font-bold text-[#18282A] block">{pkg.name}</span>
                               <span className="text-[11px] text-[#74818A] flex flex-wrap items-center gap-1.5 mt-1">
-                                <span>Duration: {pkg.durationMinutes} min</span>
-                                <span>•</span>
+                                {!isJetski && (
+                                  <>
+                                    <span>Duration: {formatDurationFromMinutes(pkg.durationMinutes)}</span>
+                                    <span>•</span>
+                                  </>
+                                )}
                                 <span>
                                   {isBuggy
                                     ? `Occupant Capacity: Up to ${pkg.maxCapacity || 2} Occupants`
@@ -1540,6 +1545,14 @@ function CheckoutContent() {
                                     ? `Passenger Capacity: Up to ${pkg.maxCapacity || 2} Passengers`
                                     : `Passenger Capacity: Up to ${pkg.maxCapacity || defaultCapacity} ${isJetski ? "Riders" : "Passengers"}`}
                                 </span>
+                                {isJetski && pkg.maxWeightKg != null && pkg.maxWeightKg > 0 && (
+                                  <>
+                                    <span>•</span>
+                                    <span data-testid={`checkout-package-weight-${pkg.id}`}>
+                                      Maximum Weight: {pkg.maxWeightKg} kg
+                                    </span>
+                                  </>
+                                )}
                               </span>
                             </div>
                             <div className="text-right shrink-0">
@@ -2173,7 +2186,7 @@ function CheckoutContent() {
                       </h2>
                       {activePkg && (
                         <p className="text-xs text-[#74818A] mt-0.5">
-                          {activePkg.name} • {activePkg.durationMinutes} min • Max {maxPerAtv} Passengers per ATV
+                          {activePkg.name} • {formatDurationFromMinutes(activePkg.durationMinutes)} • Max {maxPerAtv} Passengers per ATV
                         </p>
                       )}
                     </div>
@@ -2320,7 +2333,7 @@ function CheckoutContent() {
                       </h2>
                       {activePkg && (
                         <p className="text-xs text-[#74818A] mt-0.5">
-                          {activePkg.name} • {activePkg.durationMinutes} min • Max {maxPerBuggy} per Buggy
+                          {activePkg.name} • {formatDurationFromMinutes(activePkg.durationMinutes)} • Max {maxPerBuggy} per Buggy
                         </p>
                       )}
                     </div>

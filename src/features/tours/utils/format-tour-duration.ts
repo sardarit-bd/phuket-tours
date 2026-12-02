@@ -1,6 +1,8 @@
+import { formatDurationFromMinutes } from "./duration-converter";
+
 /**
  * Formats a tour's duration string so the time unit is always explicit
- * without inventing units or converting between days and hours.
+ * in Hours or Days (never minute-based display text).
  */
 export function formatTourDuration(
   duration?: string | null,
@@ -16,8 +18,32 @@ export function formatTourDuration(
   if (lower === "half-day") return "Half Day";
   if (lower === "multi-day") return "Multi-Day";
 
-  // If duration already contains an explicit unit or descriptive period, preserve as-is
-  if (/\b(min|mins|minute|minutes|hr|hrs|hour|hours|day|days|night|nights|week|weeks|evening|morning|afternoon)\b/i.test(raw)) {
+  // Convert explicit minute-only strings (e.g., "180 min", "240 Minutes", "30 min") to Hours or Days
+  const minMatch = raw.match(/^(\d+(?:\.\d+)?)\s*(?:mins?|minutes?)$/i);
+  if (minMatch) {
+    return formatDurationFromMinutes(parseFloat(minMatch[1]));
+  }
+
+  // Convert compound hour+minute strings (e.g., "1hr 30 min", "1 hour 30 minutes") to decimal Hours
+  const hrMinMatch = raw.match(/^(\d+(?:\.\d+)?)\s*(?:hrs?|hours?)\s+(\d+(?:\.\d+)?)\s*(?:mins?|minutes?)$/i);
+  if (hrMinMatch) {
+    const totalMinutes = parseFloat(hrMinMatch[1]) * 60 + parseFloat(hrMinMatch[2]);
+    return formatDurationFromMinutes(totalMinutes);
+  }
+
+  // Convert multiples of 24 Hours (e.g., "24 Hours" -> "1 Day", "48 Hours" -> "2 Days")
+  const hrMatch = raw.match(/^(\d+(?:\.\d+)?)\s*(?:hrs?|hours?)$/i);
+  if (hrMatch) {
+    const hrs = parseFloat(hrMatch[1]);
+    if (hrs >= 24 && hrs % 24 === 0) {
+      const days = hrs / 24;
+      return `${days} ${days === 1 ? "Day" : "Days"}`;
+    }
+    return `${hrs} ${hrs === 1 ? "Hour" : "Hours"}`;
+  }
+
+  // If duration already contains an explicit non-minute unit or descriptive period, preserve as-is
+  if (/\b(day|days|night|nights|week|weeks|evening|morning|afternoon)\b/i.test(raw)) {
     return raw;
   }
 
@@ -45,7 +71,7 @@ export function formatTourDuration(
 /**
  * Resolves a tour's display duration strictly from actual saved data:
  * 1. Explicit `tour.duration` (formatted via `formatTourDuration`)
- * 2. Active package `durationMinutes` (if present and > 0)
+ * 2. Active package `durationMinutes` (formatted in Hours or Days)
  * Returns "" when no duration exists — never fabricates a placeholder.
  */
 export function resolveTourDuration(tour: {
@@ -59,11 +85,5 @@ export function resolveTourDuration(tour: {
   const pkgs = Array.isArray(tour.packages) ? tour.packages : [];
   const activePkg = pkgs.find((p) => p.isActive !== false && Number(p.durationMinutes) > 0) ?? pkgs.find((p) => Number(p.durationMinutes) > 0);
   const mins = Number(activePkg?.durationMinutes);
-  if (!Number.isFinite(mins) || mins <= 0) return "";
-
-  if (mins >= 60 && mins % 60 === 0) {
-    const hrs = mins / 60;
-    return `${hrs} ${hrs === 1 ? "Hour" : "Hours"}`;
-  }
-  return `${mins} Minutes`;
+  return formatDurationFromMinutes(mins);
 }

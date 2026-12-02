@@ -23,6 +23,7 @@ export function JetskiModelsSection({
   const isAtv = packageType === "ATV";
   const isBuggy = packageType === "BUGGY";
   const isTourPackage = packageType === "TOUR_PACKAGE";
+  const isJetski = !isAtv && !isBuggy && !isTourPackage;
   const handleAdd = () => {
     const next: BuilderOptionItem = {
       name: "",
@@ -31,6 +32,7 @@ export function JetskiModelsSection({
       durationMinutes: isAtv || isBuggy ? 60 : 180,
       minPax: 1,
       maxCapacity: 2,
+      ...(isJetski ? { maxWeightKg: null } : {}),
       sellingPrice: 0,
       netPrice: null,
       currency: defaultCurrency || "THB",
@@ -131,6 +133,7 @@ export function JetskiModelsSection({
             <div
               key={pkg.id ?? `model-${idx}`}
               data-testid={`option-card-${idx}`}
+              data-package-id={pkg.id ?? undefined}
               className="rounded-2xl border border-[#E5EAED] bg-white p-5 space-y-4"
             >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-[#F1F5F9] pb-3">
@@ -142,7 +145,7 @@ export function JetskiModelsSection({
                     {pkg.name.trim() ||
                       (isTourPackage ? `Tour Option ${idx + 1}` : `Model Option ${idx + 1}`)}
                   </span>
-                  {pkg.id && (
+                  {pkg.id && !isJetski && (
                     <span
                       data-testid={`option-id-badge-${idx}`}
                       className="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-mono text-[#74818A] shrink-0"
@@ -269,11 +272,12 @@ export function JetskiModelsSection({
                           ? "Rental or safari duration per ATV (e.g., 30 Minutes, 1 Hour)."
                           : isBuggy
                             ? "Rental or safari duration per Buggy (e.g., 30 Minutes, 1 Hour, 2 Hours)."
-                            : "Rental or safari duration per Jet Ski (e.g., 30 Minutes, 1 Hour, 3 Hours)."
+                            : "Rental or safari duration per Jet Ski (e.g., 1 Hour, 3 Hours, 4 Hours)."
                     }
                     value={pkg.durationMinutes ?? (isTourPackage ? 480 : 180)}
-                    allowedUnits={isTourPackage ? ["Hours", "Days"] : ["Minutes", "Hours"]}
+                    allowedUnits={isTourPackage || isJetski ? ["Hours", "Days"] : ["Minutes", "Hours"]}
                     defaultUnit={isTourPackage ? "Hours" : "Hours"}
+                    showPreviewBadge={!isJetski}
                     onChange={({ minutes }) => handleUpdate(idx, { durationMinutes: minutes })}
                   />
                 </div>
@@ -315,6 +319,43 @@ export function JetskiModelsSection({
                     className="w-full"
                   />
                 </div>
+
+                {/* Maximum Weight Capacity (kg) — Jet Ski only */}
+                {isJetski && (
+                  <div className="space-y-1.5 min-w-0">
+                    <label
+                      htmlFor={`pkg-max-weight-${idx}`}
+                      className="block text-xs font-semibold text-[#334155]"
+                    >
+                      Maximum Weight Capacity (kg)
+                    </label>
+                    <Input
+                      id={`pkg-max-weight-${idx}`}
+                      type="number"
+                      min={1}
+                      step="1"
+                      value={
+                        pkg.maxWeightKg != null && Number.isFinite(pkg.maxWeightKg) && pkg.maxWeightKg > 0
+                          ? pkg.maxWeightKg
+                          : ""
+                      }
+                      onChange={(e) => {
+                        const raw = e.target.value.trim();
+                        if (raw === "") {
+                          handleUpdate(idx, { maxWeightKg: null });
+                          return;
+                        }
+                        const parsed = Number(raw);
+                        handleUpdate(idx, {
+                          maxWeightKg: Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : null,
+                        });
+                      }}
+                      placeholder="Optional (e.g., 200)"
+                      data-testid={`option-max-weight-${idx}`}
+                      className="w-full"
+                    />
+                  </div>
+                )}
 
                 {/* Selling Price */}
                 <div className="space-y-1.5 min-w-0">

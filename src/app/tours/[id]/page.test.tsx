@@ -1,6 +1,6 @@
 import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { Provider } from "react-redux";
 import TourDetailsPage from "./page";
 import type { Tour } from "@/features/tours/types/tour";
@@ -73,6 +73,7 @@ vi.mock("next/image", () => {
 vi.mock("next/navigation", () => ({
   useParams: () => ({ id: "t1" }),
   usePathname: () => "/tours/t1",
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 describe("TourDetailsPage", () => {
@@ -109,10 +110,23 @@ describe("TourDetailsPage", () => {
     expect(screen.getByText("$99")).toBeInTheDocument();
     expect(screen.getByText(/per person/)).toBeInTheDocument();
 
-    // Tabs present
+    // Tabs present: Overview, Pickup Zones, Tour Itinerary
     expect(screen.getByRole("tab", { name: "Overview" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "What's Included" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Tour Details" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Pickup Zones" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Tour Itinerary" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Tour Details" })).toBeNull();
+
+    // Clicking Pickup Zones displays departure & pickup schedule content
+    fireEvent.click(screen.getByRole("tab", { name: "Pickup Zones" }));
+    expect(screen.getByText(/Availability & departure schedule/i)).toBeInTheDocument();
+
+    // Clicking Tour Itinerary displays itinerary content
+    fireEvent.click(screen.getByRole("tab", { name: "Tour Itinerary" }));
+    expect(screen.getByText("Departure")).toBeInTheDocument();
+
+    // Clicking Overview switches back cleanly
+    fireEvent.click(screen.getByRole("tab", { name: "Overview" }));
+    expect(screen.getByText("Explore the stunning Phi Phi Islands.")).toBeInTheDocument();
   });
 
   it("shows the starting price as a compact 'Contact for pricing' when no price", () => {

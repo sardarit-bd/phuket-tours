@@ -54,6 +54,7 @@ import {
 } from "./aquathrill-boats-section";
 import { PricingSection } from "./pricing-section";
 import { deriveJetskiDisplayPrice } from "@/lib/pricing";
+import { formatDurationFromMinutes } from "@/features/tours/utils/duration-converter";
 import {
   PickupTransfersSection,
   DEFAULT_SIREY_PICKUP_SCHEDULE,
@@ -152,21 +153,35 @@ function hydrateDraftFromRevision(
         ? structuredClone(DEFAULT_AQUATHRILL_CONFIG)
         : undefined;
 
+  const rawWeights =
+    meta.jetskiModelWeights && typeof meta.jetskiModelWeights === "object"
+      ? (meta.jetskiModelWeights as Record<string, unknown>)
+      : undefined;
+
   const rawPackages = Array.isArray(raw.packages) ? raw.packages : [];
-  const packages: BuilderOptionItem[] = rawPackages.map((p, idx) => ({
-    id: p.id,
-    name: p.name ?? "",
-    description: p.description ?? "",
-    boatSize: p.boatSize ?? "",
-    durationMinutes: Number(p.durationMinutes) || 180,
-    minPax: Number(p.minPax) || 1,
-    maxCapacity: Number(p.maxCapacity) || 2,
-    sellingPrice: Number(p.sellingPrice) || 0,
-    netPrice: p.netPrice !== undefined && p.netPrice !== null ? Number(p.netPrice) : null,
-    currency: p.currency || "THB",
-    isActive: p.isActive ?? true,
-    sortOrder: p.sortOrder ?? idx,
-  }));
+  const packages: BuilderOptionItem[] = rawPackages.map((p, idx) => {
+    const rawWeight =
+      p.maxWeightKg !== undefined && p.maxWeightKg !== null
+        ? Number(p.maxWeightKg)
+        : p.id && rawWeights && rawWeights[p.id] !== undefined
+          ? Number(rawWeights[p.id])
+          : NaN;
+    return {
+      id: p.id,
+      name: p.name ?? "",
+      description: p.description ?? "",
+      boatSize: p.boatSize ?? "",
+      durationMinutes: Number(p.durationMinutes) || 180,
+      minPax: Number(p.minPax) || 1,
+      maxCapacity: Number(p.maxCapacity) || 2,
+      ...(Number.isFinite(rawWeight) && rawWeight > 0 ? { maxWeightKg: rawWeight } : { maxWeightKg: null }),
+      sellingPrice: Number(p.sellingPrice) || 0,
+      netPrice: p.netPrice !== undefined && p.netPrice !== null ? Number(p.netPrice) : null,
+      currency: p.currency || "THB",
+      isActive: p.isActive ?? true,
+      sortOrder: p.sortOrder ?? idx,
+    };
+  });
 
   const rawSlots = Array.isArray(raw.timeSlots) ? raw.timeSlots : [];
   const timeSlots: BuilderTimeSlotItem[] = rawSlots.map((s, idx) => ({
@@ -320,7 +335,7 @@ export function syncAquaThrillBoatsToPackages(
 
     return {
       ...(stableId ? { id: stableId } : {}),
-      name: `${boat.boatModel} (${dur?.label || `${durationMinutes} Min`})`,
+      name: `${boat.boatModel} (${dur?.label || formatDurationFromMinutes(durationMinutes)})`,
       description: `High performance speedboat charter (${boat.boatLengthFt} FT). Maximum passenger capacity: ${boat.maxPassengers}. Maximum weight: ${boat.maxWeightKg} KG.`,
       boatSize: boatSizeLabel,
       durationMinutes,
@@ -363,6 +378,23 @@ function serializeDraftForApi(
       }
     : draft.pricing;
 
+  const jetskiModelWeights: Record<string, number> = {};
+  if (isJetski) {
+    for (const pkg of syncedPackages) {
+      if (pkg.id && pkg.maxWeightKg != null && Number.isFinite(pkg.maxWeightKg) && pkg.maxWeightKg > 0) {
+        jetskiModelWeights[pkg.id] = pkg.maxWeightKg;
+      }
+    }
+  }
+  const nextMeta: Record<string, unknown> = { ...existingMeta };
+  if (isJetski) {
+    if (Object.keys(jetskiModelWeights).length > 0) {
+      nextMeta.jetskiModelWeights = jetskiModelWeights;
+    } else {
+      delete nextMeta.jetskiModelWeights;
+    }
+  }
+
   return {
     ...draft,
     pricing: resolvedPricing,
@@ -370,7 +402,7 @@ function serializeDraftForApi(
     ...(resolvedAquaConfig ? { aquaThrillConfig: resolvedAquaConfig } : {}),
     pricingType: packageType === "TOUR_PACKAGE" ? "PER_PERSON" : "PER_PACKAGE",
     metadata: {
-      ...existingMeta,
+      ...nextMeta,
       editorType: existingMeta.editorType || packageType,
       ...(draft.atvPricingConfig ? { atvPricingConfig: draft.atvPricingConfig } : {}),
       ...(draft.atvPickupSchedule ? { atvPickupSchedule: draft.atvPickupSchedule } : {}),

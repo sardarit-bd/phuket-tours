@@ -8,7 +8,7 @@ export type TabId = "overview" | "included" | "details" | "itinerary";
 const TABS: { id: TabId; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "included", label: "What's Included" },
-  { id: "details", label: "Tour Details" },
+  { id: "details", label: "Pickup Zones" },
   { id: "itinerary", label: "Tour Itinerary" },
 ];
 

@@ -22,6 +22,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ErrorAlert } from "@/components/ui/alert";
+import { formatDurationFromMinutes } from "@/features/tours/utils/duration-converter";
 import {
   useCreateAdminServiceMutation,
   useGetAdminServiceByIdQuery,
@@ -710,7 +711,7 @@ export function CreateSireyElephantsView({
                           <span className="font-bold text-sm text-[#18282A]">{p.name}</span>
                         </div>
                         <span className="text-xs font-medium text-[#74818A] bg-white px-2.5 py-1 rounded-lg border border-[#E5EAED]">
-                          Duration: {p.durationMinutes} mins
+                          Duration: {formatDurationFromMinutes(p.durationMinutes)}
                         </span>
                       </div>
 

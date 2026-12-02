@@ -181,4 +181,30 @@ describe("BookingSummaryCard", () => {
     expect(screen.getByText("Speedboat 35ft")).toBeInTheDocument();
     expect(screen.getByText("Catamaran 45ft")).toBeInTheDocument();
   });
+
+  it("omits redundant duration from Jet Ski pricing summary card and Jet Ski option rows while keeping price, label, and CTA", () => {
+    const tour = makeTour({
+      editorType: "JETSKI",
+      duration: "4 Hours",
+      pricingType: "PER_PACKAGE",
+      price: { amount: 5000, currency: "THB", hasPrice: true },
+      scheduleDetails: { isDaily: true },
+      packages: [
+        { id: "js1", name: "Yamaha 1100cc", sellingPrice: 5000, durationMinutes: 240, maxCapacity: 2, minPax: 1, currency: "THB", isActive: true, sortOrder: 0 },
+        { id: "js2", name: "Yamaha 1800cc", sellingPrice: 6500, durationMinutes: 240, maxCapacity: 2, maxWeightKg: 200, minPax: 1, currency: "THB", isActive: true, sortOrder: 1 },
+      ],
+    });
+
+    renderWithStore(<BookingSummaryCard tour={tour} />);
+    expect(screen.getAllByText("THB 5,000").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("per Jet Ski")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /book now/i })).toBeInTheDocument();
+    expect(screen.getByText("Available daily")).toBeInTheDocument();
+
+    // Redundant duration must NOT appear in the pricing summary card or model rows
+    expect(screen.queryByTestId("booking-summary-duration")).toBeNull();
+    expect(screen.queryByText(/4 Hours/)).toBeNull();
+    expect(screen.queryByText(/240/)).toBeNull();
+    expect(screen.getByText(/Max 200 kg/)).toBeInTheDocument();
+  });
 });

@@ -59,6 +59,18 @@ export function parseDuration(raw?: string | number | null, defaultUnit: Duratio
   return { value: 1, unit: defaultUnit };
 }
 
+export function formatDurationFromMinutes(minutes: number | null | undefined): string {
+  const mins = Number(minutes);
+  if (!Number.isFinite(mins) || mins <= 0) return "";
+  if (mins >= 1440 && mins % 1440 === 0) {
+    const days = mins / 1440;
+    return `${days} ${days === 1 ? "Day" : "Days"}`;
+  }
+  const hours = Math.round((mins / 60) * 100) / 100;
+  if (hours === 1) return "1 Hour";
+  return `${hours} Hours`;
+}
+
 /**
  * Formats a duration into a clean customer-facing string with correct singular/plural.
  * Examples:

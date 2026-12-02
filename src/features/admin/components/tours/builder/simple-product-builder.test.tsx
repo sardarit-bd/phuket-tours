@@ -141,7 +141,26 @@ describe("SimpleProductBuilder (8-Step Simplified Creator)", () => {
 
     fireEvent.click(screen.getByTestId("tab-models"));
     expect(screen.getByTestId("section-jetski-models")).toBeTruthy();
-    expect(screen.getByTestId("option-id-badge-0").textContent).toContain("pkg-existing-1");
+    expect(screen.queryByTestId("option-id-badge-0")).toBeNull();
+    expect(screen.getByTestId("option-card-0")).toHaveAttribute("data-package-id", "pkg-existing-1");
+
+    // Configure model-specific weight capacity and verify it saves in draftData
+    fireEvent.change(screen.getByTestId("option-max-weight-0"), { target: { value: "200" } });
+    fireEvent.click(screen.getByTestId("manual-save-button"));
+    await waitFor(() =>
+      expect(mockSaveRevision).toHaveBeenCalledWith(
+        expect.objectContaining({
+          draftData: expect.objectContaining({
+            packages: expect.arrayContaining([
+              expect.objectContaining({ id: "pkg-existing-1", maxWeightKg: 200 }),
+            ]),
+            metadata: expect.objectContaining({
+              jetskiModelWeights: { "pkg-existing-1": 200 },
+            }),
+          }),
+        })
+      )
+    );
 
     fireEvent.click(screen.getByTestId("tab-pricing"));
     expect(screen.getByTestId("section-pricing")).toBeTruthy();
