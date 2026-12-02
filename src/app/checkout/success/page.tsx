@@ -25,6 +25,7 @@ import {
 } from "@/features/agent/api/agent-api";
 import { useAppSelector } from "@/store/hooks";
 import { selectCurrentUser } from "@/features/auth/slices/auth-slice";
+import { OrderReceivedInstructionsSection } from "@/features/checkout/components/order-received-instructions-section";
 
 const MAX_POLL_COUNT = 6; // 6 polls * 3.5s = ~21 seconds max polling timeout
 const POLL_INTERVAL_MS = 3500;
@@ -159,7 +160,7 @@ function CheckoutSuccessContent() {
   const isPollingExceeded = pollCount >= MAX_POLL_COUNT && !isPaid;
 
   return (
-    <div className="w-full max-w-md rounded-2xl border border-[#E5EAED] bg-white p-6 sm:p-8 shadow-xs text-center">
+    <div className="w-full max-w-4xl mx-auto rounded-2xl border border-[#E5EAED] bg-white p-6 sm:p-8 shadow-xs text-center">
       {isPaid ? (
         <>
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 border border-emerald-200">
@@ -289,6 +290,28 @@ function CheckoutSuccessContent() {
               <span>Check Status Now</span>
             </Button>
           </div>
+
+          {booking && (
+            <OrderReceivedInstructionsSection
+              bookingId={bookingId}
+              bookingReference={booking.id}
+              bookingDate={booking.createdAt}
+              customerEmail={currentUser?.email || null}
+              customerName={currentUser?.name || null}
+              tourTitle={
+                ("title" in (booking.service || {})
+                  ? (booking.service as { title?: string }).title
+                  : (booking.service as { name?: string })?.name) || null
+              }
+              totalAmount={Number(booking.finalPrice ?? booking.basePrice ?? 0)}
+              currency={booking.currency || "THB"}
+              paymentMethod={
+                (isAgent
+                  ? agentPaymentsRes?.data?.items?.[0]?.method
+                  : custPaymentsRes?.data?.items?.[0]?.method) || ""
+              }
+            />
+          )}
 
           <div className="mt-6 border-t border-[#E5EAED] pt-4">
             <Link

@@ -194,13 +194,24 @@ export interface CreateCustomerPaymentInput {
   method: CustomerPaymentMethod;
   reference?: string;
   receiptNote?: string;
+  receiptUrl?: string;
 }
 
 export type CreateCustomerPaymentResponse = ApiResponse<CustomerPaymentRecord>;
 
 /* ── Customer payment shape ────────────────────────────────────────── */
 
-export type CustomerPaymentMethod = "BANK_TRANSFER" | "CASH" | "OTHER" | "STRIPE" | "OMISE";
+export type CustomerPaymentMethod =
+  | "BANK_TRANSFER"
+  | "CASH"
+  | "OTHER"
+  | "STRIPE"
+  | "OMISE"
+  | "PAYPAL"
+  | "CREDIT_CARD_LINK"
+  | "WISE"
+  | "REVOLUT"
+  | "CRYPTO";
 
 export type CustomerPaymentStatus =
   | "INITIATED"

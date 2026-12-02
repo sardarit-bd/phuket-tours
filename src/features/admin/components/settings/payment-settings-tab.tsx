@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { CheckoutPaymentMethodsSection } from "./checkout-payment-methods-section";
 import {
   Save,
   AlertTriangle,
@@ -440,6 +441,7 @@ export function PaymentSettingsTab({
           </div>
         </div>
       )}
+      <CheckoutPaymentMethodsSection />
     </>
   );
 }

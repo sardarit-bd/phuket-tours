@@ -1,5 +1,7 @@
 "use client";
 
+import { AddBookingPaymentDialog } from "./add-booking-payment-dialog";
+
 import * as React from "react";
 import { TourPackageSnapshotCard } from "@/features/bookings/components/tour-package-snapshot-card";
 import type { TourPackagePricingSnapshot } from "@/features/tours/utils/tour-package-pricing";
@@ -835,6 +837,13 @@ export function BookingDetailsDialog({
             </div>
 
             {/* Existing Payment Transactions */}
+            <div className="flex justify-end pb-1">
+              <AddBookingPaymentDialog
+                bookingId={booking.id}
+                currency={booking.currency || "THB"}
+                role="admin"
+              />
+            </div>
             {booking.payments && booking.payments.length > 0 ? (
               <div className="divide-y divide-[#E5EAED]">
                 {booking.payments.map((p) => (

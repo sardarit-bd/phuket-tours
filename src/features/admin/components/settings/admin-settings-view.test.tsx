@@ -5,6 +5,12 @@ import { AdminSettingsView } from "./admin-settings-view";
 import * as adminApiModule from "@/features/admin/api/admin-api";
 import type { SystemSettingsOverview } from "../../types/admin-settings";
 
+vi.mock("./checkout-payment-methods-section", () => ({
+  CheckoutPaymentMethodsSection: () => (
+    <div data-testid="checkout-payment-methods-section">Checkout Payment Methods</div>
+  ),
+}));
+
 const MOCK_SETTINGS_OVERVIEW: SystemSettingsOverview = {
   general: {
     platformName: "PhuketTours",
