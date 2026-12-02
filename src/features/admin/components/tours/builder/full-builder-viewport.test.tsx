@@ -116,9 +116,8 @@ describe("Full Admin Builder Comprehensive Responsive Layout Verification", () =
       const picker = screen.getByTestId("duration-picker-field");
       expect(picker.className).toContain("min-w-0");
 
-      const badge = screen.getByTestId("duration-badge-preview");
-      expect(badge).toHaveTextContent("3 Hours");
-      expect(badge.className).toContain("box-border");
+      expect(screen.queryByTestId("duration-badge-preview")).not.toBeInTheDocument();
+      expect(screen.getByTestId("duration-value-input")).toHaveValue(3);
 
       unmount();
     });

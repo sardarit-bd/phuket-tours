@@ -308,6 +308,23 @@ export function mapServiceToTour(
     (record as import("../types/tour").ServiceDetail).pricing?.[0];
   const pricingSource = pricingRecord ?? record.pricingSummary;
   const detailPackages = (record as import("../types/tour").ServiceDetail).packages;
+  const rawModelWeights =
+    metadata.jetskiModelWeights && typeof metadata.jetskiModelWeights === "object"
+      ? (metadata.jetskiModelWeights as Record<string, unknown>)
+      : undefined;
+  const mappedPackages = Array.isArray(detailPackages)
+    ? detailPackages.map((pkg) => {
+        const rawWeight =
+          pkg.maxWeightKg !== undefined && pkg.maxWeightKg !== null
+            ? Number(pkg.maxWeightKg)
+            : rawModelWeights && pkg.id && rawModelWeights[pkg.id] !== undefined
+              ? Number(rawModelWeights[pkg.id])
+              : NaN;
+        return Number.isFinite(rawWeight) && rawWeight > 0
+          ? { ...pkg, maxWeightKg: rawWeight }
+          : pkg;
+      })
+    : detailPackages;
   const isJetskiService =
     String(metadata.editorType || "").toUpperCase() === "JETSKI";
 
@@ -401,7 +418,7 @@ export function mapServiceToTour(
     destinationCategory,
     tourType,
     pricingType: (record as any).pricingType,
-    packages: (record as import("../types/tour").ServiceDetail).packages,
+    packages: mappedPackages,
     timeSlots: (record as import("../types/tour").ServiceDetail).timeSlots,
     pickupZones: (record as import("../types/tour").ServiceDetail).pickupZones,
     groupSize: metadata.groupSize as string | undefined,

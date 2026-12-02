@@ -11,12 +11,13 @@ import {
   Ship,
   Waves,
   HeartHandshake,
-  CheckCircle2,
+  Weight,
 } from "lucide-react";
 import type { Tour } from "@/features/tours/types/tour";
 import { formatPrice } from "@/lib/utils";
 import { resolveCanonicalTourType } from "../utils/tour-type-resolver";
 import { resolveTourDuration } from "../utils/format-tour-duration";
+import { formatDurationFromMinutes } from "../utils/duration-converter";
 
 /**
  * Overview tab: compact tour description, key facts, and highlights.
@@ -215,22 +216,37 @@ export function OverviewSection({ tour }: { tour: Tour }) {
                       )}
 
                       <div className="mt-3 space-y-1.5 border-t border-[#EEF2F3] pt-2.5 text-xs text-[#5C6C6E]">
+                        {!isJetski && (
+                          <div className="flex items-center justify-between">
+                            <span className="text-[#74818A] flex items-center gap-1.5">
+                              <Clock className="h-3 w-3 text-[#176779]" /> Duration:
+                            </span>
+                            <span className="font-semibold text-[#18282A]">
+                              {formatDurationFromMinutes(pkg.durationMinutes)}
+                            </span>
+                          </div>
+                        )}
                         <div className="flex items-center justify-between">
                           <span className="text-[#74818A] flex items-center gap-1.5">
-                            <Clock className="h-3 w-3 text-[#176779]" /> Duration:
-                          </span>
-                          <span className="font-semibold text-[#18282A]">
-                            {pkg.durationMinutes} Minutes
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-[#74818A] flex items-center gap-1.5">
-                            <Users className="h-3 w-3 text-[#176779]" /> Capacity:
+                            <Users className="h-3 w-3 text-[#176779]" /> {isJetski ? "Passenger Capacity:" : "Capacity:"}
                           </span>
                           <span className="font-semibold text-[#18282A]">
                             {pkg.maxCapacity} {isElephant ? "Guests" : isJetski ? (pkg.maxCapacity > 1 ? "Riders" : "Rider") : "Passengers"}
                           </span>
                         </div>
+                        {isJetski && pkg.maxWeightKg != null && pkg.maxWeightKg > 0 && (
+                          <div
+                            className="flex items-center justify-between"
+                            data-testid={`fleet-package-weight-${pkg.id}`}
+                          >
+                            <span className="text-[#74818A] flex items-center gap-1.5">
+                              <Weight className="h-3 w-3 text-[#176779]" /> Maximum Weight:
+                            </span>
+                            <span className="font-semibold text-[#18282A]">
+                              {pkg.maxWeightKg} kg
+                            </span>
+                          </div>
+                        )}
                       </div>
                     </div>
 

@@ -76,16 +76,10 @@ describe("Jet Ski Models — Viewport Dimensions and Overflow Verification", () 
         expect(field.className).toContain("max-w-full");
       });
 
-      // Verify duration preview badges
-      const previewBadges = screen.getAllByTestId("duration-badge-preview");
-      expect(previewBadges.length).toBe(2);
-      expect(previewBadges[0]).toHaveTextContent("3 Hours");
-      expect(previewBadges[1]).toHaveTextContent("4 Hours");
-
-      previewBadges.forEach((badge) => {
-        expect(badge.className).toContain("box-border");
-        expect(badge.className).toContain("max-w-full");
-      });
+      // Redundant duration preview badges and internal model IDs are hidden for JETSKI
+      expect(screen.queryAllByTestId("duration-badge-preview")).toHaveLength(0);
+      expect(screen.queryByTestId("option-id-badge-0")).toBeNull();
+      expect(screen.getAllByTestId("duration-value-input")).toHaveLength(2);
 
       unmount();
     });

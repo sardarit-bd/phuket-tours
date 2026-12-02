@@ -104,18 +104,31 @@ describe("Jet Ski Models — Responsive UI & Custom Selector Refactoring", () =>
       />
     );
 
-    // Verify option ID badge is visible
-    expect(screen.getByTestId("option-id-badge-0")).toHaveTextContent("ID: pkg-jetski-001");
+    // Verify internal option ID is hidden from visible Admin UI while preserved in data-package-id
+    expect(screen.queryByTestId("option-id-badge-0")).not.toBeInTheDocument();
+    expect(screen.queryByText(/pkg-jetski-001/)).not.toBeInTheDocument();
+    expect(screen.getByTestId("option-card-0")).toHaveAttribute("data-package-id", "pkg-jetski-001");
 
-    // Verify terminology
+    // Verify redundant duration preview badge is hidden for JETSKI
+    expect(screen.queryByTestId("duration-badge-preview")).not.toBeInTheDocument();
+
+    // Verify terminology & Maximum Weight Capacity (kg) field
     expect(screen.getByText("Option Name")).toBeInTheDocument();
     expect(screen.getByText("Jet Ski Model")).toBeInTheDocument();
     expect(screen.getByText("Jet Ski Duration")).toBeInTheDocument();
     expect(screen.getByText("Minimum Passengers")).toBeInTheDocument();
     expect(screen.getByText("Maximum Passenger Capacity")).toBeInTheDocument();
+    expect(screen.getByText("Maximum Weight Capacity (kg)")).toBeInTheDocument();
+    expect(screen.getByTestId("option-max-weight-0")).toHaveValue(null);
     expect(screen.getByText("Selling Price (THB)")).toBeInTheDocument();
     expect(screen.getByText("Internal Cost (Admin-only)")).toBeInTheDocument();
     expect(screen.getByText("Model Specifications & Rider Notes")).toBeInTheDocument();
+
+    // Enter weight capacity and confirm update
+    fireEvent.change(screen.getByTestId("option-max-weight-0"), { target: { value: "210" } });
+    expect(onChange).toHaveBeenCalledWith([
+      expect.objectContaining({ id: "pkg-jetski-001", maxWeightKg: 210 }),
+    ]);
 
     // Verify move and delete action buttons are rendered
     expect(screen.getByRole("button", { name: /move option up/i })).toBeDisabled();
@@ -285,8 +298,9 @@ describe("Jet Ski Models — Responsive UI & Custom Selector Refactoring", () =>
     expect(screen.getByText(/Buggy Price/)).toBeInTheDocument();
     expect(screen.getByText("Buggy Specifications & Rider Notes")).toBeInTheDocument();
 
-    // Verify Jet Ski labels are NOT present
+    // Verify Jet Ski labels and weight field are NOT present
     expect(screen.queryByText("Jet Ski Models")).not.toBeInTheDocument();
     expect(screen.queryByText("Jet Ski Model")).not.toBeInTheDocument();
     expect(screen.queryByText(/Jet Ski Duration/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("option-max-weight-0")).not.toBeInTheDocument();
   });

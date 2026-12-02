@@ -6,6 +6,7 @@ import { Clock, Users, Check, ArrowRight, CalendarCheck, Ship, Waves, HeartHands
 import { formatPrice, cn } from "@/lib/utils";
 import type { Tour, TourPricingTier, TourPackageItem } from "@/features/tours/types/tour";
 import { resolveTourDuration } from "@/features/tours/utils/format-tour-duration";
+import { formatDurationFromMinutes } from "@/features/tours/utils/duration-converter";
 import { resolveCanonicalTourType } from "@/features/tours/utils/tour-type-resolver";
 import { useAppSelector } from "@/store/hooks";
 import { selectIsAuthenticated } from "@/features/auth/slices/auth-slice";
@@ -130,7 +131,8 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
 
       {/* Quick facts */}
       {(() => {
-        const durationLabel = resolveTourDuration(tour);
+        const isJetskiTour = resolveCanonicalTourType(tour) === "JETSKI";
+        const durationLabel = isJetskiTour ? "" : resolveTourDuration(tour);
         const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
         const availabilityLabel = tour.scheduleDetails?.isDaily
           ? "Available daily"
@@ -147,9 +149,9 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
         }
 
         return (
-          <div className="mt-5 space-y-2.5 border-t border-[#EEF2F3] pt-4">
+          <div className="mt-5 space-y-2.5 border-t border-[#EEF2F3] pt-4" data-testid="booking-summary-quick-facts">
             {durationLabel && (
-              <div className="flex items-center gap-2 text-xs text-[#5C6C6E]">
+              <div className="flex items-center gap-2 text-xs text-[#5C6C6E]" data-testid="booking-summary-duration">
                 <Clock className="h-3.5 w-3.5 shrink-0 text-[#8A9A9C]" />
                 <span>{durationLabel}</span>
               </div>
@@ -268,10 +270,20 @@ function PackageOptionRow({
             {pkg.description}
           </span>
         )}
-        <span className="text-[10px] text-[#74818A] flex items-center gap-1.5 mt-0.5">
-          <span>{pkg.durationMinutes} min</span>
-          {!isJetski && (
+        <span className="text-[10px] text-[#74818A] flex flex-wrap items-center gap-1.5 mt-0.5">
+          {isJetski ? (
             <>
+              <span>Up to {pkg.maxCapacity} {pkg.maxCapacity > 1 ? "Riders" : "Rider"}</span>
+              {pkg.maxWeightKg != null && pkg.maxWeightKg > 0 && (
+                <>
+                  <span>•</span>
+                  <span>Max {pkg.maxWeightKg} kg</span>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <span>{formatDurationFromMinutes(pkg.durationMinutes)}</span>
               <span>•</span>
               <span>Capacity: {pkg.maxCapacity} {isElephant ? "Guests" : "Passengers"}</span>
             </>

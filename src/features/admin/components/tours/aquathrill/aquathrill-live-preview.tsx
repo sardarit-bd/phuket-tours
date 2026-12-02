@@ -16,6 +16,7 @@ import {
   Info,
 } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
+import { formatDurationFromMinutes } from "@/features/tours/utils/duration-converter";
 import type { BasicInfoFormData } from "../tour-editor/basic-info-tab";
 import type { PricingFormData } from "../tour-editor/pricing-tab";
 import type { AvailabilityFormData } from "../tour-editor/availability-tab";
@@ -204,7 +205,7 @@ export function AquaThrillLivePreview({
                     </span>
                   </div>
                   <div className="text-[10px] text-[#74818A] flex items-center gap-2 mt-0.5">
-                    <span>{boat.durationMinutes} min</span>
+                    <span>{formatDurationFromMinutes(boat.durationMinutes)}</span>
                     <span>•</span>
                     <span className="flex items-center gap-0.5">
                       <Users className="h-3 w-3" /> Max {boat.maxCapacity} Pax

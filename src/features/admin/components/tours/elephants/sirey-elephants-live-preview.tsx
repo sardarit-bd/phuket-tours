@@ -19,6 +19,7 @@ import type { AvailabilityFormData } from "../tour-editor/availability-tab";
 import type { MediaFormData } from "../tour-editor/media-tab";
 import type { TourItineraryItem } from "../../../types/admin";
 import type { ElephantProgramItem } from "./create-sirey-elephants-view";
+import { formatDurationFromMinutes } from "@/features/tours/utils/duration-converter";
 
 export interface SireyElephantsLivePreviewProps {
   basicInfo: BasicInfoFormData;
@@ -144,7 +145,7 @@ export function SireyElephantsLivePreview({
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-[#74818A]">
                     <span>Adult: {pricing.currency} {p.adultPrice.toLocaleString()} | Child: {pricing.currency} {p.childPrice.toLocaleString()}</span>
-                    <span>{p.durationMinutes} mins</span>
+                    <span>{formatDurationFromMinutes(p.durationMinutes)}</span>
                   </div>
                   {p.transferNotes && (
                     <p className="text-[10px] text-slate-500 border-t border-slate-200/60 pt-1">

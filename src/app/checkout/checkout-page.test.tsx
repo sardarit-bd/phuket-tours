@@ -981,6 +981,66 @@ describe("CheckoutPage", () => {
     expect(screen.getByTestId("buggy-estimated-total")).toHaveTextContent("THB 6,600");
     expect(screen.getByTestId("checkout-total-price")).toHaveTextContent("THB 6,600");
   });
+
+  it("displays Jet Ski model weight when configured, omits weight when missing, and never displays minute-based duration on Jet Ski cards", async () => {
+    const store = createMockStore({
+      id: "cust-1",
+      email: "traveler@example.com",
+      name: "John Traveler",
+      role: "customer",
+    });
+
+    useGetTourByIdQuery.mockReturnValue({
+      data: {
+        ...mockTour,
+        title: "Phuket 7 Islands Jet Ski Safari",
+        duration: "4 Hours",
+        pricingType: "PER_PACKAGE",
+        editorType: "JETSKI",
+        metadata: { editorType: "JETSKI" },
+        price: { amount: 5000, currency: "THB", hasPrice: true },
+        packages: [
+          {
+            id: "js-1100",
+            name: "Yamaha 1100cc",
+            durationMinutes: 240,
+            minPax: 1,
+            maxCapacity: 2,
+            sellingPrice: 5000,
+            currency: "THB",
+            isActive: true,
+            sortOrder: 0,
+          },
+          {
+            id: "js-1800",
+            name: "Yamaha 1800cc",
+            durationMinutes: 240,
+            minPax: 1,
+            maxCapacity: 2,
+            maxWeightKg: 200,
+            sellingPrice: 6500,
+            currency: "THB",
+            isActive: true,
+            sortOrder: 1,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    });
+
+    render(
+      <Provider store={store}>
+        <CheckoutPage />
+      </Provider>
+    );
+
+    await screen.findByText("Phuket 7 Islands Jet Ski Safari");
+
+    expect(screen.getByTestId("checkout-package-weight-js-1800")).toHaveTextContent("Maximum Weight: 200 kg");
+    expect(screen.queryByTestId("checkout-package-weight-js-1100")).toBeNull();
+    expect(screen.queryByText(/240 min/i)).toBeNull();
+  });
 });
 
 describe("CheckoutPage Route Guard - Affiliate Exclusivity", () => {

@@ -169,6 +169,7 @@ export interface BuilderOptionItem {
   durationMinutes: number;
   minPax: number;
   maxCapacity: number;
+  maxWeightKg?: number | null;
   sellingPrice: number;
   netPrice?: number | null;
   currency: string;

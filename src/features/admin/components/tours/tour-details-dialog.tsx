@@ -20,6 +20,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { TourStatusBadge } from "./tour-status-badge";
 import { formatDate } from "../../utils/format";
+import { formatDurationFromMinutes } from "@/features/tours/utils/duration-converter";
 import { useGetAdminServiceByIdQuery } from "../../api/admin-api";
 import type {
   AdminServiceRecord,
@@ -467,7 +468,7 @@ export function TourDetailsDialog({
                       </div>
                       <div className="flex flex-wrap gap-2 text-[11px] text-[#74818A]">
                         {pkg.boatSize && <span>{pkg.boatSize}</span>}
-                        {pkg.durationMinutes ? <span>• {pkg.durationMinutes} min</span> : null}
+                        {pkg.durationMinutes ? <span>• {formatDurationFromMinutes(pkg.durationMinutes)}</span> : null}
                         {pkg.maxCapacity ? (
                           <span>
                             • Max {pkg.maxCapacity} {isAtv ? "Pax / ATV" : "Pax"}

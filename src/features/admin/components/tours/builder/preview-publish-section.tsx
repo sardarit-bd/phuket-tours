@@ -4,6 +4,7 @@ import * as React from "react";
 import { CheckCircle2, AlertTriangle, Clock, MapPin, Users, Info, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { deriveJetskiDisplayPrice } from "@/lib/pricing";
+import { formatDurationFromMinutes } from "@/features/tours/utils/duration-converter";
 import type { BuilderDraftData, BuilderPackageType } from "../../../types/product-builder";
 
 export type PreviewTargetStep =
@@ -530,7 +531,16 @@ export function PreviewPublishSection({
                     <div>
                       <p className="text-sm font-semibold text-[#18282A]">{pkg.name}</p>
                       <p className="text-xs text-[#74818A]">
-                        {[pkg.boatSize, `${pkg.durationMinutes} min`, `Up to ${pkg.maxCapacity} pax`]
+                        {[
+                          pkg.boatSize,
+                          packageType === "JETSKI"
+                            ? null
+                            : formatDurationFromMinutes(pkg.durationMinutes),
+                          `Up to ${pkg.maxCapacity} pax`,
+                          packageType === "JETSKI" && pkg.maxWeightKg && pkg.maxWeightKg > 0
+                            ? `Max ${pkg.maxWeightKg} kg`
+                            : null,
+                        ]
                           .filter(Boolean)
                           .join(" · ")}
                       </p>

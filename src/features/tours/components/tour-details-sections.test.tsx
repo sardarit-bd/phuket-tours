@@ -40,7 +40,7 @@ describe("TourDetailsTabs", () => {
       "aria-selected",
       "false"
     );
-    expect(screen.getByRole("tab", { name: "Tour Details" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Pickup Zones" })).toBeInTheDocument();
   });
 
   it("calls onTabChange with the correct tab id", () => {
@@ -48,7 +48,7 @@ describe("TourDetailsTabs", () => {
     const { unmount } = render(
       <TourDetailsTabs activeTab="overview" onTabChange={onTabChange} />
     );
-    fireEvent.click(screen.getByRole("tab", { name: "Tour Details" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Pickup Zones" }));
     expect(onTabChange).toHaveBeenCalledWith("details");
     unmount();
   });
@@ -209,8 +209,76 @@ describe("TourDetailsTabsContent", () => {
     expect(screen.getByTestId("speedboat-fleet-section")).toBeInTheDocument();
     expect(screen.getByText("12 Ft Speedboat Charter (60 Min)")).toBeInTheDocument();
     expect(screen.getByText("12 Ft")).toBeInTheDocument();
-    expect(screen.getByText("60 Minutes")).toBeInTheDocument();
-    expect(screen.getByText("Max 2 Guests")).toBeInTheDocument();
+    expect(screen.getByText("1 Hour")).toBeInTheDocument();
+    expect(screen.getByText("2 Passengers")).toBeInTheDocument();
     expect(screen.getByText("THB 3,500")).toBeInTheDocument();
+  });
+
+  it("renders Jet Ski model cards without repeated duration and shows weight only when configured", () => {
+    const tour = makeTour({
+      editorType: "JETSKI",
+      duration: "4 Hours",
+      pricingType: "PER_PACKAGE",
+      packages: [
+        {
+          id: "js-1",
+          name: "Yamaha 1100cc",
+          durationMinutes: 240,
+          minPax: 1,
+          maxCapacity: 2,
+          sellingPrice: 5000,
+          currency: "THB",
+          isActive: true,
+          sortOrder: 0,
+        },
+        {
+          id: "js-2",
+          name: "Yamaha 1800cc",
+          durationMinutes: 240,
+          minPax: 1,
+          maxCapacity: 2,
+          maxWeightKg: 200,
+          sellingPrice: 6500,
+          currency: "THB",
+          isActive: true,
+          sortOrder: 1,
+        },
+      ],
+    });
+    render(<OverviewSection tour={tour} />);
+
+    // Package-level duration remains in Tour information
+    expect(screen.getByText("4 Hours")).toBeInTheDocument();
+    // Repeated duration inside model cards is removed
+    expect(screen.queryByText(/240/)).toBeNull();
+    // Weight shown only for Yamaha 1800cc (200 kg), hidden for Yamaha 1100cc
+    expect(screen.getByTestId("fleet-package-weight-js-2")).toHaveTextContent("200 kg");
+    expect(screen.queryByTestId("fleet-package-weight-js-1")).toBeNull();
+  });
+
+  it("formats pickup zone times consistently and omits missing private transfer prices", () => {
+    const tour = makeTour({
+      pickupZones: [
+        {
+          id: "z-free",
+          zoneName: "Chalong Pier",
+          morningPickupTime: "8:30 am",
+          afternoonPickupTime: "13:00",
+          surchargeAmount: 0,
+          surchargeUnit: "PER_BOOKING",
+          hasPrivateTransfer: true,
+          privateTransferCharge: null,
+          currency: "THB",
+          isActive: true,
+          sortOrder: 0,
+        },
+      ],
+    });
+    render(<TourDetailsTabsContent tour={tour} />);
+
+    expect(screen.getByText("08:30 AM")).toBeInTheDocument();
+    expect(screen.getByText("01:00 PM")).toBeInTheDocument();
+    // Never invents a 1600 fallback when privateTransferCharge is null
+    expect(screen.queryByTestId("pickup-private-transfer")).toBeNull();
   });
 });

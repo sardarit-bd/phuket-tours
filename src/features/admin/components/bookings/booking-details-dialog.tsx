@@ -3,6 +3,7 @@
 import * as React from "react";
 import { TourPackageSnapshotCard } from "@/features/bookings/components/tour-package-snapshot-card";
 import type { TourPackagePricingSnapshot } from "@/features/tours/utils/tour-package-pricing";
+import { formatTourDuration } from "@/features/tours/utils/format-tour-duration";
 import {
   resolveBookingPackageType,
   BOOKING_PACKAGE_TYPE_LABELS,
@@ -565,7 +566,7 @@ export function BookingDetailsDialog({
                 >
                   <div className="font-bold text-[#176779]">
                     {snap.programName}
-                    {snap.programDuration ? ` (${snap.programDuration})` : ""}
+                    {snap.programDuration ? ` (${formatTourDuration(snap.programDuration)})` : ""}
                   </div>
                   <div className="flex justify-between">
                     <span>Adults ({snap.adultQuantity} × {formatReportMoney(snap.adultPrice, cur)})</span>
@@ -624,7 +625,7 @@ export function BookingDetailsDialog({
                   className="rounded-lg border border-[#E5EAED] bg-[#F8FAFC] p-3 space-y-1.5"
                 >
                   <div className="font-bold text-[#176779]">
-                    {snap.boatModel} ({snap.boatLengthFt} FT) — {snap.durationLabel}
+                    {snap.boatModel} ({snap.boatLengthFt} FT) — {formatTourDuration(snap.durationLabel)}
                   </div>
                   <div className="flex justify-between">
                     <span>
@@ -687,6 +688,7 @@ export function BookingDetailsDialog({
                       unitPrice: number;
                       quantity: number;
                       riders: number;
+                      maxWeightKg?: number;
                       subtotal: number;
                     }>;
                   };
@@ -707,7 +709,7 @@ export function BookingDetailsDialog({
                   {items.map((item, idx) => (
                     <div key={item.packageId || idx} className="flex justify-between gap-2">
                       <span>
-                        {item.name} ({item.quantity} × {formatReportMoney(item.unitPrice, cur)} · {item.riders} rider{item.riders > 1 ? "s" : ""})
+                        {item.name} ({item.quantity} × {formatReportMoney(item.unitPrice, cur)} · {item.riders} rider{item.riders > 1 ? "s" : ""}{item.maxWeightKg ? ` · Max ${item.maxWeightKg} kg` : ""})
                       </span>
                       <span className="font-semibold shrink-0">
                         {formatReportMoney(item.subtotal, cur)}

@@ -68,6 +68,7 @@ export interface TourPackageItem {
   boatSize?: string | null;
   minPax: number;
   maxCapacity: number;
+  maxWeightKg?: number | null;
   sellingPrice: number;
   currency: string;
   isActive: boolean;
