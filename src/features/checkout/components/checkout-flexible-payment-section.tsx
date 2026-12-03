@@ -184,7 +184,7 @@ export function CheckoutFlexiblePaymentSection({
               Wise Revolut or Crypto Transfer
             </div>
             <div className="text-[11px] text-[#717171]">
-              Full booking payment in {currency} via Wise, Revolut, or Crypto
+              Full booking payment via Wise, Revolut, or Crypto
             </div>
           </div>
           <span
@@ -197,153 +197,8 @@ export function CheckoutFlexiblePaymentSection({
         </button>
 
         {isTransferSelected && (
-          <div className="mt-3 space-y-3 border-t border-[#D5E6EA] pt-2.5 text-xs text-[#18282A]">
-            <div>
-              Required Full Payment: <strong>{currency} {totalAmount.toLocaleString()}</strong>
-            </div>
-
-            {/* Secondary Transfer Type Choice inside the single combined card */}
-            <div className="flex flex-wrap gap-2">
-              {(["WISE", "REVOLUT", "CRYPTO"] as const).map((subMethod) => (
-                <button
-                  key={subMethod}
-                  type="button"
-                  onClick={() => onSelectMethod(subMethod)}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    selectedMethod === subMethod
-                      ? "border-[#176779] bg-[#176779] text-white"
-                      : "border-[#D5DDE2] bg-white text-[#18282A] hover:border-[#176779]"
-                  }`}
-                >
-                  {subMethod === "WISE"
-                    ? "Wise"
-                    : subMethod === "REVOLUT"
-                      ? "Revolut"
-                      : "Crypto"}
-                </button>
-              ))}
-            </div>
-
-            {selectedMethod === "WISE" && (
-              <div className="rounded bg-white p-2.5 border border-[#E5EAED] space-y-1.5">
-                <div className="font-semibold text-[11px]">Wise Transfer Details</div>
-                {config.wise?.paymentLinkUrl && (
-                  <div>
-                    Payment Link:{" "}
-                    <a
-                      href={config.wise.paymentLinkUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[#176779] underline break-all"
-                    >
-                      {config.wise.paymentLinkUrl}
-                    </a>
-                  </div>
-                )}
-                {config.wise?.accountHolderName && (
-                  <div className="text-[11px]">Account Holder: {config.wise.accountHolderName}</div>
-                )}
-                {config.wise?.accountDetails && (
-                  <pre className="text-[11px] whitespace-pre-wrap">{config.wise.accountDetails}</pre>
-                )}
-                {config.wise?.instructions && (
-                  <p className="text-[11px] text-[#484848] whitespace-pre-line">{config.wise.instructions}</p>
-                )}
-              </div>
-            )}
-
-            {selectedMethod === "REVOLUT" && (
-              <div className="rounded bg-white p-2.5 border border-[#E5EAED] space-y-1.5">
-                <div className="font-semibold text-[11px]">Revolut Transfer Details</div>
-                {config.revolut?.paymentLinkUrl && (
-                  <div>
-                    Payment Link:{" "}
-                    <a
-                      href={config.revolut.paymentLinkUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[#176779] underline break-all"
-                    >
-                      {config.revolut.paymentLinkUrl}
-                    </a>
-                  </div>
-                )}
-                {config.revolut?.accountHolderName && (
-                  <div className="text-[11px]">Account Holder: {config.revolut.accountHolderName}</div>
-                )}
-                {config.revolut?.accountDetails && (
-                  <pre className="text-[11px] whitespace-pre-wrap">{config.revolut.accountDetails}</pre>
-                )}
-                {config.revolut?.instructions && (
-                  <p className="text-[11px] text-[#484848] whitespace-pre-line">{config.revolut.instructions}</p>
-                )}
-              </div>
-            )}
-
-            {selectedMethod === "CRYPTO" && (
-              <div className="rounded bg-white p-2.5 border border-[#E5EAED] space-y-1.5">
-                <div className="font-semibold text-[11px]">Crypto Transfer Details</div>
-                {config.crypto?.exchangeInstructions && (
-                  <p className="text-[11px] text-[#484848] whitespace-pre-line">
-                    {config.crypto.exchangeInstructions}
-                  </p>
-                )}
-                {config.crypto?.instructions && (
-                  <p className="text-[11px] text-[#484848] whitespace-pre-line">
-                    {config.crypto.instructions}
-                  </p>
-                )}
-                {(config.crypto?.assets || [])
-                  .filter((a) => a.enabled)
-                  .map((asset, idx) => (
-                    <div key={idx} className="text-[11px] border-t border-[#F0F0F0] pt-1.5 space-y-0.5">
-                      <div className="font-semibold">
-                        {asset.name ? `${asset.name} (${asset.symbol})` : asset.symbol} — {asset.network}
-                      </div>
-                      <div className="font-mono text-[10px] break-all">{asset.walletAddress}</div>
-                      {asset.conversionRule && (
-                        <div className="text-[#484848]">Rate/Rule: {asset.conversionRule}</div>
-                      )}
-                      {asset.instructions && (
-                        <div className="text-[#484848]">{asset.instructions}</div>
-                      )}
-                    </div>
-                  ))}
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 pt-1">
-              <input
-                type="text"
-                placeholder={
-                  selectedMethod === "CRYPTO"
-                    ? "Transaction Hash / Reference"
-                    : "Transaction Reference / ID"
-                }
-                value={transactionReference}
-                onChange={(e) => onTransactionReferenceChange(e.target.value)}
-                className="rounded border border-[#D5DDE2] bg-white px-2.5 py-1.5 text-xs"
-              />
-              <input
-                type="url"
-                placeholder={`Payment Proof URL (${
-                  selectedMethod === "WISE"
-                    ? config.wise?.proofRequired
-                      ? "Required"
-                      : "Optional"
-                    : selectedMethod === "REVOLUT"
-                      ? config.revolut?.proofRequired
-                        ? "Required"
-                        : "Optional"
-                      : config.crypto?.proofRequired
-                        ? "Required"
-                        : "Optional"
-                })`}
-                value={receiptUrl}
-                onChange={(e) => onReceiptUrlChange(e.target.value)}
-                className="rounded border border-[#D5DDE2] bg-white px-2.5 py-1.5 text-xs"
-              />
-            </div>
+          <div className="mt-3 border-t border-[#D5E6EA] pt-2.5 text-xs text-[#18282A]">
+            Required Full Payment: <strong>{currency} {totalAmount.toLocaleString()}</strong>
           </div>
         )}
       </div>
