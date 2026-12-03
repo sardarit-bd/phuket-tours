@@ -1,6 +1,10 @@
 "use client";
 
 import { AddBookingPaymentDialog } from "./add-booking-payment-dialog";
+import {
+  AtvPricingSnapshotCard,
+  type AtvPricingSnapshotData,
+} from "@/features/tours/components/atv-pricing-snapshot-card";
 
 import * as React from "react";
 import { TourPackageSnapshotCard } from "@/features/bookings/components/tour-package-snapshot-card";
@@ -837,6 +841,13 @@ export function BookingDetailsDialog({
             </div>
 
             {/* Existing Payment Transactions */}
+            <AtvPricingSnapshotCard
+              snapshot={
+                (booking as { metadata?: { atvPricingSnapshot?: AtvPricingSnapshotData } })
+                  .metadata?.atvPricingSnapshot
+              }
+              fallbackCurrency={booking.currency || "THB"}
+            />
             <div className="flex justify-end pb-1">
               <AddBookingPaymentDialog
                 bookingId={booking.id}

@@ -26,6 +26,10 @@ import {
 import { useAppSelector } from "@/store/hooks";
 import { selectCurrentUser } from "@/features/auth/slices/auth-slice";
 import { OrderReceivedInstructionsSection } from "@/features/checkout/components/order-received-instructions-section";
+import {
+  AtvPricingSnapshotCard,
+  type AtvPricingSnapshotData,
+} from "@/features/tours/components/atv-pricing-snapshot-card";
 
 const MAX_POLL_COUNT = 6; // 6 polls * 3.5s = ~21 seconds max polling timeout
 const POLL_INTERVAL_MS = 3500;
@@ -298,7 +302,15 @@ function CheckoutSuccessContent() {
           </div>
 
           {booking && (
-            <OrderReceivedInstructionsSection
+            <>
+              <AtvPricingSnapshotCard
+                snapshot={
+                  (booking as { metadata?: { atvPricingSnapshot?: AtvPricingSnapshotData } })
+                    .metadata?.atvPricingSnapshot
+                }
+                fallbackCurrency={booking.currency || "THB"}
+              />
+              <OrderReceivedInstructionsSection
               bookingId={bookingId}
               bookingReference={booking.id}
               bookingDate={booking.createdAt}
@@ -317,6 +329,7 @@ function CheckoutSuccessContent() {
                   : custPaymentsRes?.data?.items?.[0]?.method) || ""
               }
             />
+            </>
           )}
 
           <div className="mt-6 border-t border-[#E5EAED] pt-4">

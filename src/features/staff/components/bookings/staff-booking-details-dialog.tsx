@@ -1,6 +1,10 @@
 "use client";
 
 import { AddBookingPaymentDialog } from "@/features/admin/components/bookings/add-booking-payment-dialog";
+import {
+  AtvPricingSnapshotCard,
+  type AtvPricingSnapshotData,
+} from "@/features/tours/components/atv-pricing-snapshot-card";
 
 import * as React from "react";
 import { TourPackageSnapshotCard } from "@/features/bookings/components/tour-package-snapshot-card";
@@ -522,6 +526,13 @@ export function StaffBookingDetailsDialog({
         </div>
 
         {/* Section 4: Pricing & Payment */}
+        <AtvPricingSnapshotCard
+          snapshot={
+            (booking as { metadata?: { atvPricingSnapshot?: AtvPricingSnapshotData } }).metadata
+              ?.atvPricingSnapshot
+          }
+          fallbackCurrency={booking.currency || "THB"}
+        />
         <div className="rounded-xl border border-[#E5EAED] p-3.5 space-y-2.5" data-testid="staff-pricing-breakdown-section">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-bold text-[#18282A] uppercase tracking-wider">

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { stripFontFamilyFromHtml } from "@/lib/sanitize-rich-text-font";
 import { Compass, Calendar, Clock, MapPin, Car, ShieldCheck, Check } from "lucide-react";
 import type { Tour, TourItineraryItem, TourTimeSlotItem, TourPickupZoneItem } from "@/features/tours/types/tour";
 import { formatPrice } from "@/lib/utils";
@@ -98,6 +99,68 @@ export function TourDetailsTabsContent({ tour }: { tour: Tour }) {
           )}
         />
       )}
+
+      {/* 2a. ATV Duration & Route Options */}
+      {(() => {
+        const atvDurations = (
+          (
+            tour.metadata as {
+              atvPricingConfig?: {
+                durationOptions?: Array<{
+                  id: string;
+                  durationValue: number;
+                  durationUnit: "MINUTES" | "HOURS";
+                  label?: string;
+                  driverPrice: number;
+                  passengerPrice: number;
+                  routeDescription?: string;
+                  isActive: boolean;
+                }>;
+              };
+            } | null | undefined
+          )?.atvPricingConfig?.durationOptions || []
+        ).filter((o) => o.isActive);
+        if (atvDurations.length === 0) return null;
+        const currency = tour.price.currency || "THB";
+        return (
+          <section data-testid="atv-duration-options-section" className="space-y-3">
+            <h2 className="flex items-center gap-2 font-outfit text-lg font-bold text-[#18282A]">
+              <Clock className="h-4 w-4 text-[#176779]" />
+              ATV Duration &amp; Route Options
+            </h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {atvDurations.map((opt) => {
+                const label =
+                  opt.label ||
+                  `${opt.durationValue} ${
+                    opt.durationUnit === "MINUTES" ? "Minutes" : "Hours"
+                  }`;
+                return (
+                  <div
+                    key={opt.id}
+                    className="rounded-xl border border-[#E5EAED] bg-white p-4 space-y-1.5"
+                  >
+                    <div className="text-sm font-bold text-[#18282A]">{label}</div>
+                    <div className="text-xs text-[#484848]">
+                      Driver:{" "}
+                      <strong className="text-[#176779]">
+                        {formatPrice(opt.driverPrice, currency)}
+                      </strong>{" "}
+                      • Passenger:{" "}
+                      <strong className="text-[#176779]">
+                        {formatPrice(opt.passengerPrice, currency)}
+                      </strong>
+                    </div>
+                    {opt.routeDescription && (
+                      <div className="text-xs text-[#74818A]">{opt.routeDescription}</div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
 
       {/* 2b. ATV / Buggy Pickup Schedule by Area & Transfer Tiers */}
       {hasAtvPickup && atvPickupSchedule && (
@@ -213,8 +276,8 @@ export function TourItinerarySection({ tour }: { tour: Tour }) {
         </div>
         <div
           data-testid="rich-text-itinerary"
-          className="rounded-2xl border border-[#E5EAED] bg-white p-5 sm:p-6 text-sm leading-relaxed text-[#334155] [&_h2]:font-outfit [&_h2]:text-base [&_h2]:font-bold [&_h2]:text-[#18282A] [&_h2]:mt-4 [&_h2]:mb-1.5 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-[#18282A] [&_h3]:mt-3 [&_h3]:mb-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1 [&_a]:text-[#176779] [&_a]:underline"
-          dangerouslySetInnerHTML={{ __html: tour.itineraryContent! }}
+          className="rounded-2xl border border-[#E5EAED] bg-white p-5 sm:p-6 font-sans text-sm leading-relaxed text-[#334155] [&_*]:!font-sans [&_h2]:text-base [&_h2]:font-bold [&_h2]:text-[#18282A] [&_h2]:mt-4 [&_h2]:mb-1.5 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-[#18282A] [&_h3]:mt-3 [&_h3]:mb-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1 [&_a]:text-[#176779] [&_a]:underline"
+          dangerouslySetInnerHTML={{ __html: stripFontFamilyFromHtml(tour.itineraryContent!) }}
         />
       </section>
     );

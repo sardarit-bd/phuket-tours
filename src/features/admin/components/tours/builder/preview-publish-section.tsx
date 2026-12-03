@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { stripFontFamilyFromHtml } from "@/lib/sanitize-rich-text-font";
 import { CheckCircle2, AlertTriangle, Clock, MapPin, Users, Info, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { deriveJetskiDisplayPrice } from "@/lib/pricing";
@@ -471,9 +472,11 @@ export function PreviewPublishSection({
           <div className="border-t border-[#F1F5F9] pt-4">
             <h4 className="text-sm font-bold text-[#18282A] mb-2">Overview</h4>
             <div
-              className="text-sm leading-relaxed text-[#334155] [&_h2]:text-base [&_h2]:font-bold [&_h2]:mt-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
+              className="font-sans text-sm leading-relaxed text-[#334155] [&_*]:!font-sans [&_h2]:text-base [&_h2]:font-bold [&_h2]:mt-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
               dangerouslySetInnerHTML={{
-                __html: draft.description || "<p>No description provided yet.</p>",
+                __html: stripFontFamilyFromHtml(
+                  draft.description || "<p>No description provided yet.</p>"
+                ),
               }}
             />
           </div>
@@ -558,8 +561,8 @@ export function PreviewPublishSection({
             <div className="border-t border-[#F1F5F9] pt-4 space-y-2">
               <h4 className="text-sm font-bold text-[#18282A]">Itinerary</h4>
               <div
-                className="text-sm leading-relaxed text-[#334155] [&_h2]:text-base [&_h2]:font-bold [&_h2]:mt-2 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:mt-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:text-[#176779] [&_a]:underline"
-                dangerouslySetInnerHTML={{ __html: draft.itineraryContent }}
+                className="font-sans text-sm leading-relaxed text-[#334155] [&_*]:!font-sans [&_h2]:text-base [&_h2]:font-bold [&_h2]:mt-2 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:mt-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:text-[#176779] [&_a]:underline"
+                dangerouslySetInnerHTML={{ __html: stripFontFamilyFromHtml(draft.itineraryContent) }}
               />
             </div>
           ) : draft.itinerary.length > 0 ? (

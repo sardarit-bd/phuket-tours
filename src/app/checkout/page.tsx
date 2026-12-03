@@ -203,12 +203,37 @@ function CheckoutContent() {
   );
   const isAtvTour = Boolean(!isGeneralTour && isPackageTour && (editorType === "ATV" || /\batv\b/i.test(tour?.title || "")));
   const atvPricingConfig = (
-    (tour as { metadata?: { atvPricingConfig?: { atvCharterPrice?: number; adultPrice?: number; childPrice?: number } } } | undefined)?.metadata?.atvPricingConfig ?? null
+    (tour as {
+      metadata?: {
+        atvPricingConfig?: {
+          atvCharterPrice?: number;
+          adultPrice?: number;
+          childPrice?: number;
+          durationOptions?: Array<{
+            id: string;
+            durationValue: number;
+            durationUnit: "MINUTES" | "HOURS";
+            label?: string;
+            driverPrice: number;
+            passengerPrice: number;
+            routeDescription?: string;
+            isActive: boolean;
+          }>;
+        };
+      };
+    } | undefined)?.metadata?.atvPricingConfig ?? null
   );
+  const activeAtvDurations = (atvPricingConfig?.durationOptions || []).filter((o) => o.isActive);
+  const [selectedAtvDurationId, setSelectedAtvDurationId] = useState<string>(
+    () => searchParams.get("durationOptionId") || ""
+  );
+  const selectedAtvDuration =
+    activeAtvDurations.find((o) => o.id === selectedAtvDurationId) || activeAtvDurations[0] || null;
   const isAtvWithPricing = Boolean(
     isAtvTour &&
       atvPricingConfig &&
-      ((atvPricingConfig.atvCharterPrice ?? 0) > 0 ||
+      (activeAtvDurations.length > 0 ||
+        (atvPricingConfig.atvCharterPrice ?? 0) > 0 ||
         (atvPricingConfig.adultPrice ?? 0) > 0 ||
         (atvPricingConfig.childPrice ?? 0) > 0)
   );
@@ -704,9 +729,15 @@ function CheckoutContent() {
       return Math.round((buggyTotal + pickupSurcharge) * 100) / 100;
     }
     if (isAtvWithPricing && atvPricingConfig) {
-      const atvCharterPrice = Number(atvPricingConfig.atvCharterPrice ?? 0);
-      const adultPrice = Number(atvPricingConfig.adultPrice ?? 0);
-      const childPrice = Number(atvPricingConfig.childPrice ?? 0);
+      const atvCharterPrice = selectedAtvDuration
+        ? Number(selectedAtvDuration.driverPrice ?? 0)
+        : Number(atvPricingConfig.atvCharterPrice ?? 0);
+      const adultPrice = selectedAtvDuration
+        ? Number(selectedAtvDuration.passengerPrice ?? 0)
+        : Number(atvPricingConfig.adultPrice ?? 0);
+      const childPrice = selectedAtvDuration
+        ? Number(selectedAtvDuration.passengerPrice ?? 0)
+        : Number(atvPricingConfig.childPrice ?? 0);
       const atvTotal =
         atvQuantity * atvCharterPrice +
         atvAdults * adultPrice +
@@ -905,6 +936,17 @@ function CheckoutContent() {
       return;
     }
 
+    if (
+      isAtvWithPricing &&
+      (atvPricingConfig?.durationOptions?.length ?? 0) > 0 &&
+      (activeAtvDurations.length === 0 ||
+        !selectedAtvDuration ||
+        !activeAtvDurations.some((o) => o.id === selectedAtvDuration.id))
+    ) {
+      setErrorMsg("Please select a valid active ATV duration option before confirming.");
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -956,6 +998,9 @@ function CheckoutContent() {
             : isAtvTour
             ? atvQuantity
             : undefined,
+          ...(isAtvTour && selectedAtvDuration?.id
+            ? { durationOptionId: selectedAtvDuration.id }
+            : {}),
           packageItems:
             (isJetskiTour || isAquaThrillTour) && selectedMultiModels.length > 0
               ? selectedMultiModels.map((m) => ({
@@ -1061,6 +1106,9 @@ function CheckoutContent() {
             : isAtvTour
             ? atvQuantity
             : undefined,
+          ...(isAtvTour && selectedAtvDuration?.id
+            ? { durationOptionId: selectedAtvDuration.id }
+            : {}),
           packageItems:
             (isJetskiTour || isAquaThrillTour) && selectedMultiModels.length > 0
               ? selectedMultiModels.map((m) => ({
@@ -1140,6 +1188,9 @@ function CheckoutContent() {
             : isAtvTour
             ? atvQuantity
             : undefined,
+          ...(isAtvTour && selectedAtvDuration?.id
+            ? { durationOptionId: selectedAtvDuration.id }
+            : {}),
           packageItems:
             (isJetskiTour || isAquaThrillTour) && selectedMultiModels.length > 0
               ? selectedMultiModels.map((m) => ({
@@ -2216,9 +2267,15 @@ function CheckoutContent() {
               const maxPassengers = atvQuantity * maxPerAtv;
               const totalPassengers = atvAdults + atvChildren;
               const isOverCapacity = totalPassengers > maxPassengers;
-              const atvCharterPrice = Number(atvPricingConfig.atvCharterPrice ?? 0);
-              const adultPrice = Number(atvPricingConfig.adultPrice ?? 0);
-              const childPrice = Number(atvPricingConfig.childPrice ?? 0);
+              const atvCharterPrice = selectedAtvDuration
+                ? Number(selectedAtvDuration.driverPrice ?? 0)
+                : Number(atvPricingConfig.atvCharterPrice ?? 0);
+              const adultPrice = selectedAtvDuration
+                ? Number(selectedAtvDuration.passengerPrice ?? 0)
+                : Number(atvPricingConfig.adultPrice ?? 0);
+              const childPrice = selectedAtvDuration
+                ? Number(selectedAtvDuration.passengerPrice ?? 0)
+                : Number(atvPricingConfig.childPrice ?? 0);
               const atvTotal =
                 atvQuantity * atvCharterPrice +
                 atvAdults * adultPrice +
@@ -2229,6 +2286,46 @@ function CheckoutContent() {
                   className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-4"
                   data-testid="atv-checkout-section"
                 >
+                  {activeAtvDurations.length > 0 && (
+                    <div className="space-y-2 pb-2 border-b border-[#EEF2F3]">
+                      <div className="text-xs font-bold text-[#18282A]">
+                        Select ATV Duration &amp; Route
+                      </div>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {activeAtvDurations.map((opt) => {
+                          const isSelected = selectedAtvDuration?.id === opt.id;
+                          const label =
+                            opt.label ||
+                            `${opt.durationValue} ${
+                              opt.durationUnit === "MINUTES" ? "Minutes" : "Hours"
+                            }`;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setSelectedAtvDurationId(opt.id)}
+                              className={`rounded-xl border p-3 text-left transition-colors ${
+                                isSelected
+                                  ? "border-[#176779] bg-[#F2F9FA]"
+                                  : "border-[#E5EAED] bg-white hover:border-[#C5D1D6]"
+                              }`}
+                            >
+                              <div className="text-xs font-bold text-[#18282A]">{label}</div>
+                              <div className="text-[11px] text-[#484848] mt-0.5">
+                                Driver: {formatPrice(opt.driverPrice, currency)} • Passenger:{" "}
+                                {formatPrice(opt.passengerPrice, currency)}
+                              </div>
+                              {opt.routeDescription && (
+                                <div className="text-[11px] text-[#74818A] mt-0.5">
+                                  {opt.routeDescription}
+                                </div>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
                     <div>
                       <h2 className="font-outfit text-base font-bold text-[#18282A]">

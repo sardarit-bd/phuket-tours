@@ -473,7 +473,77 @@ export function SimpleProductBuilder({
               ...EMPTY_DRAFT,
               tourPackagePickup: structuredClone(DEFAULT_TOUR_PACKAGE_PICKUP_CONFIG),
             }
-          : EMPTY_DRAFT
+          : !initialServiceId && packageType === "ATV"
+            ? {
+                ...EMPTY_DRAFT,
+                packages: [
+                  {
+                    name: "ATV",
+                    boatSize: "200 cc ATV",
+                    description: "",
+                    durationMinutes: 60,
+                    minPax: 1,
+                    maxCapacity: 2,
+                    sellingPrice: 1800,
+                    netPrice: null,
+                    currency: "THB",
+                    isActive: true,
+                    sortOrder: 0,
+                  },
+                ],
+                pricing: {
+                  ...EMPTY_DRAFT.pricing,
+                  basePrice: 1200,
+                },
+                atvPricingConfig: {
+                  atvCharterPrice: 1800,
+                  adultPrice: 1300,
+                  childPrice: 1100,
+                  durationOptions: [
+                    {
+                      id: "atv-duration-30m",
+                      durationValue: 30,
+                      durationUnit: "MINUTES",
+                      label: "30 Minutes",
+                      driverPrice: 1200,
+                      passengerPrice: 900,
+                      routeDescription: "Sea View + Jungle",
+                      isActive: true,
+                    },
+                    {
+                      id: "atv-duration-60m",
+                      durationValue: 60,
+                      durationUnit: "MINUTES",
+                      label: "60 Minutes",
+                      driverPrice: 1800,
+                      passengerPrice: 1300,
+                      routeDescription: "Big Buddha + Sea View + Jungle",
+                      isActive: true,
+                    },
+                    {
+                      id: "atv-duration-90m",
+                      durationValue: 1.5,
+                      durationUnit: "HOURS",
+                      label: "1.5 Hours",
+                      driverPrice: 2200,
+                      passengerPrice: 1600,
+                      routeDescription: "Big Buddha + Sea View + Jungle",
+                      isActive: true,
+                    },
+                    {
+                      id: "atv-duration-120m",
+                      durationValue: 2,
+                      durationUnit: "HOURS",
+                      label: "2 Hours",
+                      driverPrice: 2500,
+                      passengerPrice: 2200,
+                      routeDescription: "Big Buddha + Sea View + Jungle",
+                      isActive: true,
+                    },
+                  ],
+                },
+              }
+            : EMPTY_DRAFT
   );
   const effectivePackageType: BuilderPackageType =
     packageType === "TOUR_PACKAGE" || draft.metadata?.editorType === "TOUR_PACKAGE"
@@ -1093,17 +1163,30 @@ export function SimpleProductBuilder({
                     onChangePricing={(patch) =>
                       updateDraft({ pricing: { ...draft.pricing, ...patch } })
                     }
-                    onChangeAtvPricing={(patch) =>
+                    onChangeAtvPricing={(patch) => {
+                      const nextAtv = {
+                        atvCharterPrice: 0,
+                        adultPrice: 0,
+                        childPrice: 0,
+                        ...(draft.atvPricingConfig ?? {}),
+                        ...patch,
+                      };
+                      const activeDriverPrices = (nextAtv.durationOptions || [])
+                        .filter((o) => o.isActive)
+                        .map((o) => Number(o.driverPrice))
+                        .filter((p) => Number.isFinite(p) && p > 0);
                       updateDraft({
-                        atvPricingConfig: {
-                          atvCharterPrice: 0,
-                          adultPrice: 0,
-                          childPrice: 0,
-                          ...(draft.atvPricingConfig ?? {}),
-                          ...patch,
-                        },
-                      })
-                    }
+                        atvPricingConfig: nextAtv,
+                        ...(activeDriverPrices.length > 0
+                          ? {
+                              pricing: {
+                                ...draft.pricing,
+                                basePrice: Math.min(...activeDriverPrices),
+                              },
+                            }
+                          : {}),
+                      });
+                    }}
                     onChangeBuggyPricing={(patch) =>
                       updateDraft({
                         buggyPricingConfig: {
