@@ -271,7 +271,13 @@ function CheckoutSuccessContent() {
           <p className="mt-2 text-xs text-[#74818A] leading-relaxed">
             {isPollingExceeded
               ? "We received your session, but confirmation is taking slightly longer than usual. Your payment record is safe and will update once confirmed."
-              : "We received confirmation that you completed Checkout. Our server is waiting for final confirmation from Stripe."}
+              : ["WISE", "REVOLUT", "CRYPTO", "CREDIT_CARD_LINK"].includes(
+                  (isAgent
+                    ? agentPaymentsRes?.data?.items?.[0]?.method
+                    : custPaymentsRes?.data?.items?.[0]?.method) || ""
+                )
+                ? "Your booking has been received. Payment is awaiting manual verification by our team."
+                : "We received confirmation that you completed Checkout. Our server is waiting for final confirmation from Stripe."}
           </p>
 
           <div className="mt-6 flex items-center justify-center gap-2">

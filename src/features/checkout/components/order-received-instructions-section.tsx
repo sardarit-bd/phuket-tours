@@ -3,6 +3,9 @@
 import React, { useEffect, useState } from "react";
 import type { PublicPaymentMethodsConfig } from "./checkout-flexible-payment-section";
 
+const WISE_PAYMENT_URL = "https://wise.com/pay/me/carls96";
+const REVOLUT_PAYMENT_URL = "https://revolut.me/qbictravel";
+
 interface OrderReceivedInstructionsSectionProps {
   bookingId: string;
   bookingReference: string;
@@ -134,82 +137,113 @@ export function OrderReceivedInstructionsSection({
       {isTransfer && (
         <div className="rounded-xl border border-[#D5E6EA] bg-[#F2F9FA] p-4 space-y-3 text-xs text-[#18282A]">
           <h2 className="text-sm font-bold text-[#18282A]">
-            Transfer Instructions ({paymentMethod})
+            Wise, Revolut &amp; Crypto Payment Instructions
           </h2>
           <p className="text-[#484848]">
-            Please complete your payment and submit your transaction reference and payment proof.
+            Use the configured payment links or transfer details below to complete your payment.
             Your booking will be confirmed after our team verifies the payment.
           </p>
 
-          {paymentMethod === "WISE" && config?.wise && (
-            <div className="rounded-lg border border-[#E5EAED] bg-white p-3 space-y-1">
-              {config.wise.paymentLinkUrl && (
-                <div>
-                  Wise Payment Link:{" "}
-                  <a
-                    href={config.wise.paymentLinkUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-semibold text-[#176779] underline break-all"
-                  >
-                    {config.wise.paymentLinkUrl}
-                  </a>
+          {(() => {
+            const revolutUrl = config?.revolut?.paymentLinkUrl?.trim() || REVOLUT_PAYMENT_URL;
+            const wiseUrl = config?.wise?.paymentLinkUrl?.trim() || WISE_PAYMENT_URL;
+            return (
+              <>
+                <div className="rounded-lg border border-[#E5EAED] bg-white p-3 space-y-1.5">
+                  <div className="font-bold text-[#18282A]">Revolut Payment Details</div>
+                  <div>
+                    Payment Link:{" "}
+                    <a
+                      href={revolutUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-[#176779] underline break-all"
+                    >
+                      {revolutUrl}
+                    </a>
+                  </div>
+                  <div>
+                    <a
+                      href={revolutUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center rounded-lg bg-[#176779] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#135664]"
+                    >
+                      Pay with Revolut
+                    </a>
+                  </div>
+                  {config?.revolut?.accountHolderName && (
+                    <div>Account Holder: {config.revolut.accountHolderName}</div>
+                  )}
+                  {config?.revolut?.supportedCurrency && (
+                    <div>Currency: {config.revolut.supportedCurrency}</div>
+                  )}
+                  {config?.revolut?.accountDetails && (
+                    <pre className="whitespace-pre-wrap text-[11px]">
+                      {config.revolut.accountDetails}
+                    </pre>
+                  )}
+                  {config?.revolut?.instructions && (
+                    <p className="whitespace-pre-line text-[#484848]">
+                      {config.revolut.instructions}
+                    </p>
+                  )}
                 </div>
-              )}
-              {config.wise.accountHolderName && (
-                <div>Account Holder: {config.wise.accountHolderName}</div>
-              )}
-              {config.wise.accountDetails && (
-                <pre className="whitespace-pre-wrap text-[11px]">{config.wise.accountDetails}</pre>
-              )}
-              {config.wise.instructions && (
-                <p className="whitespace-pre-line text-[#484848]">{config.wise.instructions}</p>
-              )}
-            </div>
-          )}
 
-          {paymentMethod === "REVOLUT" && config?.revolut && (
-            <div className="rounded-lg border border-[#E5EAED] bg-white p-3 space-y-1">
-              {config.revolut.paymentLinkUrl && (
-                <div>
-                  Revolut Payment Link:{" "}
-                  <a
-                    href={config.revolut.paymentLinkUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-semibold text-[#176779] underline break-all"
-                  >
-                    {config.revolut.paymentLinkUrl}
-                  </a>
+                <div className="rounded-lg border border-[#E5EAED] bg-white p-3 space-y-1.5">
+                  <div className="font-bold text-[#18282A]">Wise Payment Details</div>
+                  <div>
+                    Payment Link:{" "}
+                    <a
+                      href={wiseUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-[#176779] underline break-all"
+                    >
+                      {wiseUrl}
+                    </a>
+                  </div>
+                  <div>
+                    <a
+                      href={wiseUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center rounded-lg bg-[#176779] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#135664]"
+                    >
+                      Pay with Wise
+                    </a>
+                  </div>
+                  {config?.wise?.accountHolderName && (
+                    <div>Account Holder: {config.wise.accountHolderName}</div>
+                  )}
+                  {config?.wise?.supportedCurrency && (
+                    <div>Currency: {config.wise.supportedCurrency}</div>
+                  )}
+                  {config?.wise?.accountDetails && (
+                    <pre className="whitespace-pre-wrap text-[11px]">{config.wise.accountDetails}</pre>
+                  )}
+                  {config?.wise?.instructions && (
+                    <p className="whitespace-pre-line text-[#484848]">{config.wise.instructions}</p>
+                  )}
                 </div>
-              )}
-              {config.revolut.accountHolderName && (
-                <div>Account Holder: {config.revolut.accountHolderName}</div>
-              )}
-              {config.revolut.accountDetails && (
-                <pre className="whitespace-pre-wrap text-[11px]">
-                  {config.revolut.accountDetails}
-                </pre>
-              )}
-              {config.revolut.instructions && (
-                <p className="whitespace-pre-line text-[#484848]">
-                  {config.revolut.instructions}
-                </p>
-              )}
-            </div>
-          )}
+              </>
+            );
+          })()}
 
-          {paymentMethod === "CRYPTO" && config?.crypto && (
+          {(config?.crypto?.exchangeInstructions ||
+            config?.crypto?.instructions ||
+            (config?.crypto?.assets || []).some((a) => a.enabled)) && (
             <div className="rounded-lg border border-[#E5EAED] bg-white p-3 space-y-1.5">
-              {config.crypto.exchangeInstructions && (
+              <div className="font-bold text-[#18282A]">Crypto Payment Details</div>
+              {config?.crypto?.exchangeInstructions && (
                 <p className="whitespace-pre-line text-[#484848]">
                   {config.crypto.exchangeInstructions}
                 </p>
               )}
-              {config.crypto.instructions && (
+              {config?.crypto?.instructions && (
                 <p className="whitespace-pre-line text-[#484848]">{config.crypto.instructions}</p>
               )}
-              {(config.crypto.assets || [])
+              {(config?.crypto?.assets || [])
                 .filter((a) => a.enabled)
                 .map((asset, idx) => (
                   <div key={idx} className="border-t border-[#F0F0F0] pt-1.5 space-y-0.5">
