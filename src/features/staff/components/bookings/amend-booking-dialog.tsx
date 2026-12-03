@@ -169,6 +169,7 @@ export function AmendBookingDialog({
   const [children, setChildren] = React.useState(0);
   const [infants, setInfants] = React.useState(0);
   const [packageQuantity, setPackageQuantity] = React.useState(1);
+  const [atvDurationOptionId, setAtvDurationOptionId] = React.useState("");
   const [hotelName, setHotelName] = React.useState("");
   const [roomNumber, setRoomNumber] = React.useState("");
   const [departureTime, setDepartureTime] = React.useState("");
@@ -254,9 +255,15 @@ export function AmendBookingDialog({
           childPassengerQuantity?: number;
         };
         atvPricingSnapshot?: {
+          durationOptionId?: string;
+          durationLabel?: string;
+          routeDescription?: string;
           atvQuantity?: number;
+          atvCharterPrice?: number;
           adultQuantity?: number;
+          adultPrice?: number;
           childQuantity?: number;
+          childPrice?: number;
         };
         sireyElephantsSnapshot?: {
           programId?: string;
@@ -283,6 +290,7 @@ export function AmendBookingDialog({
         setIncludePhotography(false);
       } else if (bkgMeta.atvPricingSnapshot) {
         setBuggyRiders(0);
+        setAtvDurationOptionId(bkgMeta.atvPricingSnapshot.durationOptionId ?? "");
         setAdults(Math.max(0, Number(bkgMeta.atvPricingSnapshot.adultQuantity ?? 0)));
         setChildren(Math.max(0, Number(bkgMeta.atvPricingSnapshot.childQuantity ?? 0)));
         setInfants(0);
@@ -452,6 +460,29 @@ export function AmendBookingDialog({
 
   const isAtvTour = Boolean(
     !isSireyElephants && (editorType === "ATV" || /\batv\b/i.test(serviceName))
+  );
+  const atvDurationOptions = React.useMemo(() => {
+    const raw = (
+      fullService?.metadata as {
+        atvPricingConfig?: {
+          durationOptions?: Array<{
+            id: string;
+            durationValue: number;
+            durationUnit: "MINUTES" | "HOURS";
+            label?: string;
+            driverPrice: number;
+            passengerPrice: number;
+            routeDescription?: string;
+            isActive: boolean;
+          }>;
+        };
+      }
+    )?.atvPricingConfig?.durationOptions;
+    return Array.isArray(raw) ? raw.filter((o) => o.isActive) : [];
+  }, [fullService?.metadata]);
+  const selectedAtvDuration = React.useMemo(
+    () => atvDurationOptions.find((o) => o.id === atvDurationOptionId),
+    [atvDurationOptions, atvDurationOptionId]
   );
   const isBuggyTour = Boolean(
     !isSireyElephants && (editorType === "BUGGY" || /\bbuggy\b/i.test(serviceName))
@@ -745,6 +776,7 @@ export function AmendBookingDialog({
             }
           : {}),
         ...(isJetskiTour || isAtvBooking || isBuggyBooking ? { packageQuantity } : {}),
+        ...(isAtvBooking && atvDurationOptionId ? { durationOptionId: atvDurationOptionId } : {}),
         ...(isBuggyBooking ? { riders: buggyRiders, passengers: adults } : {}),
         ...(isSireyElephants ? { includePhotography } : {}),
         ...(isTourPackageBooking ? { includeLanguageGuide, isPrivateTransfer } : {}),
@@ -1330,7 +1362,49 @@ export function AmendBookingDialog({
 
           {/* Tour-Type-Specific Passenger / Quantity Controls (All 6 Package Types) */}
           {isAtvBooking ? (
-            <div data-testid="amend-atv-controls">
+            <div data-testid="amend-atv-controls" className="space-y-3">
+              {atvDurationOptions.length > 0 && (
+                <div>
+                  <label
+                    htmlFor="amend-atv-duration-select"
+                    className="text-[11px] font-semibold text-[#74818A] uppercase tracking-wider block mb-1.5"
+                  >
+                    ATV Duration Option
+                  </label>
+                  <select
+                    id="amend-atv-duration-select"
+                    data-testid="amend-atv-duration-select"
+                    value={atvDurationOptionId}
+                    onChange={(e) => setAtvDurationOptionId(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-[#18282A] focus:border-[#176779] focus:outline-none"
+                  >
+                    <option value="">Select duration...</option>
+                    {atvDurationOptions.map((opt) => {
+                      const label =
+                        opt.label ||
+                        `${opt.durationValue} ${opt.durationUnit === "HOURS" ? (opt.durationValue === 1 ? "Hour" : "Hours") : "Minutes"}`;
+                      return (
+                        <option key={opt.id} value={opt.id}>
+                          {label} — Driver ฿{Number(opt.driverPrice).toLocaleString()} / Passenger ฿{Number(opt.passengerPrice).toLocaleString()}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  {selectedAtvDuration && (
+                    <div
+                      data-testid="amend-atv-duration-preview"
+                      className="mt-1.5 rounded-md bg-slate-50 px-3 py-2 text-xs text-[#18282A] flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <span>
+                        Route: <strong>{selectedAtvDuration.routeDescription || "Standard"}</strong>
+                      </span>
+                      <span>
+                        Driver: ฿{Number(selectedAtvDuration.driverPrice).toLocaleString()} · Passenger: ฿{Number(selectedAtvDuration.passengerPrice).toLocaleString()} · Est. Total: <strong>฿{((packageQuantity * Number(selectedAtvDuration.driverPrice)) + ((adults + children) * Number(selectedAtvDuration.passengerPrice))).toLocaleString()}</strong>
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="flex items-center justify-between mb-2">
                 <label className="text-[11px] font-semibold text-[#74818A] uppercase tracking-wider block">
                   ATV Quantity &amp; Guests (Max {packageQuantity * 2} pax across {packageQuantity} ATV

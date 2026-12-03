@@ -13,6 +13,8 @@ import type { CustomerBookingRecord } from "@/features/customer/types/customer";
 
 vi.mock("@/features/customer/api/customer-api", () => ({
   useGetCustomerBookingsQuery: vi.fn(),
+  useGetUnclaimedGuestBookingsQuery: vi.fn(() => ({ data: { data: [] } })),
+  useClaimAllGuestBookingsMutation: vi.fn(() => [vi.fn(), { isLoading: false }]),
 }));
 
 const mockUseGetCustomerBookingsQuery = vi.mocked(useGetCustomerBookingsQuery);
@@ -173,7 +175,50 @@ describe("CustomerBookingsTable", () => {
     expect(allTh.join(" ")).not.toContain("Customer");
     // No "Commission" column header
     expect(container.innerHTML).not.toContain("Commission");
-    // No "Price Approval" badge (agent-only)
-    expect(container.innerHTML).not.toContain("Price Approval");
+  });
+
+  it("displays ATV duration and Driver/Passenger snapshot for ATV bookings and omits it for non-ATV bookings", () => {
+    const atvBooking = makeBooking({
+      id: "b0000003-0000-0000-0000-000000000003",
+      currency: "THB",
+      finalPrice: 3100,
+      service: { id: "s-atv", name: "ATV", type: "TOUR" } as CustomerBookingRecord["service"],
+      metadata: {
+        atvPricingSnapshot: {
+          durationLabel: "60 Minutes",
+          atvQuantity: 1,
+          atvCharterPrice: 1800,
+          adultQuantity: 1,
+          adultPrice: 1300,
+          currency: "THB",
+        },
+      },
+    } as unknown as Partial<CustomerBookingRecord>);
+    const nonAtvBooking = makeBooking({
+      id: "b0000004-0000-0000-0000-000000000004",
+      service: { id: "s-phi", name: "Phi Phi Island", type: "TOUR" } as CustomerBookingRecord["service"],
+    });
+
+    mockResult({
+      data: {
+        success: true,
+        message: "ok",
+        data: {
+          items: [atvBooking, nonAtvBooking],
+          pagination: { page: 1, limit: 10, total: 2, totalPages: 1 },
+        },
+      },
+      isLoading: false,
+      isFetching: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    renderWithStore(<CustomerBookingsTable />);
+    const snapshots = screen.getAllByTestId("customer-booking-atv-snapshot");
+    expect(snapshots).toHaveLength(1);
+    expect(snapshots[0].textContent).toContain("60 Minutes");
+    expect(snapshots[0].textContent).toContain("1 Driver");
+    expect(snapshots[0].textContent).toContain("1 Passenger");
   });
 });

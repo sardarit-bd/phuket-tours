@@ -26,6 +26,7 @@ import {
   Building,
 } from "lucide-react";
 import { CustomerOmisePaymentButton } from "../payments/customer-omise-payment-button";
+import { AtvPricingSnapshotCard, type AtvPricingSnapshotData } from "@/features/tours/components/atv-pricing-snapshot-card";
 import { OrderReceivedInstructionsSection } from "@/features/checkout/components/order-received-instructions-section";
 import { formatPrice } from "@/lib/utils";
 
@@ -638,6 +639,14 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
             )}
 
             {/* Pay CTA / Completion message */}
+            <AtvPricingSnapshotCard
+              snapshot={
+                (booking as { metadata?: { atvPricingSnapshot?: AtvPricingSnapshotData } })
+                  .metadata?.atvPricingSnapshot
+              }
+              fallbackCurrency={currency}
+            />
+
             <div className="mt-5 pt-4 border-t border-[#EEF2F3] flex flex-col sm:flex-row items-center justify-between gap-3">
               <div className="flex items-center gap-1.5 text-xs text-[#74818A]">
                 <ShieldCheck className="h-4 w-4 text-emerald-600" />

@@ -67,12 +67,40 @@ export function TourCard({
   //  - hasPrice true or undefined (legacy/mock data) with amount===0 → "Free"
   //  - otherwise → formatted currency amount (e.g. "$89", "€120", "₹450")
   //  - If currency code is non-ISO (e.g. "$"), falls back to "currency amount"
+  const activeAtvDurations = React.useMemo(() => {
+    const raw = (
+      tour.metadata as
+        | {
+            atvPricingConfig?: {
+              durationOptions?: Array<{
+                id: string;
+                driverPrice: number;
+                isActive: boolean;
+              }>;
+            };
+          }
+        | undefined
+    )?.atvPricingConfig?.durationOptions;
+    return Array.isArray(raw) ? raw.filter((o) => o.isActive) : [];
+  }, [tour.metadata]);
+
+  const lowestAtvDriverPrice = React.useMemo(() => {
+    const prices = activeAtvDurations
+      .map((o) => Number(o.driverPrice))
+      .filter((p) => Number.isFinite(p) && p > 0);
+    return prices.length > 0 ? Math.min(...prices) : null;
+  }, [activeAtvDurations]);
+
+  const effectiveAmount = lowestAtvDriverPrice ?? tour.price.amount;
+
   const priceDisplay =
-    tour.price.hasPrice === false
-      ? "Price unavailable"
-      : tour.price.amount === 0
-        ? "Free"
-        : formatCurrencyAmount(tour.price.amount);
+    lowestAtvDriverPrice !== null
+      ? formatCurrencyAmount(lowestAtvDriverPrice)
+      : tour.price.hasPrice === false
+        ? "Price unavailable"
+        : effectiveAmount === 0
+          ? "Free"
+          : formatCurrencyAmount(effectiveAmount);
 
   const originalPriceDisplay = hasDiscount
     ? formatCurrencyAmount(tour.price.originalAmount!)
@@ -206,6 +234,14 @@ export function TourCard({
                 <span className="block text-lg sm:text-[21px] font-bold text-primary leading-tight">
                   {priceDisplay}
                 </span>
+                {activeAtvDurations.length > 1 && (
+                  <span
+                    data-testid="tour-card-atv-durations-badge"
+                    className="inline-flex w-fit items-center rounded-full bg-[#E8F6F8] px-2 py-0.5 text-[10px] font-semibold text-[#176779]"
+                  >
+                    {activeAtvDurations.length} duration options available
+                  </span>
+                )}
               </div>
             )}
           </div>

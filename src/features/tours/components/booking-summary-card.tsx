@@ -45,9 +45,28 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
     price.originalAmount > price.amount &&
     price.amount > 0;
 
+  const activeAtvDurationPrices = (
+    (
+      tour.metadata as
+        | {
+            atvPricingConfig?: {
+              durationOptions?: Array<{ driverPrice: number; isActive: boolean }>;
+            };
+          }
+        | undefined
+    )?.atvPricingConfig?.durationOptions || []
+  )
+    .filter((o) => o.isActive)
+    .map((o) => Number(o.driverPrice))
+    .filter((p) => Number.isFinite(p) && p > 0);
+  const lowestAtvDriverPrice =
+    activeAtvDurationPrices.length > 0 ? Math.min(...activeAtvDurationPrices) : null;
+
   // Starting price display.
   let priceValue: string;
-  if (!hasPrice) {
+  if (lowestAtvDriverPrice !== null) {
+    priceValue = formatCurrency(lowestAtvDriverPrice);
+  } else if (!hasPrice) {
     priceValue = "";
   } else if (isFree) {
     priceValue = "Free";
@@ -58,7 +77,7 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
     priceValue = formatCurrency(price.amount);
   }
 
-  const primaryLabel = hasPrice ? (isFree ? "Free" : priceValue) : "";
+  const primaryLabel = lowestAtvDriverPrice !== null ? priceValue : hasPrice ? (isFree ? "Free" : priceValue) : "";
 
   // Check if tour is package/charter pricing
   const isPackageTour = tour.pricingType === "PER_PACKAGE" || (tour.packages && tour.packages.length > 0);
@@ -172,8 +191,70 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
         );
       })()}
 
-      {/* Speedboat / Charter / Jet Ski / Elephant packages list */}
-      {packages.length > 0 && (() => {
+      {/* Speedboat / Charter / Jet Ski / Elephant / ATV packages list */}
+      {(() => {
+        const atvDurationOptions = (
+          (
+            tour.metadata as
+              | {
+                  atvPricingConfig?: {
+                    durationOptions?: Array<{
+                      id: string;
+                      durationValue: number;
+                      durationUnit: "MINUTES" | "HOURS";
+                      label?: string;
+                      driverPrice: number;
+                      passengerPrice: number;
+                      routeDescription?: string;
+                      isActive: boolean;
+                    }>;
+                  };
+                }
+              | undefined
+          )?.atvPricingConfig?.durationOptions || []
+        ).filter((o) => o.isActive);
+
+        if (atvDurationOptions.length > 0) {
+          return (
+            <div className="mt-5 border-t border-[#EEF2F3] pt-4" data-testid="atv-summary-duration-options">
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#74818A] flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5 text-primary" />
+                  <span>ATV Duration Options</span>
+                </p>
+                <span className="text-[10px] text-[#74818A]">Driver / Passenger</span>
+              </div>
+              <ul className="space-y-2">
+                {atvDurationOptions.map((opt) => {
+                  const label =
+                    opt.label ||
+                    `${opt.durationValue} ${opt.durationUnit === "HOURS" ? (opt.durationValue === 1 ? "Hour" : "Hours") : "Minutes"}`;
+                  return (
+                    <li key={opt.id}>
+                      <Link
+                        href={`/checkout?tourId=${encodeURIComponent(tour.id)}&durationOptionId=${encodeURIComponent(opt.id)}`}
+                        className="block rounded-xl border border-[#E5EAED] bg-[#F8FAFB] px-3 py-2.5 transition-colors hover:border-[#176779] hover:bg-white"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-[#18282A]">{label}</span>
+                          <span className="text-xs font-bold text-[#176779]">
+                            {formatCurrency(opt.driverPrice)}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-[#74818A]">
+                          <span className="truncate">{opt.routeDescription || "ATV Experience"}</span>
+                          <span className="shrink-0">Pass: {formatCurrency(opt.passengerPrice)}</span>
+                        </div>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        }
+
+        if (packages.length === 0) return null;
         const canonicalType = resolveCanonicalTourType(tour);
         if (canonicalType === "GENERAL") {
           return null;

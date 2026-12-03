@@ -149,6 +149,20 @@ export function OverviewSection({ tour }: { tour: Tour }) {
 
       {/* Package Fleet, Sanctuary Programs & Vehicle Options (ONLY for specialized vehicle/sanctuary tours) */}
       {tour.packages && tour.packages.length > 0 && canonicalType !== "GENERAL" && (() => {
+        const meta = tour.metadata as
+          | {
+              editorType?: string;
+              atvPricingConfig?: {
+                durationOptions?: Array<{ isActive: boolean }>;
+              };
+            }
+          | undefined;
+        const isAtv =
+          meta?.editorType === "ATV" ||
+          Boolean(meta?.atvPricingConfig?.durationOptions?.some((o) => o.isActive));
+        if (isAtv) {
+          return null;
+        }
         const isJetski = canonicalType === "JETSKI";
         const isElephant = canonicalType === "SANCTUARY";
 

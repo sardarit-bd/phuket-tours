@@ -265,6 +265,35 @@ export function CustomerBookingsTable() {
                       <div className="text-[10px] text-[#74818A]">
                         {booking.service?.type || "Tour"}
                       </div>
+                      {(() => {
+                        const atvSnap = (booking as {
+                          metadata?: {
+                            atvPricingSnapshot?: {
+                              durationLabel?: string;
+                              atvQuantity?: number;
+                              atvCharterPrice?: number;
+                              adultQuantity?: number;
+                              adultPrice?: number;
+                              childQuantity?: number;
+                              childPrice?: number;
+                              currency?: string;
+                            };
+                          };
+                        }).metadata?.atvPricingSnapshot;
+                        if (!atvSnap) return null;
+                        const curr = atvSnap.currency || booking.currency || "THB";
+                        const passengerQty = (atvSnap.adultQuantity ?? 0) + (atvSnap.childQuantity ?? 0);
+                        const passengerPrice = atvSnap.adultPrice ?? atvSnap.childPrice ?? 0;
+                        return (
+                          <div className="mt-1 text-[10px] text-[#176779] font-medium" data-testid="customer-booking-atv-snapshot">
+                            {atvSnap.durationLabel ? <span>{atvSnap.durationLabel} · </span> : null}
+                            <span>
+                              {atvSnap.atvQuantity ?? 0} Driver × {formatPrice(atvSnap.atvCharterPrice ?? 0, curr)}
+                              {passengerQty > 0 ? ` · ${passengerQty} Passenger × ${formatPrice(passengerPrice, curr)}` : ""}
+                            </span>
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td className="px-4 py-3.5 text-[#18282A]">
                       <div className="flex items-center gap-1 font-medium">

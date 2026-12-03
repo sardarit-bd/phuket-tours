@@ -120,10 +120,22 @@ export interface TourPackagePickupConfig {
   currency?: string;
 }
 
+export interface AtvDurationOption {
+  id: string;
+  durationValue: number;
+  durationUnit: "MINUTES" | "HOURS";
+  label?: string;
+  driverPrice: number;
+  passengerPrice: number;
+  routeDescription?: string;
+  isActive: boolean;
+}
+
 export interface AtvPricingConfig {
   atvCharterPrice: number;
   adultPrice: number;
   childPrice: number;
+  durationOptions?: AtvDurationOption[];
 }
 
 export interface BuggyPricingConfig {

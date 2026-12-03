@@ -12,6 +12,7 @@ import {
   Pilcrow,
   Link as LinkIcon,
 } from "lucide-react";
+import { stripFontFamilyFromHtml } from "@/lib/sanitize-rich-text-font";
 
 export interface RichTextEditorProps {
   id?: string;
@@ -35,21 +36,36 @@ export function RichTextEditor({
   React.useEffect(() => {
     const el = editorRef.current;
     if (!el) return;
-    if (lastHtmlRef.current === null || (value !== lastHtmlRef.current && el.innerHTML !== value)) {
-      el.innerHTML = value;
-      lastHtmlRef.current = value;
+    const sanitized = stripFontFamilyFromHtml(value);
+    if (lastHtmlRef.current === null || (value !== lastHtmlRef.current && el.innerHTML !== sanitized)) {
+      el.innerHTML = sanitized;
+      lastHtmlRef.current = sanitized;
     }
   }, [value]);
 
   const emitChange = () => {
     const el = editorRef.current;
     if (!el) return;
-    const html = el.innerHTML;
+    const html = stripFontFamilyFromHtml(el.innerHTML);
     lastHtmlRef.current = html;
     onChange(html);
   };
 
+  const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    const clipboard = e.clipboardData;
+    if (!clipboard) return;
+    const pastedHtml = clipboard.getData("text/html");
+    if (!pastedHtml) return;
+    e.preventDefault();
+    const cleaned = stripFontFamilyFromHtml(pastedHtml);
+    if (typeof document !== "undefined" && typeof document.execCommand === "function") {
+      document.execCommand("insertHTML", false, cleaned);
+    }
+    emitChange();
+  };
+
   const exec = (command: string, commandValue?: string) => {
+    if (command.toLowerCase() === "fontname") return;
     editorRef.current?.focus();
     if (typeof document !== "undefined" && typeof document.execCommand === "function") {
       document.execCommand(command, false, commandValue);
@@ -122,7 +138,8 @@ export function RichTextEditor({
           data-testid={testId}
           onInput={emitChange}
           onBlur={emitChange}
-          className="min-h-[240px] px-4 py-3.5 text-sm leading-relaxed text-[#18282A] focus:outline-none [&_h2]:text-lg [&_h2]:font-bold [&_h2]:mt-3 [&_h2]:mb-1.5 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:mt-2.5 [&_h3]:mb-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:text-[#176779] [&_a]:underline"
+          onPaste={handlePaste}
+          className="min-h-[240px] px-4 py-3.5 font-sans text-sm leading-relaxed text-[#18282A] focus:outline-none [&_*]:!font-sans [&_h2]:text-lg [&_h2]:font-bold [&_h2]:mt-3 [&_h2]:mb-1.5 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:mt-2.5 [&_h3]:mb-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:text-[#176779] [&_a]:underline"
         />
       </div>
     </div>

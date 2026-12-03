@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Input } from "@/components/ui/input";
+import { CustomSelect } from "@/components/ui/custom-select";
 import { deriveJetskiDisplayPrice } from "@/lib/pricing";
 import type {
   AquaThrillConfig,
@@ -732,66 +733,302 @@ export function PricingSection({
         </div>
       )}
 
-      {/* ATV Pricing Fields (3 separate fields, no pricing mode selector) */}
+      {/* ATV Pricing Fields */}
       {isAtv && onChangeAtvPricing && (
         <div
-          className="rounded-2xl border border-[#E5EAED] bg-white p-6 space-y-4"
+          className="rounded-2xl border border-[#E5EAED] bg-white p-6 space-y-6"
           data-testid="atv-pricing-config"
         >
-          <h3 className="text-sm font-bold text-[#18282A]">ATV Package Pricing</h3>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-[#334155]">
-                ATV Charter Price ({currency} / ATV) <span className="text-red-500">*</span>
-              </label>
-              <Input
-                type="number"
-                min={0}
-                value={Number.isFinite(atv.atvCharterPrice) ? atv.atvCharterPrice : 0}
-                onChange={(e) =>
-                  onChangeAtvPricing({ atvCharterPrice: Math.max(0, Number(e.target.value) || 0) })
-                }
-                data-testid="input-atv-charter-price"
-              />
+          {/* Header */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-[#EEF2F3] pb-4">
+            <div className="space-y-0.5">
+              <h3 className="text-base font-bold text-[#18282A]">ATV Package Pricing</h3>
+              <p className="text-xs text-[#74818A]">
+                Configure duration, Driver price, Passenger price, and Route/Experience.
+              </p>
             </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-[#334155]">
-                Adult Price ({currency} / Person)
-              </label>
-              <Input
-                type="number"
-                min={0}
-                value={Number.isFinite(atv.adultPrice) ? atv.adultPrice : 0}
-                onChange={(e) =>
-                  onChangeAtvPricing({ adultPrice: Math.max(0, Number(e.target.value) || 0) })
-                }
-                data-testid="input-atv-adult-price"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-[#334155]">
-                Child Price ({currency} / Person)
-              </label>
-              <Input
-                type="number"
-                min={0}
-                value={Number.isFinite(atv.childPrice) ? atv.childPrice : 0}
-                onChange={(e) =>
-                  onChangeAtvPricing({ childPrice: Math.max(0, Number(e.target.value) || 0) })
-                }
-                data-testid="input-atv-child-price"
-              />
-            </div>
+            <button
+              type="button"
+              data-testid="add-atv-duration-option"
+              onClick={() =>
+                onChangeAtvPricing({
+                  durationOptions: [
+                    ...(atv.durationOptions || []),
+                    {
+                      id: `atv-dur-${Date.now()}`,
+                      durationValue: 60,
+                      durationUnit: "MINUTES",
+                      driverPrice: 0,
+                      passengerPrice: 0,
+                      routeDescription: "",
+                      isActive: true,
+                    },
+                  ],
+                })
+              }
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#176779] px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#125261] cursor-pointer shrink-0"
+            >
+              + Add Duration Option
+            </button>
           </div>
-          <p className="text-xs text-[#74818A]">
-            Formula: (ATV Quantity × ATV Charter Price) + (Adult Quantity × Adult Price) + (Child Quantity × Child Price)
-          </p>
+
+          {/* Duration-Based Pricing Options Table / Cards */}
+          <div
+            className={
+              (atv.durationOptions || []).length > 0
+                ? "space-y-3"
+                : "space-y-3 border-b border-[#EEF2F3] pb-5"
+            }
+            data-testid="atv-duration-options-table"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+                Duration-Based Pricing Options ({(atv.durationOptions || []).length})
+              </span>
+            </div>
+
+            {(atv.durationOptions || []).length === 0 ? (
+              <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFB] px-4 py-6 text-center text-xs text-[#74818A]">
+                No duration pricing options configured yet. Click{" "}
+                <span className="font-semibold text-[#18282A]">+ Add Duration Option</span> to create one.
+              </div>
+            ) : (
+              <div className="rounded-xl border border-[#E5EAED] bg-white">
+                {/* Desktop Column Headings */}
+                <div className="hidden xl:grid xl:grid-cols-[152px_106px_106px_minmax(160px,1fr)_84px_62px] items-center gap-2.5 rounded-t-xl border-b border-[#E5EAED] bg-[#F8FAFB] px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                  <div>Duration</div>
+                  <div>Driver ({currency})</div>
+                  <div>Passenger ({currency})</div>
+                  <div>Route / Experience</div>
+                  <div className="text-center">Status</div>
+                  <div className="text-right">Action</div>
+                </div>
+
+                {/* Option Rows */}
+                <div className="divide-y divide-[#EEF2F3]">
+                  {(atv.durationOptions || []).map((opt, idx) => (
+                    <div
+                      key={opt.id || idx}
+                      data-testid={`atv-duration-row-${idx}`}
+                      className="p-4 xl:px-3 xl:py-3 transition-colors hover:bg-[#FAFDFE] last:rounded-b-xl"
+                    >
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[152px_106px_106px_minmax(160px,1fr)_84px_62px] xl:gap-2.5 xl:items-center">
+                        {/* Duration + Custom Unit Select */}
+                        <div className="space-y-1 xl:space-y-0">
+                          <label className="block text-[11px] font-semibold text-[#64748B] xl:hidden">
+                            Duration
+                          </label>
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="number"
+                              min={0.5}
+                              step="0.5"
+                              aria-label="Duration value"
+                              placeholder="60"
+                              value={opt.durationValue}
+                              onChange={(e) => {
+                                const next = [...(atv.durationOptions || [])];
+                                next[idx] = { ...opt, durationValue: Number(e.target.value) || 0 };
+                                onChangeAtvPricing({ durationOptions: next });
+                              }}
+                              className="h-9 w-[58px] shrink-0 rounded-lg border border-[#D5DDE2] bg-white px-2 text-xs font-medium text-[#18282A] tabular-nums focus:border-[#176779] focus:outline-none focus:ring-1 focus:ring-[#176779]/20"
+                            />
+                            <CustomSelect<"MINUTES" | "HOURS">
+                              aria-label="Duration unit"
+                              data-testid={`atv-duration-unit-${idx}`}
+                              size="sm"
+                              usePortal
+                              value={opt.durationUnit}
+                              options={[
+                                { value: "MINUTES", label: "Minutes" },
+                                { value: "HOURS", label: "Hours" },
+                              ]}
+                              onChange={(val) => {
+                                const next = [...(atv.durationOptions || [])];
+                                next[idx] = {
+                                  ...opt,
+                                  durationUnit: val,
+                                };
+                                onChangeAtvPricing({ durationOptions: next });
+                              }}
+                              className="flex-1 min-w-[86px]"
+                              triggerClassName="h-9 rounded-lg border-[#D5DDE2] px-2 text-xs font-medium text-[#334155]"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Driver Price */}
+                        <div className="space-y-1 xl:space-y-0">
+                          <label className="block text-[11px] font-semibold text-[#64748B] xl:hidden">
+                            Driver Price ({currency})
+                          </label>
+                          <div className="relative flex items-center">
+                            <span className="pointer-events-none absolute left-2 text-[10px] font-semibold text-[#94A3B8]">
+                              {currency}
+                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              aria-label={`Driver Price (${currency})`}
+                              placeholder="0"
+                              value={opt.driverPrice}
+                              onChange={(e) => {
+                                const next = [...(atv.durationOptions || [])];
+                                next[idx] = { ...opt, driverPrice: Math.max(0, Number(e.target.value) || 0) };
+                                onChangeAtvPricing({ durationOptions: next });
+                              }}
+                              className="h-9 w-full rounded-lg border border-[#D5DDE2] bg-white pl-9 pr-2 text-xs font-semibold text-[#18282A] tabular-nums focus:border-[#176779] focus:outline-none focus:ring-1 focus:ring-[#176779]/20"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Passenger Price */}
+                        <div className="space-y-1 xl:space-y-0">
+                          <label className="block text-[11px] font-semibold text-[#64748B] xl:hidden">
+                            Passenger Price ({currency})
+                          </label>
+                          <div className="relative flex items-center">
+                            <span className="pointer-events-none absolute left-2 text-[10px] font-semibold text-[#94A3B8]">
+                              {currency}
+                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              aria-label={`Passenger Price (${currency})`}
+                              placeholder="0"
+                              value={opt.passengerPrice}
+                              onChange={(e) => {
+                                const next = [...(atv.durationOptions || [])];
+                                next[idx] = {
+                                  ...opt,
+                                  passengerPrice: Math.max(0, Number(e.target.value) || 0),
+                                };
+                                onChangeAtvPricing({ durationOptions: next });
+                              }}
+                              className="h-9 w-full rounded-lg border border-[#D5DDE2] bg-white pl-9 pr-2 text-xs font-semibold text-[#18282A] tabular-nums focus:border-[#176779] focus:outline-none focus:ring-1 focus:ring-[#176779]/20"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Route / Experience */}
+                        <div className="space-y-1 sm:col-span-2 xl:col-span-1 xl:space-y-0">
+                          <label className="block text-[11px] font-semibold text-[#64748B] xl:hidden">
+                            Route / Experience
+                          </label>
+                          <input
+                            type="text"
+                            aria-label="Route / Experience"
+                            placeholder="e.g. Big Buddha + Sea View + Jungle"
+                            value={opt.routeDescription || ""}
+                            onChange={(e) => {
+                              const next = [...(atv.durationOptions || [])];
+                              next[idx] = { ...opt, routeDescription: e.target.value };
+                              onChangeAtvPricing({ durationOptions: next });
+                            }}
+                            className="h-9 w-full rounded-lg border border-[#D5DDE2] bg-white px-2.5 text-xs text-[#18282A] placeholder:text-[#94A3B8] focus:border-[#176779] focus:outline-none focus:ring-1 focus:ring-[#176779]/20"
+                          />
+                        </div>
+
+                        {/* Status */}
+                        <div className="flex items-center justify-between sm:justify-start xl:justify-center pt-1 xl:pt-0">
+                          <span className="text-[11px] font-semibold text-[#64748B] xl:hidden">
+                            Status
+                          </span>
+                          <label className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E5EAED] bg-[#F8FAFB] px-2.5 py-1 text-xs font-medium text-[#334155] cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={opt.isActive}
+                              onChange={(e) => {
+                                const next = [...(atv.durationOptions || [])];
+                                next[idx] = { ...opt, isActive: e.target.checked };
+                                onChangeAtvPricing({ durationOptions: next });
+                              }}
+                              className="h-3.5 w-3.5 rounded border-[#CBD5E1] accent-[#176779] cursor-pointer shrink-0"
+                            />
+                            <span className={opt.isActive ? "text-[#176779]" : "text-[#94A3B8]"}>
+                              {opt.isActive ? "Active" : "Off"}
+                            </span>
+                          </label>
+                        </div>
+
+                        {/* Action */}
+                        <div className="flex items-center justify-end pt-1 xl:pt-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = (atv.durationOptions || []).filter((_, i) => i !== idx);
+                              onChangeAtvPricing({ durationOptions: next });
+                            }}
+                            className="whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          {!(atv.durationOptions && atv.durationOptions.length > 0) && (
+            <>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-[#334155]">
+                    ATV Charter Price ({currency} / ATV) <span className="text-red-500">*</span>
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={Number.isFinite(atv.atvCharterPrice) ? atv.atvCharterPrice : 0}
+                    onChange={(e) =>
+                      onChangeAtvPricing({ atvCharterPrice: Math.max(0, Number(e.target.value) || 0) })
+                    }
+                    data-testid="input-atv-charter-price"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-[#334155]">
+                    Adult Price ({currency} / Person)
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={Number.isFinite(atv.adultPrice) ? atv.adultPrice : 0}
+                    onChange={(e) =>
+                      onChangeAtvPricing({ adultPrice: Math.max(0, Number(e.target.value) || 0) })
+                    }
+                    data-testid="input-atv-adult-price"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-[#334155]">
+                    Child Price ({currency} / Person)
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={Number.isFinite(atv.childPrice) ? atv.childPrice : 0}
+                    onChange={(e) =>
+                      onChangeAtvPricing({ childPrice: Math.max(0, Number(e.target.value) || 0) })
+                    }
+                    data-testid="input-atv-child-price"
+                  />
+                </div>
+              </div>
+              <p className="text-xs text-[#74818A]">
+                Formula: (ATV Quantity × ATV Charter Price) + (Adult Quantity × Adult Price) + (Child Quantity × Child Price)
+              </p>
+            </>
+          )}
         </div>
       )}
 
-      {/* Service-Level Pricing */}
+      {/* Service-Level Pricing (hidden for duration-based ATV packages) */}
+      {!(isAtv && atv.durationOptions && atv.durationOptions.length > 0) && (
       <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 space-y-4">
         <h3 className="text-sm font-bold text-[#18282A]">Service-Level Pricing</h3>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -854,8 +1091,10 @@ export function PricingSection({
           </div>
         </div>
       </div>
+      )}
 
-      {/* Package Option Prices Summary */}
+      {/* Package Option Prices Summary (hidden for duration-based ATV packages) */}
+      {!(isAtv && atv.durationOptions && atv.durationOptions.length > 0) && (
       <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-[#18282A]">Package Option Selling Prices</h3>
@@ -888,6 +1127,7 @@ export function PricingSection({
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }
