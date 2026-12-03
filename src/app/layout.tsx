@@ -1,20 +1,16 @@
 import type { Metadata } from "next";
-import localFont from "next/font/local";
+import { Google_Sans_Flex } from "next/font/google";
 import { siteConfig } from "@/config/site";
 import { StoreProvider } from "@/store/provider";
 import { PublicShell } from "@/components/layout/public-shell";
 import "./globals.css";
 
-const jakarta = localFont({
-  src: "../fonts/plus-jakarta-sans.woff2",
-  variable: "--font-sans",
+const googleSansFlex = Google_Sans_Flex({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-google-sans-flex",
   display: "swap",
-});
-
-const outfit = localFont({
-  src: "../fonts/outfit.woff2",
-  variable: "--font-outfit",
-  display: "swap",
+  adjustFontFallback: false,
 });
 
 export const metadata: Metadata = {
@@ -64,7 +60,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${jakarta.variable} ${outfit.variable}`}>
+    <html lang="en" className={googleSansFlex.variable}>
       <body className="flex min-h-screen flex-col bg-background font-sans text-foreground antialiased selection:bg-primary/20 selection:text-primary">
         <StoreProvider>
           <PublicShell>{children}</PublicShell>

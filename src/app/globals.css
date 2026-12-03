@@ -31,15 +31,16 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  --font-sans: var(--font-sans), sans-serif;
-  --font-outfit: var(--font-outfit), sans-serif;
+  --font-sans: var(--font-google-sans-flex), sans-serif;
+  --font-heading: var(--font-google-sans-flex), sans-serif;
+  --font-outfit: var(--font-google-sans-flex), sans-serif;
 
   --radius-card: var(--radius-card);
   --radius-button: var(--radius-button);
 }
 
 @utility font-outfit {
-  font-family: var(--font-outfit), sans-serif;
+  font-family: var(--font-google-sans-flex), sans-serif;
 }
 
 @utility scrollbar-none {
@@ -153,6 +154,10 @@
   * {
     @apply border-border;
   }
+  html,
+  body {
+    font-family: var(--font-google-sans-flex), sans-serif;
+  }
   body {
     @apply bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary;
     font-feature-settings: "rlig" 1, "calt" 1;
@@ -160,9 +165,11 @@
   }
   h1, h2, h3, h4, h5, h6 {
     @apply font-semibold text-foreground;
+    font-family: var(--font-google-sans-flex), sans-serif;
     letter-spacing: var(--tracking-default);
   }
   a, button, input, select, textarea, label, nav, footer {
+    font-family: inherit;
     letter-spacing: var(--tracking-default);
   }
   p, li {

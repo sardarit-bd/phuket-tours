@@ -4,6 +4,12 @@ import { StaffBookingDetailsDialog } from "./staff-booking-details-dialog";
 import * as adminApiModule from "@/features/admin/api/admin-api";
 import type { StaffBookingRecord } from "@/features/admin/types/admin-bookings";
 
+vi.mock("@/features/admin/components/bookings/add-booking-payment-dialog", () => ({
+  AddBookingPaymentDialog: () => (
+    <button type="button">Add Payment</button>
+  ),
+}));
+
 vi.mock("@/features/admin/api/admin-api", async (importOriginal) => {
   const actual = await importOriginal<typeof adminApiModule>();
   return {

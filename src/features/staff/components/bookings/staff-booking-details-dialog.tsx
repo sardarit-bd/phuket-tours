@@ -1,5 +1,7 @@
 "use client";
 
+import { AddBookingPaymentDialog } from "@/features/admin/components/bookings/add-booking-payment-dialog";
+
 import * as React from "react";
 import { TourPackageSnapshotCard } from "@/features/bookings/components/tour-package-snapshot-card";
 import type { TourPackagePricingSnapshot } from "@/features/tours/utils/tour-package-pricing";
@@ -526,6 +528,11 @@ export function StaffBookingDetailsDialog({
               <CreditCard className="h-4 w-4 text-[#176779]" />
               <span>Pricing &amp; Payment</span>
             </div>
+            <AddBookingPaymentDialog
+              bookingId={booking.id}
+              currency={booking.currency || "THB"}
+              role="staff"
+            />
             {discountReq && (
               <button
                 type="button"

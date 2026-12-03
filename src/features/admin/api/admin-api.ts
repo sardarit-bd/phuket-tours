@@ -1812,6 +1812,54 @@ export const adminApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ["AdminDiscount", "Booking"],
     }),
+    getCheckoutPaymentMethods: builder.query<{ success: boolean; data: Record<string, unknown> }, void>({
+      query: () => "/admin/settings/checkout-payment-methods",
+      providesTags: ["AdminSetting"],
+    }),
+    updateCheckoutPaymentMethods: builder.mutation<
+      { success: boolean; data: Record<string, unknown> },
+      Record<string, unknown>
+    >({
+      query: (body) => ({
+        url: "/admin/settings/checkout-payment-methods",
+        method: "PUT",
+        body,
+      }),
+      invalidatesTags: ["AdminSetting"],
+    }),
+    addAdminBookingPayment: builder.mutation<
+      { success: boolean; data: Record<string, unknown> },
+      { bookingId: string; body: Record<string, unknown> }
+    >({
+      query: ({ bookingId, body }) => ({
+        url: `/admin/bookings/${bookingId}/payments`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Booking", "AdminPayment"],
+    }),
+    addStaffBookingPayment: builder.mutation<
+      { success: boolean; data: Record<string, unknown> },
+      { bookingId: string; body: Record<string, unknown> }
+    >({
+      query: ({ bookingId, body }) => ({
+        url: `/staff/bookings/${bookingId}/payments`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Booking", "AdminPayment"],
+    }),
+    upsertManualPaymentLink: builder.mutation<
+      { success: boolean; data: Record<string, unknown> },
+      { bookingId: string; body: Record<string, unknown> }
+    >({
+      query: ({ bookingId, body }) => ({
+        url: `/admin/bookings/${bookingId}/manual-payment-link`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Booking"],
+    }),
   }),
 });
 
@@ -1970,6 +2018,11 @@ export const {
   useRestoreAdminServiceMutation,
   useGetGlobalPickupZonesQuery,
   useSetServicePickupAssignmentsMutation,
+  useGetCheckoutPaymentMethodsQuery,
+  useUpdateCheckoutPaymentMethodsMutation,
+  useAddAdminBookingPaymentMutation,
+  useAddStaffBookingPaymentMutation,
+  useUpsertManualPaymentLinkMutation,
 } = adminApi;
 
 export * from "../types/admin";

@@ -1,5 +1,7 @@
 "use client";
 
+import { CheckoutFlexiblePaymentSection } from "@/features/checkout/components/checkout-flexible-payment-section";
+
 import * as React from "react";
 import { useState, useMemo } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -69,7 +71,16 @@ import { formatPrice } from "@/lib/utils";
 import { getClientReferralCode } from "@/lib/affiliate/referral-cookie";
 import { useAffiliateReferral } from "@/features/affiliate/hooks/use-affiliate-referral";
 
-type PaymentMethodType = "OMISE" | "STRIPE" | "BANK_TRANSFER" | "CASH";
+type PaymentMethodType =
+  | "OMISE"
+  | "STRIPE"
+  | "BANK_TRANSFER"
+  | "CASH"
+  | "CREDIT_CARD_LINK"
+  | "WISE"
+  | "REVOLUT"
+  | "CRYPTO"
+  | "PAYPAL";
 
 function CheckoutContent() {
   const router = useRouter();
@@ -402,8 +413,10 @@ function CheckoutContent() {
   const [useAgentRate, setUseAgentRate] = useState(false);
   const [agentProposedPrice, setAgentProposedPrice] = useState("");
 
-  // Payment state - Omise only for customer checkout
+  // Payment state
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>("OMISE");
+  const [flexibleTxReference, setFlexibleTxReference] = useState("");
+  const [flexibleReceiptUrl, setFlexibleReceiptUrl] = useState("");
   const omiseCardFormRef = React.useRef<OmiseCardFormRef>(null);
   const [transferReference, setTransferReference] = useState("");
   const [receiptNote, setReceiptNote] = useState("");
@@ -982,11 +995,26 @@ function CheckoutContent() {
           return;
         }
 
-        // Step C: Initiate agent payment via Omise Card
+        // Step C: Initiate agent payment via Omise Card (only when OMISE is selected)
+        if (paymentMethod !== "OMISE") {
+          window.location.href = `${origin}/checkout/success?bookingId=${createdBookingId}`;
+          return;
+        }
         if (!omiseCardFormRef.current) {
           throw new Error("Credit card form is not initialized.");
         }
         const omiseCardToken = await omiseCardFormRef.current.tokenize();
+        if (paymentMethod !== "OMISE" || !omiseCardToken) {
+          await createCustomerManualPayment({
+            bookingId: createdBookingId,
+            method: paymentMethod,
+            reference: flexibleTxReference.trim() || undefined,
+            receiptUrl: flexibleReceiptUrl.trim() || undefined,
+          }).unwrap();
+          window.location.href = `${origin}/checkout/success?bookingId=${createdBookingId}`;
+          return;
+        }
+
         const returnUrl = `${origin}/checkout/omise-return?bookingId=${createdBookingId}`;
 
         const omiseRes = await createCustomerOmiseCharge({
@@ -1008,10 +1036,13 @@ function CheckoutContent() {
         throw new Error(omiseRes.message || "Payment authorization could not be completed.");
       } else if (!isAuthenticated) {
         // Anonymous Guest Booking Flow
-        if (!omiseCardFormRef.current) {
-          throw new Error("Credit card form is not initialized.");
+        let omiseCardToken: string | undefined;
+        if (paymentMethod === "OMISE") {
+          if (!omiseCardFormRef.current) {
+            throw new Error("Credit card form is not initialized.");
+          }
+          omiseCardToken = await omiseCardFormRef.current.tokenize();
         }
-        const omiseCardToken = await omiseCardFormRef.current.tokenize();
 
         const guestRes = await createGuestBooking({
           customer: {
@@ -1062,6 +1093,11 @@ function CheckoutContent() {
           throw new Error("Failed to receive guest reservation from server.");
         }
 
+        if (paymentMethod !== "OMISE" || !omiseCardToken) {
+          window.location.href = `${origin}/checkout/success`;
+          return;
+        }
+
         const returnUrl = `${origin}/pay/${paymentToken}?status=omise-return`;
 
         const omiseRes = await createPublicOmiseCharge({
@@ -1083,10 +1119,13 @@ function CheckoutContent() {
         throw new Error(omiseRes.message || "Payment authorization could not be completed.");
       } else {
         // Authenticated Customer Booking Flow
-        if (!omiseCardFormRef.current) {
-          throw new Error("Credit card form is not initialized.");
+        let omiseCardToken: string | undefined;
+        if (paymentMethod === "OMISE") {
+          if (!omiseCardFormRef.current) {
+            throw new Error("Credit card form is not initialized.");
+          }
+          omiseCardToken = await omiseCardFormRef.current.tokenize();
         }
-        const omiseCardToken = await omiseCardFormRef.current.tokenize();
 
         const bookingRes = await createCustomerBooking({
           customerId: currentUser!.id,
@@ -1128,6 +1167,17 @@ function CheckoutContent() {
         createdBookingId = bookingRes.data?.id;
         if (!createdBookingId) {
           throw new Error("Failed to receive booking confirmation from server.");
+        }
+
+        if (paymentMethod !== "OMISE" || !omiseCardToken) {
+          await createCustomerManualPayment({
+            bookingId: createdBookingId,
+            method: paymentMethod,
+            reference: flexibleTxReference.trim() || undefined,
+            receiptUrl: flexibleReceiptUrl.trim() || undefined,
+          }).unwrap();
+          window.location.href = `${origin}/checkout/success?bookingId=${createdBookingId}`;
+          return;
         }
 
         const returnUrl = `${origin}/checkout/omise-return?bookingId=${createdBookingId}`;
@@ -3092,15 +3142,28 @@ function CheckoutContent() {
                 </div>
               </div>
 
-              <div className="mt-4">
-                {/* Omise Credit/Debit Card Option Only */}
+              <div className="mt-4 space-y-3">
+                {/* Card 1: Omise Credit/Debit Card */}
                 <div
-                  className="rounded-xl border border-[#176779] bg-[#F3F9FA] p-4.5 shadow-xs ring-1 ring-[#176779]/20"
+                  onClick={() => setPaymentMethod("OMISE")}
+                  className={`cursor-pointer rounded-xl border p-4.5 transition-colors ${
+                    paymentMethod === "OMISE"
+                      ? "border-[#176779] bg-[#F3F9FA] shadow-xs ring-1 ring-[#176779]/20"
+                      : "border-[#E5EAED] bg-white hover:border-[#C5D1D6]"
+                  }`}
                   data-testid="payment-method-omise"
                 >
                   <div className="flex items-start gap-3">
-                    <div className="mt-0.5 h-4 w-4 rounded-full border-2 border-[#176779] bg-[#176779] flex items-center justify-center">
-                      <div className="h-1.5 w-1.5 rounded-full bg-white" />
+                    <div
+                      className={`mt-0.5 h-4 w-4 rounded-full border-2 flex items-center justify-center ${
+                        paymentMethod === "OMISE"
+                          ? "border-[#176779] bg-[#176779]"
+                          : "border-[#C5D1D6] bg-white"
+                      }`}
+                    >
+                      {paymentMethod === "OMISE" && (
+                        <div className="h-1.5 w-1.5 rounded-full bg-white" />
+                      )}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -3118,10 +3181,27 @@ function CheckoutContent() {
                     </div>
                   </div>
 
-                  <div className="mt-4 pt-3 border-t border-[#E5EAED]">
-                    <OmiseCardForm ref={omiseCardFormRef} disabled={isSubmitting} />
-                  </div>
+                  {paymentMethod === "OMISE" && (
+                    <div
+                      className="mt-4 pt-3 border-t border-[#E5EAED]"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <OmiseCardForm ref={omiseCardFormRef} disabled={isSubmitting} />
+                    </div>
+                  )}
                 </div>
+
+                {/* Card 2 & Card 3: Secure Credit Card Link + Wise Revolut or Crypto Transfer */}
+                <CheckoutFlexiblePaymentSection
+                  selectedMethod={paymentMethod}
+                  onSelectMethod={(m) => setPaymentMethod(m as PaymentMethodType)}
+                  totalAmount={effectiveFinalPrice}
+                  currency={currency}
+                  transactionReference={flexibleTxReference}
+                  onTransactionReferenceChange={setFlexibleTxReference}
+                  receiptUrl={flexibleReceiptUrl}
+                  onReceiptUrlChange={setFlexibleReceiptUrl}
+                />
               </div>
             </div>
           </div>
@@ -3487,6 +3567,12 @@ function CheckoutContent() {
                   </>
                 ) : willRequirePriceApproval ? (
                   <span>Submit for Price Approval</span>
+                ) : paymentMethod === "CREDIT_CARD_LINK" ? (
+                  <span>Confirm Booking &amp; Request Deposit Link</span>
+                ) : paymentMethod === "WISE" ||
+                  paymentMethod === "REVOLUT" ||
+                  paymentMethod === "CRYPTO" ? (
+                  <span>Submit Transfer &amp; Confirm Booking</span>
                 ) : (
                   <span>Pay with Card (Omise)</span>
                 )}

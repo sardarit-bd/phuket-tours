@@ -136,11 +136,13 @@ export interface PickupTransfersSectionProps {
   atvPickupSchedule?: AtvPickupScheduleConfig;
   aquaThrillConfig?: AquaThrillConfig;
   tourPackagePickup?: TourPackagePickupConfig;
+  showGlobalTime?: boolean;
   onChange: (assignments: BuilderPickupAssignment[]) => void;
   onChangeTimeSlots?: (timeSlots: BuilderTimeSlotItem[]) => void;
   onChangeAtvPickupSchedule?: (schedule: AtvPickupScheduleConfig) => void;
   onChangeAquaThrillConfig?: (next: AquaThrillConfig) => void;
   onChangeTourPackagePickup?: (next: TourPackagePickupConfig) => void;
+  onChangeShowGlobalTime?: (showGlobalTime: boolean) => void;
 }
 
 export function PickupTransfersSection({
@@ -150,11 +152,13 @@ export function PickupTransfersSection({
   atvPickupSchedule,
   aquaThrillConfig,
   tourPackagePickup,
+  showGlobalTime = false,
   onChange,
   onChangeTimeSlots,
   onChangeAtvPickupSchedule,
   onChangeAquaThrillConfig,
   onChangeTourPackagePickup,
+  onChangeShowGlobalTime,
 }: PickupTransfersSectionProps) {
   const isAtv = packageType === "ATV";
   const isBuggy = packageType === "BUGGY";
@@ -593,6 +597,28 @@ export function PickupTransfersSection({
               Reset to ATV Reference Schedule
             </Button>
           )}
+        </div>
+
+        {/* Show Global Time Toggle */}
+        <div className="rounded-2xl border border-[#E5EAED] bg-white p-5 flex items-center justify-between gap-4">
+          <div>
+            <h3 className="text-sm font-bold text-[#18282A]">Show Global Time</h3>
+            <p className="text-xs text-[#717171] mt-0.5">
+              Display both Phuket Local Time and Global Time (UTC) for every configured pickup session on the public tour page.
+            </p>
+          </div>
+          <label className="inline-flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={Boolean(showGlobalTime)}
+              onChange={(e) => onChangeShowGlobalTime?.(e.target.checked)}
+              data-testid="toggle-show-global-time"
+              className="h-4 w-4 accent-[#176779] rounded border-[#D5DDE2]"
+            />
+            <span className="text-xs font-semibold text-[#18282A]">
+              {showGlobalTime ? "ON" : "OFF"}
+            </span>
+          </label>
         </div>
 
         {/* 3-Session Pickup Table */}

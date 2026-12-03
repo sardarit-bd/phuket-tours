@@ -252,6 +252,7 @@ export interface BuilderDraftData {
   buggyPricingConfig?: BuggyPricingConfig;
   sireyElephantsConfig?: SireyElephantsConfig;
   aquaThrillConfig?: AquaThrillConfig;
+  showGlobalTime?: boolean;
   tourPackagePricing?: TourPackagePricingConfig;
 
   // Step 5: Pickup (ServicePickupZoneAssignment[] + optional ATV/Buggy pickup schedule & transfer charges)
