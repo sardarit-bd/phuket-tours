@@ -289,10 +289,17 @@ export function CustomerBookingsTable() {
                             : booking.paymentStatus === "PAID"
                             ? 0
                             : booking.finalPrice;
+                        const primaryPaymentMethod =
+                          (booking as { paymentMethod?: string; payments?: Array<{ method?: string }> })
+                            .paymentMethod ||
+                          (booking as { payments?: Array<{ method?: string }> }).payments?.[0]
+                            ?.method ||
+                          "";
                         const canPayNow =
                           outstanding > 0 &&
                           booking.paymentStatus !== "PAID" &&
-                          (booking.status === "PENDING" || booking.status === "CONFIRMED");
+                          (booking.status === "PENDING" || booking.status === "CONFIRMED") &&
+                          primaryPaymentMethod === "OMISE";
 
                         return (
                           <div className="inline-flex items-center justify-end gap-1.5">

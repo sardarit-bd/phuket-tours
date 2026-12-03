@@ -243,6 +243,7 @@ function hydrateDraftFromRevision(
       | SireyElephantsConfig
       | undefined,
     aquaThrillConfig: resolvedAquaThrillConfig,
+    showGlobalTime: Boolean(raw.showGlobalTime ?? meta.showGlobalTime ?? false),
     tourPackagePricing: (raw.tourPackagePricing ?? meta.tourPackagePricing) as
       | TourPackagePricingConfig
       | undefined,
@@ -400,6 +401,7 @@ function serializeDraftForApi(
     pricing: resolvedPricing,
     packages: syncedPackages,
     ...(resolvedAquaConfig ? { aquaThrillConfig: resolvedAquaConfig } : {}),
+    showGlobalTime: Boolean(draft.showGlobalTime),
     pricingType: packageType === "TOUR_PACKAGE" ? "PER_PERSON" : "PER_PACKAGE",
     metadata: {
       ...nextMeta,
@@ -410,6 +412,7 @@ function serializeDraftForApi(
       ...(draft.buggyPickupSchedule ? { buggyPickupSchedule: draft.buggyPickupSchedule } : {}),
       ...(draft.sireyElephantsConfig ? { sireyElephantsConfig: draft.sireyElephantsConfig } : {}),
       ...(resolvedAquaConfig ? { aquaThrillConfig: resolvedAquaConfig } : {}),
+      showGlobalTime: Boolean(draft.showGlobalTime),
       ...(draft.tourPackagePricing ? { tourPackagePricing: draft.tourPackagePricing } : {}),
       ...(draft.tourPackagePickup
         ? { tourPackagePickup: draft.tourPackagePickup }
@@ -1137,6 +1140,10 @@ export function SimpleProductBuilder({
                     packageType={effectivePackageType}
                     aquaThrillConfig={draft.aquaThrillConfig}
                     tourPackagePickup={draft.tourPackagePickup}
+                    showGlobalTime={Boolean(draft.showGlobalTime)}
+                    onChangeShowGlobalTime={(showGlobalTime) =>
+                      updateDraft({ showGlobalTime })
+                    }
                     onChangeAquaThrillConfig={(aquaThrillConfig) =>
                       updateDraft({ aquaThrillConfig })
                     }

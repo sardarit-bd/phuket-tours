@@ -79,3 +79,73 @@ export function formatSessionName(rawName?: string | null): string {
   }
   return trimmed;
 }
+
+export interface DualTimeDisplay {
+  phuketTime: string;
+  utcTime: string;
+  isPreviousDay: boolean;
+}
+
+/**
+ * Converts a Phuket local time (Asia/Bangkok) to UTC using Intl.DateTimeFormat.
+ * Returns null if the input is empty or cannot be parsed as a valid time.
+ */
+export function convertPhuketTimeToUtc(
+  rawTime?: string | null,
+  referenceDateIso?: string | null
+): DualTimeDisplay | null {
+  if (!rawTime || typeof rawTime !== "string") return null;
+  const trimmed = rawTime.trim();
+  if (!trimmed) return null;
+
+  const match = trimmed.match(/^(\d{1,2}):(\d{2})(?:\s*([ap]m))?$/i);
+  if (!match) return null;
+
+  let hours = parseInt(match[1], 10);
+  const minutes = parseInt(match[2], 10);
+  const ampm = match[3]?.toUpperCase();
+
+  if (isNaN(hours) || isNaN(minutes) || minutes < 0 || minutes > 59 || hours < 0 || hours > 24) {
+    return null;
+  }
+
+  if (ampm) {
+    if (hours === 12) {
+      hours = ampm === "AM" ? 0 : 12;
+    } else if (ampm === "PM" && hours < 12) {
+      hours += 12;
+    }
+  } else if (hours === 24) {
+    hours = 0;
+  }
+
+  const baseDate = referenceDateIso && /^\d{4}-\d{2}-\d{2}/.test(referenceDateIso)
+    ? referenceDateIso.slice(0, 10)
+    : "2026-01-15";
+
+  // Construct an explicit Asia/Bangkok (+07:00) timestamp and format in UTC via Intl.DateTimeFormat
+  const isoString = `${baseDate}T${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:00+07:00`;
+  const dateObj = new Date(isoString);
+  if (isNaN(dateObj.getTime())) return null;
+
+  const utcTime = new Intl.DateTimeFormat("en-US", {
+    timeZone: "UTC",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  }).format(dateObj);
+
+  const utcDateStr = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "UTC",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(dateObj);
+
+  const phuketTime = formatSingleTime(trimmed);
+  return {
+    phuketTime,
+    utcTime,
+    isPreviousDay: utcDateStr < baseDate,
+  };
+}

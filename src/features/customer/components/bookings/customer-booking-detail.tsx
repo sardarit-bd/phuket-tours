@@ -26,6 +26,7 @@ import {
   Building,
 } from "lucide-react";
 import { CustomerOmisePaymentButton } from "../payments/customer-omise-payment-button";
+import { OrderReceivedInstructionsSection } from "@/features/checkout/components/order-received-instructions-section";
 import { formatPrice } from "@/lib/utils";
 
 function formatDate(dateStr?: string | null): string {
@@ -643,7 +644,9 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
                 <span>SSL Secured Transaction • Authenticated Phuket Travel Platform</span>
               </div>
 
-              {isPayable && (
+              {isPayable &&
+                ((booking as { paymentMethod?: string }).paymentMethod ||
+                  booking.payments?.[0]?.method) === "OMISE" && (
                 <div className="w-full sm:w-auto">
                   <CustomerOmisePaymentButton
                     bookingId={booking.id}

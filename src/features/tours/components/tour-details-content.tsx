@@ -4,7 +4,11 @@ import * as React from "react";
 import { Compass, Calendar, Clock, MapPin, Car, ShieldCheck, Check } from "lucide-react";
 import type { Tour, TourItineraryItem, TourTimeSlotItem, TourPickupZoneItem } from "@/features/tours/types/tour";
 import { formatPrice } from "@/lib/utils";
-import { formatDepartureTime, formatSessionName } from "@/features/tours/utils/format-session-time";
+import {
+  formatDepartureTime,
+  formatSessionName,
+  convertPhuketTimeToUtc,
+} from "@/features/tours/utils/format-session-time";
 
 /**
  * Tour Details tab:
@@ -33,6 +37,9 @@ export function TourDetailsTabsContent({ tour }: { tour: Tour }) {
         <PickupZonesSection
           pickupZones={tour.pickupZones!}
           currency={tour.price.currency || "THB"}
+          showGlobalTime={Boolean(
+            (tour.metadata as { showGlobalTime?: boolean } | null | undefined)?.showGlobalTime
+          )}
         />
       )}
 
@@ -271,9 +278,11 @@ function DepartureSessionsSection({ timeSlots }: { timeSlots: TourTimeSlotItem[]
 function PickupZonesSection({
   pickupZones,
   currency,
+  showGlobalTime = false,
 }: {
   pickupZones: TourPickupZoneItem[];
   currency: string;
+  showGlobalTime?: boolean;
 }) {
   const freeZones = pickupZones.filter((z) => z.surchargeAmount === 0);
   const paidZones = pickupZones.filter((z) => z.surchargeAmount > 0);
@@ -294,19 +303,69 @@ function PickupZonesSection({
     const afternoon = formatDepartureTime(zone.afternoonPickupTime);
     if (!morning && !afternoon) return null;
 
+    if (!showGlobalTime) {
+      return (
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[#EEF2F3] pt-2 text-xs text-[#5C6C6E]">
+          {morning && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="text-[#74818A]">Morning:</span>
+              <span className="font-semibold tabular-nums text-[#18282A]">{morning}</span>
+            </span>
+          )}
+          {afternoon && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="text-[#74818A]">Afternoon:</span>
+              <span className="font-semibold tabular-nums text-[#18282A]">{afternoon}</span>
+            </span>
+          )}
+        </div>
+      );
+    }
+
+    const morningDual = convertPhuketTimeToUtc(zone.morningPickupTime);
+    const afternoonDual = convertPhuketTimeToUtc(zone.afternoonPickupTime);
+
     return (
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[#EEF2F3] pt-2 text-xs text-[#5C6C6E]">
+      <div className="mt-2.5 grid grid-cols-1 gap-2 border-t border-[#EEF2F3] pt-2 text-xs text-[#5C6C6E] sm:grid-cols-2">
         {morning && (
-          <span className="inline-flex items-center gap-1.5">
-            <span className="text-[#74818A]">Morning:</span>
-            <span className="font-semibold tabular-nums text-[#18282A]">{morning}</span>
-          </span>
+          <div className="space-y-0.5">
+            <div className="font-semibold text-[#18282A]">Morning</div>
+            <div>
+              <span className="text-[#74818A]">Phuket Time: </span>
+              <span className="font-semibold tabular-nums text-[#18282A]">
+                {morningDual?.phuketTime || morning}
+              </span>
+            </div>
+            {morningDual && (
+              <div className="text-[11px] text-[#74818A]">
+                Global Time (UTC):{" "}
+                <span className="font-medium tabular-nums text-[#484848]">
+                  {morningDual.utcTime}
+                  {morningDual.isPreviousDay ? " (prev day)" : ""}
+                </span>
+              </div>
+            )}
+          </div>
         )}
         {afternoon && (
-          <span className="inline-flex items-center gap-1.5">
-            <span className="text-[#74818A]">Afternoon:</span>
-            <span className="font-semibold tabular-nums text-[#18282A]">{afternoon}</span>
-          </span>
+          <div className="space-y-0.5">
+            <div className="font-semibold text-[#18282A]">Afternoon</div>
+            <div>
+              <span className="text-[#74818A]">Phuket Time: </span>
+              <span className="font-semibold tabular-nums text-[#18282A]">
+                {afternoonDual?.phuketTime || afternoon}
+              </span>
+            </div>
+            {afternoonDual && (
+              <div className="text-[11px] text-[#74818A]">
+                Global Time (UTC):{" "}
+                <span className="font-medium tabular-nums text-[#484848]">
+                  {afternoonDual.utcTime}
+                  {afternoonDual.isPreviousDay ? " (prev day)" : ""}
+                </span>
+              </div>
+            )}
+          </div>
         )}
       </div>
     );
