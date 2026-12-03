@@ -21,9 +21,65 @@ import {
 export function TourDetailsTabsContent({ tour }: { tour: Tour }) {
   const hasTimeSlots = tour.timeSlots && tour.timeSlots.length > 0;
   const hasPickupZones = tour.pickupZones && tour.pickupZones.length > 0;
+  const atvPickupSchedule = (
+    tour.metadata as {
+      atvPickupSchedule?: {
+        sessions?: Array<{
+          area: string;
+          firstPickup?: string;
+          secondPickup?: string;
+          thirdPickup?: string;
+        }>;
+        transferGroups?: Array<{
+          id?: string;
+          label?: string;
+          areas?: string[];
+          chargeLabel?: string;
+        }>;
+      };
+      buggyPickupSchedule?: {
+        sessions?: Array<{
+          area: string;
+          firstPickup?: string;
+          secondPickup?: string;
+          thirdPickup?: string;
+        }>;
+        transferGroups?: Array<{
+          id?: string;
+          label?: string;
+          areas?: string[];
+          chargeLabel?: string;
+        }>;
+      };
+      showGlobalTime?: boolean;
+    } | null | undefined
+  )?.atvPickupSchedule ||
+  (
+    tour.metadata as {
+      buggyPickupSchedule?: {
+        sessions?: Array<{
+          area: string;
+          firstPickup?: string;
+          secondPickup?: string;
+          thirdPickup?: string;
+        }>;
+        transferGroups?: Array<{
+          id?: string;
+          label?: string;
+          areas?: string[];
+          chargeLabel?: string;
+        }>;
+      };
+    } | null | undefined
+  )?.buggyPickupSchedule;
+  const hasAtvPickup = Boolean(
+    atvPickupSchedule &&
+      ((atvPickupSchedule.sessions && atvPickupSchedule.sessions.length > 0) ||
+        (atvPickupSchedule.transferGroups && atvPickupSchedule.transferGroups.length > 0))
+  );
   const hasSchedule = tour.scheduleDetails;
 
-  if (!hasTimeSlots && !hasPickupZones && !hasSchedule) {
+  if (!hasTimeSlots && !hasPickupZones && !hasAtvPickup && !hasSchedule) {
     return null;
   }
 
@@ -41,6 +97,91 @@ export function TourDetailsTabsContent({ tour }: { tour: Tour }) {
             (tour.metadata as { showGlobalTime?: boolean } | null | undefined)?.showGlobalTime
           )}
         />
+      )}
+
+      {/* 2b. ATV / Buggy Pickup Schedule by Area & Transfer Tiers */}
+      {hasAtvPickup && atvPickupSchedule && (
+        <section data-testid="atv-pickup-schedule-section" className="space-y-6">
+          {atvPickupSchedule.sessions && atvPickupSchedule.sessions.length > 0 && (
+            <div className="space-y-3">
+              <h2 className="flex items-center gap-2 font-outfit text-lg font-bold text-[#18282A]">
+                <Clock className="h-4 w-4 text-[#176779]" />
+                Pickup Schedule by Area
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {atvPickupSchedule.sessions.map((session, idx) => {
+                  const times = [
+                    { label: "First Pickup", val: session.firstPickup },
+                    { label: "Second Pickup", val: session.secondPickup },
+                    { label: "Third Pickup", val: session.thirdPickup },
+                  ].filter((t) => Boolean(t.val?.trim()));
+                  const showGlobalTime = Boolean(
+                    (tour.metadata as { showGlobalTime?: boolean } | null | undefined)
+                      ?.showGlobalTime
+                  );
+                  return (
+                    <div
+                      key={`${session.area}-${idx}`}
+                      className="rounded-xl border border-[#E5EAED] bg-white p-4 space-y-2"
+                    >
+                      <div className="text-sm font-bold text-[#18282A]">{session.area}</div>
+                      <div className="space-y-1.5 text-xs text-[#5C6C6E]">
+                        {times.map((t) => {
+                          const formatted = formatDepartureTime(t.val);
+                          const dual = showGlobalTime ? convertPhuketTimeToUtc(t.val) : null;
+                          return (
+                            <div key={t.label}>
+                              <span className="text-[#74818A]">{t.label}: </span>
+                              <span className="font-semibold tabular-nums text-[#18282A]">
+                                {dual?.phuketTime || formatted}
+                              </span>
+                              {dual && (
+                                <div className="text-[11px] text-[#74818A]">
+                                  Global Time (UTC): {dual.utcTime}
+                                  {dual.isPreviousDay ? " (prev day)" : ""}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {atvPickupSchedule.transferGroups && atvPickupSchedule.transferGroups.length > 0 && (
+            <div className="space-y-3">
+              <h2 className="flex items-center gap-2 font-outfit text-lg font-bold text-[#18282A]">
+                <Car className="h-4 w-4 text-[#176779]" />
+                Transfer Information
+              </h2>
+              <div className="space-y-2">
+                {atvPickupSchedule.transferGroups.map((group, idx) => (
+                  <div
+                    key={group.id || idx}
+                    className="rounded-xl border border-[#E5EAED] bg-white p-3.5 text-xs flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <div>
+                      <span className="font-bold text-[#18282A]">
+                        {group.chargeLabel || group.label}
+                      </span>
+                      {group.areas && group.areas.length > 0 && (
+                        <span className="text-[#5C6C6E]"> — {group.areas.join(", ")}</span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-[#74818A]">
+                Additional transfer charges are payable on the day of the tour. Please confirm your
+                applicable transfer fee before booking.
+              </p>
+            </div>
+          )}
+        </section>
       )}
 
       {/* 3. Availability & General Operating Schedule */}
