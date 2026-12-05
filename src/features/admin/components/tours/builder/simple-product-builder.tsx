@@ -865,7 +865,24 @@ export function SimpleProductBuilder({
     }
   };
 
-  const activeStepIndex = STEPS.findIndex((s) => s.id === activeStep);
+  const visibleSteps = React.useMemo(
+    () =>
+      effectivePackageType === "ATV"
+        ? STEPS.filter((s) => s.id !== "models")
+        : [...STEPS],
+    [effectivePackageType]
+  );
+
+  React.useEffect(() => {
+    if (effectivePackageType === "ATV" && activeStep === "models") {
+      setActiveStep("pricing");
+    }
+  }, [effectivePackageType, activeStep, setActiveStep]);
+
+  const activeStepIndex = Math.max(
+    0,
+    visibleSteps.findIndex((s) => s.id === activeStep)
+  );
   const liveStatus = (serviceResponse?.data as { status?: string } | undefined)?.status;
   const publishValidation = React.useMemo(
     () => getPublishValidation(draft, effectivePackageType),
@@ -1051,7 +1068,7 @@ export function SimpleProductBuilder({
               aria-label="Package Creator Steps"
               className="flex gap-1.5 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible"
             >
-              {STEPS.map((step) => {
+              {visibleSteps.map((step, idx) => {
                 const isActive = activeStep === step.id;
                 const hasError =
                   step.id !== "preview" &&
@@ -1077,7 +1094,7 @@ export function SimpleProductBuilder({
                             : "bg-[#F1F5F9] text-[#74818A]"
                         }`}
                       >
-                        {step.number}
+                        {idx + 1}
                       </span>
                       <span className="truncate">
                         {step.id === "models" && effectivePackageType === "ATV"
@@ -1130,7 +1147,7 @@ export function SimpleProductBuilder({
                     onChange={(itineraryContent) => updateDraft({ itineraryContent })}
                   />
                 )}
-                {activeStep === "models" && (
+                {activeStep === "models" && effectivePackageType !== "ATV" && (
                   effectivePackageType === "SIREY_ELEPHANTS" ? (
                     <SireyProgramsSection
                       config={draft.sireyElephantsConfig}
@@ -1296,7 +1313,7 @@ export function SimpleProductBuilder({
                     type="button"
                     variant="outline"
                     disabled={activeStepIndex <= 0}
-                    onClick={() => setActiveStep(STEPS[activeStepIndex - 1].id)}
+                    onClick={() => setActiveStep(visibleSteps[activeStepIndex - 1].id)}
                     className="inline-flex items-center gap-1.5 rounded-xl border-[#E5EAED] px-4 py-2 text-xs font-semibold text-[#475569] disabled:opacity-40 cursor-pointer"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
@@ -1304,13 +1321,13 @@ export function SimpleProductBuilder({
                   </Button>
 
                   <span className="text-xs font-medium text-[#74818A]">
-                    Step {activeStepIndex + 1} of {STEPS.length}
+                    Step {activeStepIndex + 1} of {visibleSteps.length}
                   </span>
 
-                  {activeStepIndex < STEPS.length - 1 ? (
+                  {activeStepIndex < visibleSteps.length - 1 ? (
                     <Button
                       type="button"
-                      onClick={() => setActiveStep(STEPS[activeStepIndex + 1].id)}
+                      onClick={() => setActiveStep(visibleSteps[activeStepIndex + 1].id)}
                       className="inline-flex items-center gap-1.5 rounded-xl bg-[#176779] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125261] cursor-pointer"
                     >
                       <span>Next</span>

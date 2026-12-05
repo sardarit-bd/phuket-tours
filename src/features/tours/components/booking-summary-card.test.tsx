@@ -1,6 +1,6 @@
 import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { BookingSummaryCard } from "./booking-summary-card";
 import { Tour } from "../types/tour";
@@ -206,5 +206,52 @@ describe("BookingSummaryCard", () => {
     expect(screen.queryByText(/4 Hours/)).toBeNull();
     expect(screen.queryByText(/240/)).toBeNull();
     expect(screen.getByText(/Max 200 kg/)).toBeInTheDocument();
+  });
+
+  it("hides duplicate top price block and static duration for ATV tours, renders interactive duration options, and passes selected durationOptionId in Book Now href", () => {
+    const tour = makeTour({
+      id: "d70efa24-6ac8-4078-b5bd-828aff43248a",
+      title: "ATV",
+      editorType: "ATV",
+      duration: "1 Hour",
+      pricingType: "PER_PACKAGE",
+      price: { amount: 1200, currency: "THB", hasPrice: true },
+      metadata: {
+        editorType: "ATV",
+        atvPricingConfig: {
+          atvCharterPrice: 1800,
+          adultPrice: 1300,
+          childPrice: 1100,
+          durationOptions: [
+            { id: "atv-duration-30m", durationValue: 30, durationUnit: "MINUTES", label: "30 Minutes", driverPrice: 1200, passengerPrice: 900, routeDescription: "Sea View + Jungle", isActive: true },
+            { id: "atv-duration-60m", durationValue: 60, durationUnit: "MINUTES", label: "60 Minutes", driverPrice: 1800, passengerPrice: 1300, routeDescription: "Big Buddha + Sea View + Jungle", isActive: true },
+            { id: "atv-duration-90m", durationValue: 1.5, durationUnit: "HOURS", label: "1.5 Hours", driverPrice: 2200, passengerPrice: 1600, routeDescription: "Big Buddha + Sea View + Jungle", isActive: true },
+            { id: "atv-duration-120m", durationValue: 2, durationUnit: "HOURS", label: "2 Hours", driverPrice: 2500, passengerPrice: 2200, routeDescription: "Big Buddha + Sea View + Jungle", isActive: true },
+          ],
+        },
+      },
+    });
+
+    renderWithStore(<BookingSummaryCard tour={tour} />);
+
+    // No duplicate top price block or static 1 Hour duration label
+    expect(screen.queryByTestId("booking-summary-price-block")).toBeNull();
+    expect(screen.queryByTestId("booking-summary-duration")).toBeNull();
+    expect(screen.queryByText(/per ATV/i)).toBeNull();
+    expect(screen.queryByText(/Passenger from/i)).toBeNull();
+
+    // All 4 options visible and first option selected by default
+    expect(screen.getByTestId("atv-summary-option-atv-duration-30m")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("atv-summary-option-atv-duration-60m")).toBeInTheDocument();
+    expect(screen.getByTestId("atv-summary-option-atv-duration-90m")).toBeInTheDocument();
+    expect(screen.getByTestId("atv-summary-option-atv-duration-120m")).toBeInTheDocument();
+
+    const bookNow = screen.getByTestId("booking-summary-book-now");
+    expect(decodeURIComponent(bookNow.getAttribute("href") || "")).toContain("durationOptionId=atv-duration-30m");
+
+    // Selecting 60 Minutes updates highlight and Book Now href
+    fireEvent.click(screen.getByTestId("atv-summary-option-atv-duration-60m"));
+    expect(screen.getByTestId("atv-summary-option-atv-duration-60m")).toHaveAttribute("aria-pressed", "true");
+    expect(decodeURIComponent(bookNow.getAttribute("href") || "")).toContain("durationOptionId=atv-duration-60m");
   });
 });

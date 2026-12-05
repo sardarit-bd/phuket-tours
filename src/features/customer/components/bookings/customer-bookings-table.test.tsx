@@ -218,7 +218,7 @@ describe("CustomerBookingsTable", () => {
     const snapshots = screen.getAllByTestId("customer-booking-atv-snapshot");
     expect(snapshots).toHaveLength(1);
     expect(snapshots[0].textContent).toContain("60 Minutes");
-    expect(snapshots[0].textContent).toContain("1 Driver");
+    expect(snapshots[0].textContent).toContain("1 Rider");
     expect(snapshots[0].textContent).toContain("1 Passenger");
   });
 });

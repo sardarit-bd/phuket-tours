@@ -270,6 +270,10 @@ export function CustomerBookingsTable() {
                           metadata?: {
                             atvPricingSnapshot?: {
                               durationLabel?: string;
+                              riderQuantity?: number;
+                              riderUnitPrice?: number;
+                              passengerQuantity?: number;
+                              passengerUnitPrice?: number;
                               atvQuantity?: number;
                               atvCharterPrice?: number;
                               adultQuantity?: number;
@@ -282,14 +286,19 @@ export function CustomerBookingsTable() {
                         }).metadata?.atvPricingSnapshot;
                         if (!atvSnap) return null;
                         const curr = atvSnap.currency || booking.currency || "THB";
-                        const passengerQty = (atvSnap.adultQuantity ?? 0) + (atvSnap.childQuantity ?? 0);
-                        const passengerPrice = atvSnap.adultPrice ?? atvSnap.childPrice ?? 0;
+                        const riderQty = atvSnap.riderQuantity ?? atvSnap.atvQuantity ?? 0;
+                        const riderPrice = atvSnap.riderUnitPrice ?? atvSnap.atvCharterPrice ?? 0;
+                        const passengerQty =
+                          atvSnap.passengerQuantity ??
+                          ((atvSnap.adultQuantity ?? 0) + (atvSnap.childQuantity ?? 0));
+                        const passengerPrice =
+                          atvSnap.passengerUnitPrice ?? atvSnap.adultPrice ?? atvSnap.childPrice ?? 0;
                         return (
                           <div className="mt-1 text-[10px] text-[#176779] font-medium" data-testid="customer-booking-atv-snapshot">
                             {atvSnap.durationLabel ? <span>{atvSnap.durationLabel} · </span> : null}
                             <span>
-                              {atvSnap.atvQuantity ?? 0} Driver × {formatPrice(atvSnap.atvCharterPrice ?? 0, curr)}
-                              {passengerQty > 0 ? ` · ${passengerQty} Passenger × ${formatPrice(passengerPrice, curr)}` : ""}
+                              {riderQty} Rider{riderQty === 1 ? "" : "s"} × {formatPrice(riderPrice, curr)}
+                              {passengerQty > 0 ? ` · ${passengerQty} Passenger${passengerQty === 1 ? "" : "s"} × ${formatPrice(passengerPrice, curr)}` : ""}
                             </span>
                           </div>
                         );

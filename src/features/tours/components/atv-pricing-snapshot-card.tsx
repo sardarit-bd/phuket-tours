@@ -10,6 +10,12 @@ export interface AtvPricingSnapshotData {
   adultPrice?: number;
   childQuantity?: number;
   childPrice?: number;
+  riderQuantity?: number;
+  riderUnitPrice?: number;
+  riderSubtotal?: number;
+  passengerQuantity?: number;
+  passengerUnitPrice?: number;
+  passengerSubtotal?: number;
   subtotal?: number;
   durationOptionId?: string;
   durationLabel?: string;
@@ -26,6 +32,11 @@ export function AtvPricingSnapshotCard({
   if (!snapshot) return null;
 
   const currency = snapshot.currency || fallbackCurrency;
+  const isDurationBased = Boolean(snapshot.durationOptionId || snapshot.riderQuantity !== undefined);
+  const riderQty = snapshot.riderQuantity ?? snapshot.atvQuantity;
+  const riderPrice = snapshot.riderUnitPrice ?? snapshot.atvCharterPrice ?? 0;
+  const passengerQty = snapshot.passengerQuantity ?? snapshot.adultQuantity ?? 0;
+  const passengerPrice = snapshot.passengerUnitPrice ?? snapshot.adultPrice ?? 0;
 
   return (
     <div
@@ -42,19 +53,19 @@ export function AtvPricingSnapshotCard({
         <div className="text-[#484848]">Route: {snapshot.routeDescription}</div>
       )}
       <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 pt-1">
-        {typeof snapshot.atvQuantity === "number" && (
+        {typeof riderQty === "number" && (
           <div>
-            Drivers / ATV Units: <strong>{snapshot.atvQuantity}</strong> × {currency}{" "}
-            {Number(snapshot.atvCharterPrice ?? 0).toLocaleString()}
+            {isDurationBased ? "Riders" : "Drivers / ATV Units"}: <strong>{riderQty}</strong> × {currency}{" "}
+            {Number(riderPrice).toLocaleString()}
           </div>
         )}
-        {typeof snapshot.adultQuantity === "number" && snapshot.adultQuantity > 0 && (
+        {passengerQty > 0 && (
           <div>
-            Passengers (Adult): <strong>{snapshot.adultQuantity}</strong> × {currency}{" "}
-            {Number(snapshot.adultPrice ?? 0).toLocaleString()}
+            {isDurationBased ? "Passengers" : "Passengers (Adult)"}: <strong>{passengerQty}</strong> × {currency}{" "}
+            {Number(passengerPrice).toLocaleString()}
           </div>
         )}
-        {typeof snapshot.childQuantity === "number" && snapshot.childQuantity > 0 && (
+        {!isDurationBased && typeof snapshot.childQuantity === "number" && snapshot.childQuantity > 0 && (
           <div>
             Passengers (Child): <strong>{snapshot.childQuantity}</strong> × {currency}{" "}
             {Number(snapshot.childPrice ?? 0).toLocaleString()}
