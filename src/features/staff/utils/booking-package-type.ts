@@ -27,12 +27,14 @@ export function resolveBookingPackageType(
   const bkgMeta = (booking?.metadata || {}) as Record<string, unknown>;
   const editorType = String(svcMeta.editorType || "").trim().toUpperCase();
 
-  if (editorType === "AQUATHRILL") return "AQUATHRILL";
-  if (editorType === "JETSKI") return "JETSKI";
+  if (editorType === "AQUATHRILL" || bkgMeta.aquaThrillSnapshot) return "AQUATHRILL";
   if (editorType === "ATV" || bkgMeta.atvPricingSnapshot) return "ATV";
   if (editorType === "BUGGY" || bkgMeta.buggyPricingSnapshot) return "BUGGY";
-  if (editorType === "SIREY_ELEPHANTS") return "SIREY_ELEPHANTS";
-  if (editorType === "TOUR_PACKAGE" || editorType === "STANDARD") return "TOUR_PACKAGE";
+  if (editorType === "SIREY_ELEPHANTS" || bkgMeta.sireyElephantsSnapshot) return "SIREY_ELEPHANTS";
+  if (editorType === "JETSKI") return "JETSKI";
+  if (editorType === "TOUR_PACKAGE" || editorType === "STANDARD" || bkgMeta.tourPackageSnapshot) {
+    return "TOUR_PACKAGE";
+  }
 
   // Legacy fallback using operator/provider metadata (never title alone)
   const operator = String(svcMeta.operator || booking?.service?.providerName || "").toUpperCase();
