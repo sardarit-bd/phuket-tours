@@ -776,7 +776,14 @@ export function AmendBookingDialog({
             }
           : {}),
         ...(isJetskiTour || isAtvBooking || isBuggyBooking ? { packageQuantity } : {}),
-        ...(isAtvBooking && atvDurationOptionId ? { durationOptionId: atvDurationOptionId } : {}),
+        ...(isAtvBooking && atvDurationOptionId
+          ? {
+              durationOptionId: atvDurationOptionId,
+              riderQuantity: packageQuantity,
+              passengerQuantity: adults,
+              children: 0,
+            }
+          : {}),
         ...(isBuggyBooking ? { riders: buggyRiders, passengers: adults } : {}),
         ...(isSireyElephants ? { includePhotography } : {}),
         ...(isTourPackageBooking ? { includeLanguageGuide, isPrivateTransfer } : {}),
@@ -1385,7 +1392,7 @@ export function AmendBookingDialog({
                         `${opt.durationValue} ${opt.durationUnit === "HOURS" ? (opt.durationValue === 1 ? "Hour" : "Hours") : "Minutes"}`;
                       return (
                         <option key={opt.id} value={opt.id}>
-                          {label} — Driver ฿{Number(opt.driverPrice).toLocaleString()} / Passenger ฿{Number(opt.passengerPrice).toLocaleString()}
+                          {label} — Rider ฿{Number(opt.driverPrice).toLocaleString()} / Passenger ฿{Number(opt.passengerPrice).toLocaleString()}
                         </option>
                       );
                     })}
@@ -1399,12 +1406,46 @@ export function AmendBookingDialog({
                         Route: <strong>{selectedAtvDuration.routeDescription || "Standard"}</strong>
                       </span>
                       <span>
-                        Driver: ฿{Number(selectedAtvDuration.driverPrice).toLocaleString()} · Passenger: ฿{Number(selectedAtvDuration.passengerPrice).toLocaleString()} · Est. Total: <strong>฿{((packageQuantity * Number(selectedAtvDuration.driverPrice)) + ((adults + children) * Number(selectedAtvDuration.passengerPrice))).toLocaleString()}</strong>
+                        Rider: ฿{Number(selectedAtvDuration.driverPrice).toLocaleString()} · Passenger: ฿{Number(selectedAtvDuration.passengerPrice).toLocaleString()} · Est. Total: <strong>฿{((packageQuantity * Number(selectedAtvDuration.driverPrice)) + (adults * Number(selectedAtvDuration.passengerPrice))).toLocaleString()}</strong>
                       </span>
                     </div>
                   )}
                 </div>
               )}
+              {atvDurationOptions.length > 0 ? (
+                <>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="text-[11px] font-semibold text-[#74818A] uppercase tracking-wider block">
+                      Riders &amp; Passengers (Max {packageQuantity * 2} passengers for {packageQuantity} Rider
+                      {packageQuantity > 1 ? "s" : ""})
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <PassengerCounter
+                      label="Rider Quantity"
+                      sublabel="At least 1 Rider"
+                      value={packageQuantity}
+                      min={1}
+                      max={20}
+                      onChange={setPackageQuantity}
+                      testIdPrefix="amend-atv-rider"
+                    />
+                    <PassengerCounter
+                      label="Passenger Quantity"
+                      sublabel="0 or more"
+                      value={adults}
+                      min={0}
+                      max={packageQuantity * 2}
+                      onChange={(next) => {
+                        setAdults(next);
+                        setChildren(0);
+                      }}
+                      testIdPrefix="amend-atv-passenger"
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
               <div className="flex items-center justify-between mb-2">
                 <label className="text-[11px] font-semibold text-[#74818A] uppercase tracking-wider block">
                   ATV Quantity &amp; Guests (Max {packageQuantity * 2} pax across {packageQuantity} ATV
@@ -1440,6 +1481,8 @@ export function AmendBookingDialog({
                   testIdPrefix="amend-atv-children"
                 />
               </div>
+                </>
+              )}
               {adults + children > packageQuantity * 2 && (
                 <p className="text-[10px] text-rose-600 mt-1.5 font-medium">
                   Total guests ({adults + children}) exceed maximum {packageQuantity * 2} passengers for {packageQuantity} ATV(s).

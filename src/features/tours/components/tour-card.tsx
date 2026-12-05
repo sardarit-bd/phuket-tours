@@ -74,7 +74,11 @@ export function TourCard({
             atvPricingConfig?: {
               durationOptions?: Array<{
                 id: string;
+                durationValue: number;
+                durationUnit: "MINUTES" | "HOURS";
+                label?: string;
                 driverPrice: number;
+                passengerPrice: number;
                 isActive: boolean;
               }>;
             };
@@ -84,9 +88,34 @@ export function TourCard({
     return Array.isArray(raw) ? raw.filter((o) => o.isActive) : [];
   }, [tour.metadata]);
 
-  const lowestAtvDriverPrice = React.useMemo(() => {
+  const lowestAtvDriverOption = React.useMemo(() => {
+    const valid = activeAtvDurations.filter(
+      (o) => Number.isFinite(Number(o.driverPrice)) && Number(o.driverPrice) > 0
+    );
+    if (valid.length === 0) return null;
+    return valid.reduce((min, cur) =>
+      Number(cur.driverPrice) < Number(min.driverPrice) ? cur : min
+    );
+  }, [activeAtvDurations]);
+
+  const lowestAtvDriverPrice = lowestAtvDriverOption
+    ? Number(lowestAtvDriverOption.driverPrice)
+    : null;
+
+  const lowestAtvDriverDurationLabel = lowestAtvDriverOption
+    ? lowestAtvDriverOption.label ||
+      `${lowestAtvDriverOption.durationValue} ${
+        lowestAtvDriverOption.durationUnit === "HOURS"
+          ? lowestAtvDriverOption.durationValue === 1
+            ? "Hour"
+            : "Hours"
+          : "Minutes"
+      }`
+    : null;
+
+  const lowestAtvPassengerPrice = React.useMemo(() => {
     const prices = activeAtvDurations
-      .map((o) => Number(o.driverPrice))
+      .map((o) => Number(o.passengerPrice))
       .filter((p) => Number.isFinite(p) && p > 0);
     return prices.length > 0 ? Math.min(...prices) : null;
   }, [activeAtvDurations]);
@@ -234,6 +263,22 @@ export function TourCard({
                 <span className="block text-lg sm:text-[21px] font-bold text-primary leading-tight">
                   {priceDisplay}
                 </span>
+                {lowestAtvDriverDurationLabel && (
+                  <span
+                    data-testid="tour-card-atv-driver-meta"
+                    className="block text-[11px] font-medium text-[#484848]"
+                  >
+                    Driver · {lowestAtvDriverDurationLabel}
+                  </span>
+                )}
+                {lowestAtvPassengerPrice !== null && (
+                  <span
+                    data-testid="tour-card-atv-passenger-meta"
+                    className="block text-[11px] text-[#74818A]"
+                  >
+                    Passenger from {formatCurrencyAmount(lowestAtvPassengerPrice)}
+                  </span>
+                )}
                 {activeAtvDurations.length > 1 && (
                   <span
                     data-testid="tour-card-atv-durations-badge"

@@ -45,28 +45,44 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
     price.originalAmount > price.amount &&
     price.amount > 0;
 
-  const activeAtvDurationPrices = (
-    (
-      tour.metadata as
-        | {
-            atvPricingConfig?: {
-              durationOptions?: Array<{ driverPrice: number; isActive: boolean }>;
-            };
-          }
-        | undefined
-    )?.atvPricingConfig?.durationOptions || []
-  )
-    .filter((o) => o.isActive)
-    .map((o) => Number(o.driverPrice))
-    .filter((p) => Number.isFinite(p) && p > 0);
-  const lowestAtvDriverPrice =
-    activeAtvDurationPrices.length > 0 ? Math.min(...activeAtvDurationPrices) : null;
+  const activeAtvDurationOptions = React.useMemo(
+    () =>
+      (
+        (
+          tour.metadata as
+            | {
+                atvPricingConfig?: {
+                  durationOptions?: Array<{
+                    id: string;
+                    durationValue: number;
+                    durationUnit: "MINUTES" | "HOURS";
+                    label?: string;
+                    driverPrice: number;
+                    passengerPrice: number;
+                    routeDescription?: string;
+                    isActive: boolean;
+                  }>;
+                };
+              }
+            | undefined
+        )?.atvPricingConfig?.durationOptions || []
+      ).filter((o) => o.isActive),
+    [tour.metadata]
+  );
+  const hasAtvDurationOptions = activeAtvDurationOptions.length > 0;
+  const [selectedAtvDurationId, setSelectedAtvDurationId] = React.useState<string>(
+    () => activeAtvDurationOptions[0]?.id || ""
+  );
+  const effectiveAtvDurationId = React.useMemo(() => {
+    if (!hasAtvDurationOptions) return "";
+    return activeAtvDurationOptions.some((o) => o.id === selectedAtvDurationId)
+      ? selectedAtvDurationId
+      : activeAtvDurationOptions[0].id;
+  }, [hasAtvDurationOptions, activeAtvDurationOptions, selectedAtvDurationId]);
 
   // Starting price display.
   let priceValue: string;
-  if (lowestAtvDriverPrice !== null) {
-    priceValue = formatCurrency(lowestAtvDriverPrice);
-  } else if (!hasPrice) {
+  if (!hasPrice) {
     priceValue = "";
   } else if (isFree) {
     priceValue = "Free";
@@ -77,7 +93,7 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
     priceValue = formatCurrency(price.amount);
   }
 
-  const primaryLabel = lowestAtvDriverPrice !== null ? priceValue : hasPrice ? (isFree ? "Free" : priceValue) : "";
+  const primaryLabel = hasPrice ? (isFree ? "Free" : priceValue) : "";
 
   // Check if tour is package/charter pricing
   const isPackageTour = tour.pricingType === "PER_PACKAGE" || (tour.packages && tour.packages.length > 0);
@@ -99,49 +115,105 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
   const tiers = tour.pricingTiers ?? [];
   const packages = tour.packages ?? [];
 
+  const checkoutBasePath = `/checkout?tourId=${encodeURIComponent(tour.id)}${
+    hasAtvDurationOptions && effectiveAtvDurationId
+      ? `&durationOptionId=${encodeURIComponent(effectiveAtvDurationId)}`
+      : ""
+  }`;
+
   return (
     <div className="rounded-2xl border border-[#E5EAED] bg-white p-5 shadow-2xs">
-      {/* Price block */}
-      <div>
-        <div className="flex items-baseline gap-2">
+      {/* Price block (hidden for duration-based ATV so ATV Duration Options is the single pricing display) */}
+      {!hasAtvDurationOptions && (
+        <div data-testid="booking-summary-price-block">
+          <div className="flex items-baseline gap-2">
+            {hasDiscount && (
+              <span className="text-sm text-[#8A9A9C] line-through">
+                {formatCurrency(price.originalAmount!)}
+              </span>
+            )}
+            {hasPrice ? (
+              <>
+                <span className="text-2xl font-bold text-primary leading-tight">
+                  {priceValue}
+                </span>
+                <span className="text-xs font-medium text-[#8A9A9C]">
+                  {priceUnitLabel}
+                </span>
+              </>
+            ) : (
+              <span className="text-sm font-medium text-[#8A9A9C]">
+                Contact for pricing
+              </span>
+            )}
+          </div>
           {hasDiscount && (
-            <span className="text-sm text-[#8A9A9C] line-through">
-              {formatCurrency(price.originalAmount!)}
-            </span>
-          )}
-          {hasPrice ? (
-            <>
-              <span className="text-2xl font-bold text-primary leading-tight">
-                {priceValue}
-              </span>
-              <span className="text-xs font-medium text-[#8A9A9C]">
-                {priceUnitLabel}
-              </span>
-            </>
-          ) : (
-            <span className="text-sm font-medium text-[#8A9A9C]">
-              Contact for pricing
-            </span>
+            <p className="mt-0.5 text-[11px] font-semibold text-[#0E7A67]">
+              Save {formatCurrency(price.originalAmount! - price.amount)}
+            </p>
           )}
         </div>
-        {hasDiscount && (
-          <p className="mt-0.5 text-[11px] font-semibold text-[#0E7A67]">
-            Save {formatCurrency(price.originalAmount! - price.amount)}
-          </p>
-        )}
-      </div>
+      )}
+
+      {/* Interactive ATV Duration Options (single pricing display for ATV) */}
+      {hasAtvDurationOptions && (
+        <div data-testid="atv-summary-duration-options">
+          <div className="mb-2.5 flex items-center justify-between">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#74818A] flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5 text-primary" />
+              <span>ATV Duration Options</span>
+            </p>
+            <span className="text-[10px] text-[#74818A]">Driver / Passenger</span>
+          </div>
+          <ul className="space-y-2">
+            {activeAtvDurationOptions.map((opt) => {
+              const isSelected = effectiveAtvDurationId === opt.id;
+              const label =
+                opt.label ||
+                `${opt.durationValue} ${opt.durationUnit === "HOURS" ? (opt.durationValue === 1 ? "Hour" : "Hours") : "Minutes"}`;
+              return (
+                <li key={opt.id}>
+                  <button
+                    type="button"
+                    data-testid={`atv-summary-option-${opt.id}`}
+                    aria-pressed={isSelected}
+                    onClick={() => setSelectedAtvDurationId(opt.id)}
+                    className={`w-full text-left rounded-xl border px-3 py-2.5 transition-all cursor-pointer ${
+                      isSelected
+                        ? "border-[#176779] bg-[#F2F9FA] ring-1 ring-[#176779]/25"
+                        : "border-[#E5EAED] bg-[#F8FAFB] hover:border-[#176779] hover:bg-white"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[#18282A]">{label}</span>
+                      <span className="text-xs font-bold text-[#176779]">
+                        Driver {formatCurrency(opt.driverPrice)}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-[#74818A]">
+                      <span className="truncate">{opt.routeDescription || "ATV Experience"}</span>
+                      <span className="shrink-0">Pass: {formatCurrency(opt.passengerPrice)}</span>
+                    </div>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
 
       {/* CTA */}
       <Link
         href={
           isAuthenticated
-            ? `/checkout?tourId=${encodeURIComponent(tour.id)}`
+            ? checkoutBasePath
             : isValidReferral
-              ? `/checkout?tourId=${encodeURIComponent(tour.id)}${referralCode ? `&ref=${encodeURIComponent(referralCode)}` : ""}`
+              ? `${checkoutBasePath}${referralCode ? `&ref=${encodeURIComponent(referralCode)}` : ""}`
               : isValidating && pendingReferralCode
-                ? `/checkout?tourId=${encodeURIComponent(tour.id)}&ref=${encodeURIComponent(pendingReferralCode)}`
-                : `/sign-in?redirect=${encodeURIComponent(`/checkout?tourId=${encodeURIComponent(tour.id)}`)}`
+                ? `${checkoutBasePath}&ref=${encodeURIComponent(pendingReferralCode)}`
+                : `/sign-in?redirect=${encodeURIComponent(checkoutBasePath)}`
         }
+        data-testid="booking-summary-book-now"
         className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-primary-dark"
       >
         Book Now
@@ -151,7 +223,8 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
       {/* Quick facts */}
       {(() => {
         const isJetskiTour = resolveCanonicalTourType(tour) === "JETSKI";
-        const durationLabel = isJetskiTour ? "" : resolveTourDuration(tour);
+        const durationLabel =
+          isJetskiTour || hasAtvDurationOptions ? "" : resolveTourDuration(tour);
         const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
         const availabilityLabel = tour.scheduleDetails?.isDaily
           ? "Available daily"
@@ -191,70 +264,8 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
         );
       })()}
 
-      {/* Speedboat / Charter / Jet Ski / Elephant / ATV packages list */}
-      {(() => {
-        const atvDurationOptions = (
-          (
-            tour.metadata as
-              | {
-                  atvPricingConfig?: {
-                    durationOptions?: Array<{
-                      id: string;
-                      durationValue: number;
-                      durationUnit: "MINUTES" | "HOURS";
-                      label?: string;
-                      driverPrice: number;
-                      passengerPrice: number;
-                      routeDescription?: string;
-                      isActive: boolean;
-                    }>;
-                  };
-                }
-              | undefined
-          )?.atvPricingConfig?.durationOptions || []
-        ).filter((o) => o.isActive);
-
-        if (atvDurationOptions.length > 0) {
-          return (
-            <div className="mt-5 border-t border-[#EEF2F3] pt-4" data-testid="atv-summary-duration-options">
-              <div className="mb-2 flex items-center justify-between">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[#74818A] flex items-center gap-1.5">
-                  <Clock className="h-3.5 w-3.5 text-primary" />
-                  <span>ATV Duration Options</span>
-                </p>
-                <span className="text-[10px] text-[#74818A]">Driver / Passenger</span>
-              </div>
-              <ul className="space-y-2">
-                {atvDurationOptions.map((opt) => {
-                  const label =
-                    opt.label ||
-                    `${opt.durationValue} ${opt.durationUnit === "HOURS" ? (opt.durationValue === 1 ? "Hour" : "Hours") : "Minutes"}`;
-                  return (
-                    <li key={opt.id}>
-                      <Link
-                        href={`/checkout?tourId=${encodeURIComponent(tour.id)}&durationOptionId=${encodeURIComponent(opt.id)}`}
-                        className="block rounded-xl border border-[#E5EAED] bg-[#F8FAFB] px-3 py-2.5 transition-colors hover:border-[#176779] hover:bg-white"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-[#18282A]">{label}</span>
-                          <span className="text-xs font-bold text-[#176779]">
-                            {formatCurrency(opt.driverPrice)}
-                          </span>
-                        </div>
-                        <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-[#74818A]">
-                          <span className="truncate">{opt.routeDescription || "ATV Experience"}</span>
-                          <span className="shrink-0">Pass: {formatCurrency(opt.passengerPrice)}</span>
-                        </div>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          );
-        }
-
-        if (packages.length === 0) return null;
+      {/* Speedboat / Charter / Jet Ski / Elephant packages list */}
+      {!hasAtvDurationOptions && packages.length > 0 && (() => {
         const canonicalType = resolveCanonicalTourType(tour);
         if (canonicalType === "GENERAL") {
           return null;

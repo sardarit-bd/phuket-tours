@@ -126,7 +126,7 @@ export function TourDetailsTabsContent({ tour }: { tour: Tour }) {
           <section data-testid="atv-duration-options-section" className="space-y-3">
             <h2 className="flex items-center gap-2 font-outfit text-lg font-bold text-[#18282A]">
               <Clock className="h-4 w-4 text-[#176779]" />
-              ATV Duration &amp; Route Options
+              Choose your ATV duration
             </h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {atvDurations.map((opt) => {
@@ -136,11 +136,16 @@ export function TourDetailsTabsContent({ tour }: { tour: Tour }) {
                     opt.durationUnit === "MINUTES" ? "Minutes" : "Hours"
                   }`;
                 return (
-                  <div
+                  <a
                     key={opt.id}
-                    className="rounded-xl border border-[#E5EAED] bg-white p-4 space-y-1.5"
+                    href={`/checkout?tourId=${encodeURIComponent(tour.id)}&durationOptionId=${encodeURIComponent(opt.id)}`}
+                    data-testid={`tour-details-atv-duration-${opt.id}`}
+                    className="block rounded-xl border border-[#E5EAED] bg-white p-4 space-y-1.5 transition-all hover:border-[#176779] hover:shadow-xs"
                   >
-                    <div className="text-sm font-bold text-[#18282A]">{label}</div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-bold text-[#18282A]">{label}</span>
+                      <span className="text-[11px] font-semibold text-[#176779]">Select →</span>
+                    </div>
                     <div className="text-xs text-[#484848]">
                       Driver:{" "}
                       <strong className="text-[#176779]">
@@ -154,7 +159,7 @@ export function TourDetailsTabsContent({ tour }: { tour: Tour }) {
                     {opt.routeDescription && (
                       <div className="text-xs text-[#74818A]">{opt.routeDescription}</div>
                     )}
-                  </div>
+                  </a>
                 );
               })}
             </div>
