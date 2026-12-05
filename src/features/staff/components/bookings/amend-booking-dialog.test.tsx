@@ -462,4 +462,147 @@ describe("AmendBookingDialog Component", () => {
     expect(screen.getByDisplayValue("Kamala Villa")).toBeInTheDocument();
     expect(screen.getByDisplayValue("8")).toBeInTheDocument();
   });
+
+  it("renders ATV Duration & Booking Configuration (without Jet Ski Model or Children), preselects saved duration, updates preview, and submits durationOptionId with Rider & Passenger quantities", async () => {
+    vi.mocked(adminApi.useGetAdminServiceByIdQuery).mockReturnValue({
+      data: {
+        data: {
+          id: "d70efa24-6ac8-4078-b5bd-828aff43248a",
+          name: "ATV",
+          pricingType: "PER_PACKAGE",
+          metadata: {
+            editorType: "ATV",
+            atvPricingConfig: {
+              atvCharterPrice: 1800,
+              adultPrice: 1300,
+              childPrice: 1100,
+              durationOptions: [
+                { id: "atv-duration-30m", durationValue: 30, durationUnit: "MINUTES", label: "30 Minutes", driverPrice: 1200, passengerPrice: 900, routeDescription: "Sea View + Jungle", isActive: true },
+                { id: "atv-duration-60m", durationValue: 60, durationUnit: "MINUTES", label: "60 Minutes", driverPrice: 1800, passengerPrice: 1300, routeDescription: "Big Buddha + Sea View + Jungle", isActive: true },
+                { id: "atv-duration-90m", durationValue: 1.5, durationUnit: "HOURS", label: "1.5 Hours", driverPrice: 2200, passengerPrice: 1600, routeDescription: "Big Buddha + Sea View + Jungle", isActive: true },
+                { id: "atv-duration-120m", durationValue: 2, durationUnit: "HOURS", label: "2 Hours", driverPrice: 2500, passengerPrice: 2200, routeDescription: "Big Buddha + Sea View + Jungle", isActive: true },
+              ],
+            },
+          },
+          packages: [
+            { id: "17e5aeb0-6741-4017-b48b-2812c66a8ffe", name: "ATV", sellingPrice: 1300, durationMinutes: 60, minPax: 1, maxCapacity: 2, isActive: true },
+          ],
+          timeSlots: [],
+          pickupZones: [],
+        },
+      },
+      isLoading: false,
+    } as any);
+
+    const atvBooking: any = {
+      ...MOCK_BOOKING,
+      id: "bkg-atv-1",
+      serviceId: "d70efa24-6ac8-4078-b5bd-828aff43248a",
+      packageId: "17e5aeb0-6741-4017-b48b-2812c66a8ffe",
+      packageQuantity: 1,
+      adults: 1,
+      children: 0,
+      infants: 0,
+      basePrice: 2100,
+      finalPrice: 2100,
+      currency: "THB",
+      service: { id: "d70efa24-6ac8-4078-b5bd-828aff43248a", name: "ATV", type: "TOUR" },
+      metadata: {
+        atvPricingSnapshot: {
+          durationOptionId: "atv-duration-30m",
+          durationLabel: "30 Minutes",
+          routeDescription: "Sea View + Jungle",
+          atvQuantity: 1,
+          atvCharterPrice: 1200,
+          adultQuantity: 1,
+          adultPrice: 900,
+          subtotal: 2100,
+        },
+      },
+    };
+
+    render(
+      <AmendBookingDialog
+        isOpen={true}
+        onClose={mockOnClose}
+        booking={atvBooking}
+        onSuccess={mockOnSuccess}
+      />
+    );
+
+    expect(screen.getByText(/ATV Duration & Booking Configuration/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Jet Ski Model & Safari Package/i)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("amend-atv-children-count")).not.toBeInTheDocument();
+
+    const durationSelect = screen.getByTestId("amend-atv-duration-select") as HTMLSelectElement;
+    expect(durationSelect.value).toBe("atv-duration-30m");
+
+    // Change duration to 60 Minutes (1,800 + 1,300 = 3,100)
+    fireEvent.change(durationSelect, { target: { value: "atv-duration-60m" } });
+    expect(screen.getByTestId("amend-atv-duration-preview")).toHaveTextContent("Big Buddha + Sea View + Jungle");
+    expect(screen.getByTestId("amend-atv-duration-preview")).toHaveTextContent("3,100");
+
+    fireEvent.submit(screen.getByTestId("universal-booking-edit-form"));
+
+    await waitFor(() => {
+      expect(mockAmendStaffBooking).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bookingId: "bkg-atv-1",
+          durationOptionId: "atv-duration-60m",
+          riderQuantity: 1,
+          passengerQuantity: 1,
+          children: 0,
+        })
+      );
+    });
+  });
+
+  it("renders Buggy-specific editor (never Jet Ski Model & Safari Package) for BUGGY bookings", () => {
+    vi.mocked(adminApi.useGetAdminServiceByIdQuery).mockReturnValue({
+      data: {
+        data: {
+          id: "srv-buggy",
+          name: "Phuket Buggy Adventure",
+          pricingType: "PER_PACKAGE",
+          metadata: { editorType: "BUGGY" },
+          packages: [
+            { id: "pkg-buggy-1", name: "2-Seater Buggy", sellingPrice: 2400, durationMinutes: 60, minPax: 1, maxCapacity: 2, isActive: true },
+          ],
+          timeSlots: [],
+          pickupZones: [],
+        },
+      },
+      isLoading: false,
+    } as any);
+
+    const buggyBooking: any = {
+      ...MOCK_BOOKING,
+      id: "bkg-buggy-1",
+      serviceId: "srv-buggy",
+      packageId: "pkg-buggy-1",
+      service: { id: "srv-buggy", name: "Phuket Buggy Adventure", type: "TOUR" },
+      metadata: {
+        buggyPricingSnapshot: {
+          buggyQuantity: 1,
+          riderQuantity: 1,
+          adultPassengerQuantity: 1,
+          childPassengerQuantity: 0,
+        },
+      },
+    };
+
+    render(
+      <AmendBookingDialog
+        isOpen={true}
+        onClose={mockOnClose}
+        booking={buggyBooking}
+        onSuccess={mockOnSuccess}
+      />
+    );
+
+    expect(screen.getByText("Buggy Model & Package")).toBeInTheDocument();
+    expect(screen.getByTestId("amend-buggy-controls")).toBeInTheDocument();
+    expect(screen.queryByText(/Jet Ski Model & Safari Package/i)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("amend-atv-controls")).not.toBeInTheDocument();
+  });
 });

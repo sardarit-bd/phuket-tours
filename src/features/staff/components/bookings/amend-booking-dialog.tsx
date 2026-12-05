@@ -43,6 +43,8 @@ import {
 } from "lucide-react";
 import { parseStaffNotes } from "./staff-booking-details-dialog";
 import { formatReportMoney } from "@/features/admin/utils/format";
+import { AtvBookingEditor } from "./booking-editor/packages/AtvBookingEditor";
+import { extractActiveAtvDurations } from "./booking-editor/mappers";
 
 export interface AmendBookingDialogProps {
   isOpen: boolean;
@@ -188,9 +190,15 @@ export function AmendBookingDialog({
   const [includeLanguageGuide, setIncludeLanguageGuide] = React.useState<boolean>(false);
   const [tourPackagePickupArea, setTourPackagePickupArea] = React.useState<string>("");
 
-  const resolvedPackageType = resolveBookingPackageType(booking as any);
+  const resolvedPackageType = resolveBookingPackageType({
+    service: (fullService as any) ?? (booking as any)?.service,
+    metadata: (booking as any)?.metadata,
+  });
   const isAtvBooking = resolvedPackageType === "ATV";
   const isBuggyBooking = resolvedPackageType === "BUGGY";
+  const isJetskiBooking = resolvedPackageType === "JETSKI";
+  const isAquaThrillBooking = resolvedPackageType === "AQUATHRILL";
+  const isSireyElephantsBooking = resolvedPackageType === "SIREY_ELEPHANTS";
   const tourPackageSnapshot = ((booking as any)?.metadata?.tourPackageSnapshot ??
     null) as TourPackagePricingSnapshot | null;
   const tourPackagePricingConfig = extractTourPackagePricing(
@@ -443,70 +451,28 @@ export function AmendBookingDialog({
   const serviceMeta = (fullService as any)?.metadata || {};
   const editorType = String(serviceMeta.editorType || "").toUpperCase();
 
-  const isExplicitNonElephant = Boolean(
-    editorType === "JETSKI" ||
-      editorType === "ATV" ||
-      editorType === "BUGGY" ||
-      editorType === "AQUATHRILL" ||
-      /jet\s*ski|jetski/i.test(serviceName)
+  // Strict 6-package-type flags derived solely from the authoritative `resolveBookingPackageType` resolver.
+  // No package type may inherit another package type's UI, labels, or pricing logic.
+  const isSireyElephants = isSireyElephantsBooking;
+  const isAtvTour = isAtvBooking;
+  const atvDurationOptions = React.useMemo(
+    () => extractActiveAtvDurations(fullService?.metadata as Record<string, unknown> | undefined),
+    [fullService?.metadata]
   );
-
-  const isSireyElephants = Boolean(
-    !isExplicitNonElephant &&
-      (editorType === "SIREY_ELEPHANTS" ||
-        (fullService?.pricingType === "PER_PERSON" && packages.length > 0) ||
-        /elephant/i.test(serviceName))
-  );
-
-  const isAtvTour = Boolean(
-    !isSireyElephants && (editorType === "ATV" || /\batv\b/i.test(serviceName))
-  );
-  const atvDurationOptions = React.useMemo(() => {
-    const raw = (
-      fullService?.metadata as {
-        atvPricingConfig?: {
-          durationOptions?: Array<{
-            id: string;
-            durationValue: number;
-            durationUnit: "MINUTES" | "HOURS";
-            label?: string;
-            driverPrice: number;
-            passengerPrice: number;
-            routeDescription?: string;
-            isActive: boolean;
-          }>;
-        };
-      }
-    )?.atvPricingConfig?.durationOptions;
-    return Array.isArray(raw) ? raw.filter((o) => o.isActive) : [];
-  }, [fullService?.metadata]);
   const selectedAtvDuration = React.useMemo(
     () => atvDurationOptions.find((o) => o.id === atvDurationOptionId),
     [atvDurationOptions, atvDurationOptionId]
   );
-  const isBuggyTour = Boolean(
-    !isSireyElephants && (editorType === "BUGGY" || /\bbuggy\b/i.test(serviceName))
-  );
-  const isJetskiTour = Boolean(
+  const isBuggyTour = isBuggyBooking;
+  const isJetskiTour = isJetskiBooking;
+  const isAquaThrill = isAquaThrillBooking;
+  const isGeneralTour =
+    resolvedPackageType === "TOUR_PACKAGE" &&
+    !isJetskiTour &&
+    !isAquaThrill &&
     !isSireyElephants &&
-      (editorType === "JETSKI" ||
-        editorType === "ATV" ||
-        editorType === "BUGGY" ||
-        isAtvTour ||
-        isBuggyTour ||
-        /jet\s*ski/i.test(serviceName))
-  );
-
-  const isAquaThrill = Boolean(
-    !isSireyElephants &&
-      !isJetskiTour &&
-      (editorType === "AQUATHRILL" ||
-        /aquathrill|aqua\s*thrill/i.test(serviceName) ||
-        fullService?.pricingType === "PER_PACKAGE" ||
-        packages.length > 0)
-  );
-
-  const isGeneralTour = !isJetskiTour && !isAquaThrill && !isSireyElephants;
+    !isAtvBooking &&
+    !isBuggyBooking;
 
   const activePackage = packages.find((p) => p.id === selectedPackageId);
   const activeZone = pickupZones.find((z) => z.id === selectedPickupZoneId);
@@ -629,6 +595,13 @@ export function AmendBookingDialog({
       currency,
     });
     projectedBasePrice = tpPreview.finalTotal;
+  } else if (isAtvBooking && selectedAtvDuration) {
+    projectedBasePrice =
+      Math.round(
+        (packageQuantity * Number(selectedAtvDuration.driverPrice ?? 0) +
+          adults * Number(selectedAtvDuration.passengerPrice ?? 0)) *
+          100
+      ) / 100;
   } else if (activePackage) {
     const pkgPrice = Number(activePackage.sellingPrice || 0);
     if (isSireyElephants) {
@@ -1068,19 +1041,21 @@ export function AmendBookingDialog({
           </div>
         </div>
 
-        {/* 2. Service Specific Packages & Time Slots */}
-        {packages.length > 0 && (
+        {/* 2. Service Specific Packages & Time Slots (never rendered for ATV; strictly typed per package type) */}
+        {packages.length > 0 && !isAtvBooking && (
           <div className="space-y-3 border-t border-[#E5EAED] pt-4">
             <div className="flex items-center gap-1.5 text-xs font-bold text-[#18282A] uppercase tracking-wider">
               <Ship className="h-3.5 w-3.5 text-[#176779]" />
               <span>
                 {isJetskiTour
                   ? "Jet Ski Model & Safari Package"
-                  : isAquaThrill
-                    ? "Speedboat Variant / Charter Duration"
-                    : isSireyElephants
-                      ? "Elephant Program"
-                      : "Package Variant"}
+                  : isBuggyBooking
+                    ? "Buggy Model & Package"
+                    : isAquaThrill
+                      ? "Speedboat Variant / Charter Duration"
+                      : isSireyElephants
+                        ? "Elephant Program"
+                        : "Package Variant"}
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1369,120 +1344,31 @@ export function AmendBookingDialog({
 
           {/* Tour-Type-Specific Passenger / Quantity Controls (All 6 Package Types) */}
           {isAtvBooking ? (
-            <div data-testid="amend-atv-controls" className="space-y-3">
-              {atvDurationOptions.length > 0 && (
-                <div>
-                  <label
-                    htmlFor="amend-atv-duration-select"
-                    className="text-[11px] font-semibold text-[#74818A] uppercase tracking-wider block mb-1.5"
-                  >
-                    ATV Duration Option
-                  </label>
-                  <select
-                    id="amend-atv-duration-select"
-                    data-testid="amend-atv-duration-select"
-                    value={atvDurationOptionId}
-                    onChange={(e) => setAtvDurationOptionId(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-[#18282A] focus:border-[#176779] focus:outline-none"
-                  >
-                    <option value="">Select duration...</option>
-                    {atvDurationOptions.map((opt) => {
-                      const label =
-                        opt.label ||
-                        `${opt.durationValue} ${opt.durationUnit === "HOURS" ? (opt.durationValue === 1 ? "Hour" : "Hours") : "Minutes"}`;
-                      return (
-                        <option key={opt.id} value={opt.id}>
-                          {label} — Rider ฿{Number(opt.driverPrice).toLocaleString()} / Passenger ฿{Number(opt.passengerPrice).toLocaleString()}
-                        </option>
-                      );
-                    })}
-                  </select>
-                  {selectedAtvDuration && (
-                    <div
-                      data-testid="amend-atv-duration-preview"
-                      className="mt-1.5 rounded-md bg-slate-50 px-3 py-2 text-xs text-[#18282A] flex flex-wrap items-center justify-between gap-2"
-                    >
-                      <span>
-                        Route: <strong>{selectedAtvDuration.routeDescription || "Standard"}</strong>
-                      </span>
-                      <span>
-                        Rider: ฿{Number(selectedAtvDuration.driverPrice).toLocaleString()} · Passenger: ฿{Number(selectedAtvDuration.passengerPrice).toLocaleString()} · Est. Total: <strong>฿{((packageQuantity * Number(selectedAtvDuration.driverPrice)) + (adults * Number(selectedAtvDuration.passengerPrice))).toLocaleString()}</strong>
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
-              {atvDurationOptions.length > 0 ? (
-                <>
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="text-[11px] font-semibold text-[#74818A] uppercase tracking-wider block">
-                      Riders &amp; Passengers (Max {packageQuantity * 2} passengers for {packageQuantity} Rider
-                      {packageQuantity > 1 ? "s" : ""})
-                    </label>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <PassengerCounter
-                      label="Rider Quantity"
-                      sublabel="At least 1 Rider"
-                      value={packageQuantity}
-                      min={1}
-                      max={20}
-                      onChange={setPackageQuantity}
-                      testIdPrefix="amend-atv-rider"
-                    />
-                    <PassengerCounter
-                      label="Passenger Quantity"
-                      sublabel="0 or more"
-                      value={adults}
-                      min={0}
-                      max={packageQuantity * 2}
-                      onChange={(next) => {
-                        setAdults(next);
-                        setChildren(0);
-                      }}
-                      testIdPrefix="amend-atv-passenger"
-                    />
-                  </div>
-                </>
-              ) : (
-                <>
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-[11px] font-semibold text-[#74818A] uppercase tracking-wider block">
-                  ATV Quantity &amp; Guests (Max {packageQuantity * 2} pax across {packageQuantity} ATV
-                  {packageQuantity > 1 ? "s" : ""})
-                </label>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <PassengerCounter
-                  label="ATV Quantity"
-                  sublabel="Max 2 Pax / ATV"
-                  value={packageQuantity}
-                  min={1}
-                  max={20}
-                  onChange={setPackageQuantity}
-                  testIdPrefix="amend-atv-quantity"
-                />
-                <PassengerCounter
-                  label="Adult Quantity"
-                  sublabel="0 or more"
-                  value={adults}
-                  min={0}
-                  max={Math.max(0, packageQuantity * 2 - children)}
-                  onChange={setAdults}
-                  testIdPrefix="amend-atv-adults"
-                />
-                <PassengerCounter
-                  label="Child Quantity"
-                  sublabel="0 or more"
-                  value={children}
-                  min={0}
-                  max={Math.max(0, packageQuantity * 2 - adults)}
-                  onChange={setChildren}
-                  testIdPrefix="amend-atv-children"
-                />
-              </div>
-                </>
-              )}
+            <div data-testid="amend-atv-controls">
+              <AtvBookingEditor
+                state={{
+                  type: "ATV",
+                  durationOptionId: atvDurationOptionId,
+                  riderQuantity: packageQuantity,
+                  passengerQuantity: adults,
+                  legacyChildQuantity: children,
+                }}
+                durationOptions={atvDurationOptions}
+                onChange={(patch) => {
+                  if (patch.durationOptionId !== undefined) {
+                    setAtvDurationOptionId(patch.durationOptionId);
+                  }
+                  if (patch.riderQuantity !== undefined) {
+                    setPackageQuantity(patch.riderQuantity);
+                  }
+                  if (patch.passengerQuantity !== undefined) {
+                    setAdults(patch.passengerQuantity);
+                  }
+                  if (patch.legacyChildQuantity !== undefined) {
+                    setChildren(patch.legacyChildQuantity);
+                  }
+                }}
+              />
               {adults + children > packageQuantity * 2 && (
                 <p className="text-[10px] text-rose-600 mt-1.5 font-medium">
                   Total guests ({adults + children}) exceed maximum {packageQuantity * 2} passengers for {packageQuantity} ATV(s).
@@ -1894,7 +1780,7 @@ export function AmendBookingDialog({
                 )}
                 {hasPackageQuantityChanged && (
                   <li>
-                    Number of Jet Skis: {originalPackageQuantity} → {packageQuantity}
+                    {isAtvBooking ? "Riders" : "Number of Jet Skis"}: {originalPackageQuantity} → {packageQuantity}
                   </li>
                 )}
                 {hasGuestCountChanged && (
