@@ -85,13 +85,9 @@ export function OverviewSection({ tour }: { tour: Tour }) {
       {/* Description (supports both rich-text HTML from new Builder and plain text from legacy packages) */}
       {tour.description && (
         <section>
-          <h2 className="font-outfit text-lg font-bold text-[#18282A]">
-            About this tour
-          </h2>
           <RichTextContent
             content={tour.description}
             data-testid="rich-text-description"
-            className="mt-3"
           />
         </section>
       )}
