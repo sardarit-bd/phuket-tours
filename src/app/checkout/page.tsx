@@ -603,7 +603,11 @@ function CheckoutContent() {
   );
 
   const packageTransferSettings = useMemo(() => {
-    if (!isNoTransferSupportedPackage) {
+    // Temporarily hidden from customer-facing checkout until client confirms
+    // GPS/meeting-point booking confirmation requirements. Underlying backend,
+    // metadata, portal, and Admin/Staff amendment flows remain preserved.
+    const isCustomerNoTransferCheckoutVisible = false;
+    if (!isCustomerNoTransferCheckoutVisible || !isNoTransferSupportedPackage) {
       return { allowNoTransferNeeded: false };
     }
     const raw = (tour?.metadata as Record<string, any> | undefined)?.transferSettings;
