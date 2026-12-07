@@ -436,8 +436,15 @@ function serializeDraftForApi(
     }
   }
 
+  const validCustomPickupZones = Array.isArray(draft.pickupZones)
+    ? draft.pickupZones
+        .filter((z) => typeof z?.zoneName === "string" && z.zoneName.trim().length > 0)
+        .map((z, idx) => ({ ...z, zoneName: z.zoneName.trim(), sortOrder: idx }))
+    : undefined;
+
   return {
     ...draft,
+    ...(validCustomPickupZones !== undefined ? { pickupZones: validCustomPickupZones } : {}),
     pricing: resolvedPricing,
     packages: syncedPackages,
     ...(resolvedAquaConfig ? { aquaThrillConfig: resolvedAquaConfig } : {}),
@@ -612,6 +619,7 @@ export function SimpleProductBuilder({
   >("idle");
   const [statusMessage, setStatusMessage] = React.useState<string | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [showPickupValidation, setShowPickupValidation] = React.useState(false);
   const [isPublishConfirmOpen, setIsPublishConfirmOpen] = React.useState(false);
   const [isArchiveConfirmOpen, setIsArchiveConfirmOpen] = React.useState(false);
   const [isDiscardConfirmOpen, setIsDiscardConfirmOpen] = React.useState(false);
@@ -936,6 +944,19 @@ export function SimpleProductBuilder({
   );
   const hasBlockingPublishErrors = publishValidation.requiredErrors.length > 0;
 
+  const handleManualSave = () => {
+    const incompleteCustomIndexes = (draft.pickupZones ?? [])
+      .map((z, idx) => (!z.zoneName || !z.zoneName.trim() ? idx + 1 : null))
+      .filter((n): n is number => n !== null);
+    if (incompleteCustomIndexes.length > 0) {
+      setShowPickupValidation(true);
+      setActiveStep("pickup");
+      return;
+    }
+    setShowPickupValidation(false);
+    void persistDraft(draft);
+  };
+
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-clip bg-white rounded-2xl border border-[#E5EAED]" data-testid="simple-product-builder">
       {/* Top Header Bar */}
@@ -1050,7 +1071,7 @@ export function SimpleProductBuilder({
             <Button
               type="button"
               variant="outline"
-              onClick={() => void persistDraft(draft)}
+              onClick={handleManualSave}
               disabled={isSavingRevision || saveState === "conflict"}
               data-testid="manual-save-button"
               className="inline-flex items-center gap-1.5 rounded-xl border-[#E5EAED] px-3.5 py-2 text-xs font-semibold text-[#176779] hover:bg-[#E8F6F8] cursor-pointer"
@@ -1331,7 +1352,16 @@ export function SimpleProductBuilder({
                         : draft.atvPickupSchedule
                     }
                     onChange={(pickupAssignments) => updateDraft({ pickupAssignments })}
-                    onChangeCustomPickupZones={(pickupZones) => updateDraft({ pickupZones })}
+                    onChangeCustomPickupZones={(pickupZones) => {
+                      updateDraft({ pickupZones });
+                      if (
+                        showPickupValidation &&
+                        pickupZones.every((z) => z.zoneName.trim().length > 0)
+                      ) {
+                        setShowPickupValidation(false);
+                      }
+                    }}
+                    showValidationErrors={showPickupValidation}
                     onChangePickupAssignmentExtras={(pickupAssignmentExtras) =>
                       updateDraft({ pickupAssignmentExtras })
                     }

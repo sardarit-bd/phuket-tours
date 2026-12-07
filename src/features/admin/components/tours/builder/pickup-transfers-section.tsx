@@ -146,6 +146,7 @@ export interface PickupTransfersSectionProps {
   aquaThrillConfig?: AquaThrillConfig;
   tourPackagePickup?: TourPackagePickupConfig;
   showGlobalTime?: boolean;
+  showValidationErrors?: boolean;
   onChange: (assignments: BuilderPickupAssignment[]) => void;
   onChangeCustomPickupZones?: (zones: BuilderCustomPickupZone[]) => void;
   onChangePickupAssignmentExtras?: (extras: Record<string, PickupAssignmentExtra>) => void;
@@ -170,6 +171,7 @@ export function PickupTransfersSection({
   aquaThrillConfig,
   tourPackagePickup,
   showGlobalTime = false,
+  showValidationErrors = false,
   onChange,
   onChangeCustomPickupZones,
   onChangePickupAssignmentExtras,
@@ -197,6 +199,20 @@ export function PickupTransfersSection({
   const [customTime, setCustomTime] = React.useState("");
   const [confirmDeleteKey, setConfirmDeleteKey] = React.useState<string | null>(null);
   const autoAppliedRef = React.useRef(false);
+
+  const incompleteCustomLocationNumbers = React.useMemo(
+    () =>
+      customPickupZones
+        .map((z, idx) => (!z.zoneName || !z.zoneName.trim() ? idx + 1 : null))
+        .filter((n): n is number => n !== null),
+    [customPickupZones]
+  );
+
+  React.useEffect(() => {
+    if (showValidationErrors && incompleteCustomLocationNumbers.length > 0) {
+      setShowOverrides(true);
+    }
+  }, [showValidationErrors, incompleteCustomLocationNumbers.length]);
 
   const handleUpdateTransferSettings = (patch: Partial<PackageTransferSettings>) => {
     if (!onChangeTransferSettings) return;
@@ -1106,24 +1122,23 @@ export function PickupTransfersSection({
   const handleAddCustomPickupLocation = () => {
     if (!onChangeCustomPickupZones) return;
     setShowOverrides(true);
-    const nextSort = assignments.length + customPickupZones.length;
-    onChangeCustomPickupZones([
-      ...customPickupZones,
-      {
-        id: `custom-${Date.now()}`,
-        zoneName: "",
-        morningPickupTime: "",
-        afternoonPickupTime: "",
-        transferType: "FREE",
-        surchargeAmount: 0,
-        hasPrivateTransfer: false,
-        privateTransferCharge: null,
-        surchargeUnit: "PER_BOOKING",
-        currency: "THB",
-        isActive: true,
-        sortOrder: nextSort,
-      },
-    ]);
+    const newDraft: BuilderCustomPickupZone = {
+      id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      zoneName: "",
+      morningPickupTime: "",
+      afternoonPickupTime: "",
+      transferType: "FREE",
+      surchargeAmount: 0,
+      hasPrivateTransfer: false,
+      privateTransferCharge: null,
+      surchargeUnit: "PER_BOOKING",
+      currency: "THB",
+      isActive: true,
+      sortOrder: 0,
+    };
+    onChangeCustomPickupZones(
+      [newDraft, ...customPickupZones].map((z, i) => ({ ...z, sortOrder: i }))
+    );
   };
 
   const handleUpdateCustomZone = (
@@ -1170,7 +1185,7 @@ export function PickupTransfersSection({
     onChangeCustomPickupZones(
       customPickupZones
         .filter((_, i) => i !== idx)
-        .map((z, i) => ({ ...z, sortOrder: assignments.length + i }))
+        .map((z, i) => ({ ...z, sortOrder: i }))
     );
     setConfirmDeleteKey(null);
   };
@@ -1347,6 +1362,39 @@ export function PickupTransfersSection({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F1F5F9]">
+                {customPickupZones.map((zone, idx) => (
+                  <tr
+                    key={zone.id ?? `custom-row-${idx}`}
+                    data-testid={`custom-summary-row-${idx}`}
+                    className={zone.isActive ? "bg-[#F7FBFC]" : "bg-white opacity-70"}
+                  >
+                    <td className="px-3.5 py-2.5 font-medium text-[#18282A]">
+                      <label className="inline-flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={zone.isActive}
+                          onChange={(e) =>
+                            handleUpdateCustomZone(idx, { isActive: e.target.checked })
+                          }
+                          className="h-3.5 w-3.5 rounded border-[#C9D6D8] accent-[#176779]"
+                        />
+                        <span>{zone.zoneName || "Untitled Location"}</span>
+                        <span className="rounded-full bg-[#E8F6F8] px-1.5 py-0.5 text-[10px] font-semibold text-[#176779]">
+                          Custom
+                        </span>
+                      </label>
+                    </td>
+                    <td className="px-3.5 py-2.5 text-[#18282A]">
+                      {zone.morningPickupTime || "—"}
+                    </td>
+                    <td className="px-3.5 py-2.5 text-[#18282A]">
+                      {zone.afternoonPickupTime || "—"}
+                    </td>
+                    <td className="px-3.5 py-2.5 text-right font-semibold text-[#176779]">
+                      {formatCustomZoneTransferLabel(zone)}
+                    </td>
+                  </tr>
+                ))}
                 {visibleGlobalZones.map((zone) => {
                   const assigned = assignmentMap.get(zone.id);
                   const extra = pickupAssignmentExtras[zone.id];
@@ -1394,39 +1442,6 @@ export function PickupTransfersSection({
                     </tr>
                   );
                 })}
-                {customPickupZones.map((zone, idx) => (
-                  <tr
-                    key={zone.id ?? `custom-row-${idx}`}
-                    data-testid={`custom-summary-row-${idx}`}
-                    className={zone.isActive ? "bg-[#F7FBFC]" : "bg-white opacity-70"}
-                  >
-                    <td className="px-3.5 py-2.5 font-medium text-[#18282A]">
-                      <label className="inline-flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={zone.isActive}
-                          onChange={(e) =>
-                            handleUpdateCustomZone(idx, { isActive: e.target.checked })
-                          }
-                          className="h-3.5 w-3.5 rounded border-[#C9D6D8] accent-[#176779]"
-                        />
-                        <span>{zone.zoneName || "Untitled Location"}</span>
-                        <span className="rounded-full bg-[#E8F6F8] px-1.5 py-0.5 text-[10px] font-semibold text-[#176779]">
-                          Custom
-                        </span>
-                      </label>
-                    </td>
-                    <td className="px-3.5 py-2.5 text-[#18282A]">
-                      {zone.morningPickupTime || "—"}
-                    </td>
-                    <td className="px-3.5 py-2.5 text-[#18282A]">
-                      {zone.afternoonPickupTime || "—"}
-                    </td>
-                    <td className="px-3.5 py-2.5 text-right font-semibold text-[#176779]">
-                      {formatCustomZoneTransferLabel(zone)}
-                    </td>
-                  </tr>
-                ))}
               </tbody>
             </table>
           </div>
@@ -1435,6 +1450,26 @@ export function PickupTransfersSection({
         {/* Unified Customize Mode: Every Standard Location + Every Newly Added Custom Location */}
         {!isLoading && !isError && showOverrides && (
           <div className="space-y-3" data-testid="standard-pickup-customize-list">
+            {showValidationErrors && incompleteCustomLocationNumbers.length > 0 && (
+              <div
+                role="alert"
+                data-testid="pickup-custom-validation-banner"
+                className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800"
+              >
+                <AlertTriangle className="h-4 w-4 shrink-0 text-red-600 mt-0.5" />
+                <div>
+                  <p className="font-semibold">
+                    Complete or remove incomplete custom pickup location(s) before saving:
+                  </p>
+                  <p className="mt-0.5">
+                    {incompleteCustomLocationNumbers
+                      .map((num) => `Custom Location #${num} requires a Location Name`)
+                      .join(" · ")}
+                  </p>
+                </div>
+              </div>
+            )}
+
             {removedGlobalZoneIds.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2 text-xs text-amber-900">
                 <span>
@@ -1455,14 +1490,20 @@ export function PickupTransfersSection({
             {customPickupZones.map((zone, idx) => {
               const zoneKey = `custom:${zone.id ?? idx}`;
               const isConfirmingDelete = confirmDeleteKey === zoneKey;
+              const isMissingName = !zone.zoneName || !zone.zoneName.trim();
+              const isUnsavedEmptyDraft =
+                isMissingName && (!zone.id || zone.id.startsWith("custom-"));
+              const hasNameError = showValidationErrors && isMissingName;
               return (
                 <div
                   key={zoneKey}
                   data-testid={`custom-pickup-zone-${idx}`}
                   className={`rounded-xl border p-4 space-y-3 ${
-                    zone.isActive
-                      ? "border-[#176779]/40 bg-[#F7FBFC]"
-                      : "border-[#E5EAED] bg-white opacity-75"
+                    hasNameError
+                      ? "border-red-300 bg-red-50/40"
+                      : zone.isActive
+                        ? "border-[#176779]/40 bg-[#F7FBFC]"
+                        : "border-[#E5EAED] bg-white opacity-75"
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1477,14 +1518,24 @@ export function PickupTransfersSection({
                         className="h-4 w-4 rounded border-[#C9D6D8] accent-[#176779]"
                       />
                       <span className="text-sm font-semibold text-[#18282A]">
-                        {zone.zoneName || "New Pickup Location"}
+                        {zone.zoneName || `New Pickup Location #${idx + 1}`}
                       </span>
                       <span className="rounded-full bg-[#E8F6F8] px-2 py-0.5 text-[10px] font-semibold text-[#176779]">
-                        Custom (This Package)
+                        {isUnsavedEmptyDraft ? "Unsaved Draft" : "Custom (This Package)"}
                       </span>
                     </label>
 
-                    {isConfirmingDelete ? (
+                    {isUnsavedEmptyDraft ? (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCustomZone(idx)}
+                        data-testid={`delete-custom-zone-${idx}`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 cursor-pointer"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        <span>Remove Draft</span>
+                      </button>
+                    ) : isConfirmingDelete ? (
                       <div className="flex items-center gap-2">
                         <span className="text-[11px] font-semibold text-red-700">Delete location?</span>
                         <Button
@@ -1530,8 +1581,21 @@ export function PickupTransfersSection({
                           handleUpdateCustomZone(idx, { zoneName: e.target.value })
                         }
                         placeholder="e.g., Boat Lagoon Marina"
+                        error={hasNameError}
                         data-testid={`custom-zone-name-${idx}`}
                       />
+                      {hasNameError ? (
+                        <p
+                          data-testid={`custom-zone-name-error-${idx}`}
+                          className="text-[11px] font-medium text-red-600"
+                        >
+                          Custom Location #{idx + 1}: Location Name is required.
+                        </p>
+                      ) : isMissingName ? (
+                        <p className="text-[11px] text-[#74818A]">
+                          Enter a location name to save this location, or click Remove Draft.
+                        </p>
+                      ) : null}
                     </div>
                     <div className="space-y-1">
                       <label className="block text-[11px] font-semibold text-[#526069]">
