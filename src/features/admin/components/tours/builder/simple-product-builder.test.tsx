@@ -365,4 +365,151 @@ describe("SimpleProductBuilder (8-Step Simplified Creator)", () => {
     fireEvent.click(screen.getByLabelText("Dismiss error"));
     expect(screen.queryByTestId("save-error-toast")).toBeNull();
   });
+
+  it("Test 10: handles empty custom pickup location draft with inline validation, one-click removal, and valid save", async () => {
+    render(<SimpleProductBuilder serviceId="svc-1" />);
+    await waitFor(() => expect(mockGetOrCreateRevision).toHaveBeenCalled());
+
+    // Open Pickup step and Customize panel
+    fireEvent.click(screen.getByTestId("tab-pickup"));
+    fireEvent.click(screen.getByTestId("customize-pickup-button"));
+
+    // Add an empty custom pickup location draft
+    fireEvent.click(screen.getByTestId("add-pickup-location-button"));
+    expect((screen.getByTestId("custom-zone-name-0") as HTMLInputElement).value).toBe("");
+    expect(screen.getByText("Unsaved Draft")).toBeTruthy();
+
+    // Attempting manual save without a name shows inline validation and does NOT hit backend
+    mockSaveRevision.mockClear();
+    fireEvent.click(screen.getByTestId("manual-save-button"));
+
+    expect(mockSaveRevision).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("save-error-toast")).toBeNull();
+    expect(screen.getByTestId("pickup-custom-validation-banner").textContent).toContain(
+      "Custom Location #1"
+    );
+    expect(screen.getByTestId("custom-zone-name-error-0").textContent).toContain(
+      "Location Name is required"
+    );
+
+    // One-click Remove Draft clears the empty draft and validation errors, allowing normal save
+    fireEvent.click(screen.getByTestId("delete-custom-zone-0"));
+    expect(screen.queryByTestId("custom-zone-name-0")).toBeNull();
+    expect(screen.queryByTestId("pickup-custom-validation-banner")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("manual-save-button"));
+    await waitFor(() => expect(mockSaveRevision).toHaveBeenCalledTimes(1));
+    const firstPayload = mockSaveRevision.mock.calls[0]?.[0]?.draftData;
+    expect(firstPayload?.pickupZones ?? []).toEqual([]);
+
+    // Adding a custom location with a valid name persists it cleanly
+    fireEvent.click(screen.getByTestId("add-pickup-location-button"));
+    fireEvent.change(screen.getByTestId("custom-zone-name-0"), {
+      target: { value: "  Mai Khao Beach  " },
+    });
+
+    mockSaveRevision.mockClear();
+    fireEvent.click(screen.getByTestId("manual-save-button"));
+    await waitFor(() => expect(mockSaveRevision).toHaveBeenCalledTimes(1));
+    const secondPayload = mockSaveRevision.mock.calls[0]?.[0]?.draftData;
+    expect(secondPayload?.pickupZones).toHaveLength(1);
+    expect(secondPayload?.pickupZones?.[0]?.zoneName).toBe("Mai Khao Beach");
+  });
+
+  it("Test 11: inserts every new custom pickup location draft at the very top of the schedule and preserves order", async () => {
+    mockGetOrCreateRevision.mockResolvedValueOnce(
+      makeRevision({
+        draftData: {
+          name: "Ordered Pickup Tour",
+          description: "<p>Desc</p>",
+          packages: [],
+          pricing: { currency: "THB", basePrice: 5000, discountedPrice: null, taxRate: 0 },
+          pickupAssignments: [],
+          pickupZones: [
+            {
+              id: "existing-1",
+              zoneName: "Existing Alpha",
+              morningPickupTime: "08:00 AM",
+              afternoonPickupTime: "01:00 PM",
+              transferType: "FREE",
+              surchargeAmount: 0,
+              hasPrivateTransfer: false,
+              privateTransferCharge: null,
+              surchargeUnit: "PER_BOOKING",
+              currency: "THB",
+              isActive: true,
+              sortOrder: 0,
+            },
+            {
+              id: "existing-2",
+              zoneName: "Existing Beta",
+              morningPickupTime: "08:15 AM",
+              afternoonPickupTime: "01:15 PM",
+              transferType: "FREE",
+              surchargeAmount: 0,
+              hasPrivateTransfer: false,
+              privateTransferCharge: null,
+              surchargeUnit: "PER_BOOKING",
+              currency: "THB",
+              isActive: true,
+              sortOrder: 1,
+            },
+          ],
+          timeSlots: [],
+          availability: [],
+          metadata: {},
+        },
+      })
+    );
+
+    render(<SimpleProductBuilder serviceId="svc-1" />);
+    await waitFor(() => expect(mockGetOrCreateRevision).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByTestId("tab-pickup"));
+    fireEvent.click(screen.getByTestId("customize-pickup-button"));
+
+    // Click + Add Pickup Location -> first new draft appears at index 0 (very top)
+    fireEvent.click(screen.getByTestId("add-pickup-location-button"));
+    expect((screen.getByTestId("custom-zone-name-0") as HTMLInputElement).value).toBe("");
+    expect((screen.getByTestId("custom-zone-name-1") as HTMLInputElement).value).toBe("Existing Alpha");
+    expect((screen.getByTestId("custom-zone-name-2") as HTMLInputElement).value).toBe("Existing Beta");
+
+    // Name the first new draft
+    fireEvent.change(screen.getByTestId("custom-zone-name-0"), { target: { value: "First New Top" } });
+
+    // Click + Add Pickup Location again -> second (newest) draft appears at index 0 above First New Top
+    fireEvent.click(screen.getByTestId("add-pickup-location-button"));
+    expect((screen.getByTestId("custom-zone-name-0") as HTMLInputElement).value).toBe("");
+    expect((screen.getByTestId("custom-zone-name-1") as HTMLInputElement).value).toBe("First New Top");
+    expect((screen.getByTestId("custom-zone-name-2") as HTMLInputElement).value).toBe("Existing Alpha");
+    expect((screen.getByTestId("custom-zone-name-3") as HTMLInputElement).value).toBe("Existing Beta");
+
+    // Verify DOM order: custom-pickup-zone-0 appears before standard pickup locations
+    const list = screen.getByTestId("standard-pickup-customize-list");
+    const firstChild = list.querySelector('[data-testid="custom-pickup-zone-0"]');
+    const firstStandard = list.querySelector('[data-testid^="standard-pickup-zone-"]');
+    expect(firstChild).toBeTruthy();
+    if (firstChild && firstStandard) {
+      expect(
+        Boolean(firstChild.compareDocumentPosition(firstStandard) & Node.DOCUMENT_POSITION_FOLLOWING)
+      ).toBe(true);
+    }
+
+    // Remove the newest unsaved draft -> remaining locations stay intact in exact order
+    fireEvent.click(screen.getByTestId("delete-custom-zone-0"));
+    expect((screen.getByTestId("custom-zone-name-0") as HTMLInputElement).value).toBe("First New Top");
+    expect((screen.getByTestId("custom-zone-name-1") as HTMLInputElement).value).toBe("Existing Alpha");
+    expect((screen.getByTestId("custom-zone-name-2") as HTMLInputElement).value).toBe("Existing Beta");
+
+    // Save and verify serialized order & sequential sortOrder
+    mockSaveRevision.mockClear();
+    fireEvent.click(screen.getByTestId("manual-save-button"));
+    await waitFor(() => expect(mockSaveRevision).toHaveBeenCalledTimes(1));
+    const savedZones = mockSaveRevision.mock.calls[0]?.[0]?.draftData?.pickupZones ?? [];
+    expect(savedZones.map((z: { zoneName: string; sortOrder: number }) => [z.zoneName, z.sortOrder])).toEqual([
+      ["First New Top", 0],
+      ["Existing Alpha", 1],
+      ["Existing Beta", 2],
+    ]);
+  });
 });
