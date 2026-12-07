@@ -326,8 +326,9 @@ export interface AmendStaffBookingInput {
   packageId?: string;
   packageQuantity?: number;
   timeSlotId?: string;
-  pickupZoneId?: string;
+  pickupZoneId?: string | null;
   isPrivateTransfer?: boolean;
+  transferMode?: "STANDARD_PICKUP" | "PRIVATE_TRANSFER" | "NO_TRANSFER" | null;
   includeLanguageGuide?: boolean;
   adults?: number;
   children?: number;

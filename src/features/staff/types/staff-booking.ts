@@ -68,6 +68,7 @@ export interface StaffBookingResult {
 export interface GenerateStaffPaymentLinkInput {
   bookingId: string;
   expiresInDays?: number;
+  sendEmail?: boolean;
 }
 
 export interface StaffPaymentLinkResult {
@@ -77,4 +78,9 @@ export interface StaffPaymentLinkResult {
   rawToken: string;
   expiresAt: string;
   status: "ACTIVE" | "EXPIRED" | "COMPLETED" | "REVOKED";
+  totalAmount?: number;
+  previouslyPaid?: number;
+  remainingBalance?: number;
+  emailSent?: boolean;
+  sentToEmail?: string | null;
 }

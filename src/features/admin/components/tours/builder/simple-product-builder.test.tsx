@@ -324,4 +324,45 @@ describe("SimpleProductBuilder (8-Step Simplified Creator)", () => {
       );
     });
   });
+
+  it("Test 9: keeps Edit Package header visually stable without dynamic save text and shows floating error toast on failure", async () => {
+    render(<SimpleProductBuilder serviceId="svc-1" />);
+    await waitFor(() => expect(mockGetOrCreateRevision).toHaveBeenCalled());
+
+    const indicator = screen.getByTestId("save-status-indicator");
+    // Initial load: no timestamp, no "Saved", "Saving...", or "Unsaved changes" text
+    expect(indicator.textContent?.trim()).toBe("");
+    expect(screen.queryByText(/Saving\.\.\./i)).toBeNull();
+    expect(screen.queryByText(/Unsaved changes/i)).toBeNull();
+    expect(screen.queryByText(/Saved \d/i)).toBeNull();
+
+    // Editing field: still no "Unsaved changes" text in header
+    const nameInput = screen.getByTestId("input-tour-name") as HTMLInputElement;
+    fireEvent.change(nameInput, { target: { value: "Updated Package Title" } });
+    expect(indicator.textContent?.trim()).toBe("");
+    expect(screen.queryByText(/Unsaved changes/i)).toBeNull();
+
+    // Saving in-flight: compact icon only, no "Saving..." text
+    let rejectSave!: (err: unknown) => void;
+    mockSaveRevision.mockImplementationOnce(
+      () => new Promise((_, reject) => { rejectSave = reject; })
+    );
+    fireEvent.click(screen.getByTestId("manual-save-button"));
+    expect(indicator.getAttribute("aria-label")).toBe("Saving draft");
+    expect(indicator.textContent?.trim()).toBe("");
+    expect(screen.queryByText(/Saving\.\.\./i)).toBeNull();
+
+    // Failed save: non-layout-shifting floating toast appears, header stays text-free
+    rejectSave({ data: { message: "Network save failure" } });
+    await waitFor(() => {
+      const toast = screen.getByTestId("save-error-toast");
+      expect(toast.textContent).toContain("Network save failure");
+    });
+    expect(indicator.getAttribute("aria-label")).toBe("Save failed");
+    expect(indicator.textContent?.trim()).toBe("");
+
+    // Dismissing error toast removes it cleanly
+    fireEvent.click(screen.getByLabelText("Dismiss error"));
+    expect(screen.queryByTestId("save-error-toast")).toBeNull();
+  });
 });

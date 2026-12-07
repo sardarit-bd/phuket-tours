@@ -12,7 +12,12 @@ import {
   Pilcrow,
   Link as LinkIcon,
 } from "lucide-react";
-import { stripFontFamilyFromHtml } from "@/lib/sanitize-rich-text-font";
+import {
+  isRichHtmlContent,
+  plainTextToRichHtml,
+  sanitizeRichTextHtml,
+} from "@/lib/rich-text-sanitizer";
+import { RICH_TEXT_CONTENT_CLASSNAME } from "@/components/RichTextContent";
 
 export interface RichTextEditorProps {
   id?: string;
@@ -36,7 +41,9 @@ export function RichTextEditor({
   React.useEffect(() => {
     const el = editorRef.current;
     if (!el) return;
-    const sanitized = stripFontFamilyFromHtml(value);
+    const sanitized = isRichHtmlContent(value)
+      ? sanitizeRichTextHtml(value)
+      : plainTextToRichHtml(value);
     if (lastHtmlRef.current === null || (value !== lastHtmlRef.current && el.innerHTML !== sanitized)) {
       el.innerHTML = sanitized;
       lastHtmlRef.current = sanitized;
@@ -46,7 +53,7 @@ export function RichTextEditor({
   const emitChange = () => {
     const el = editorRef.current;
     if (!el) return;
-    const html = stripFontFamilyFromHtml(el.innerHTML);
+    const html = sanitizeRichTextHtml(el.innerHTML);
     lastHtmlRef.current = html;
     onChange(html);
   };
@@ -55,17 +62,23 @@ export function RichTextEditor({
     const clipboard = e.clipboardData;
     if (!clipboard) return;
     const pastedHtml = clipboard.getData("text/html");
-    if (!pastedHtml) return;
+    const pastedText = clipboard.getData("text/plain");
+    if (!pastedHtml && !pastedText) return;
     e.preventDefault();
-    const cleaned = stripFontFamilyFromHtml(pastedHtml);
-    if (typeof document !== "undefined" && typeof document.execCommand === "function") {
+    const cleaned = pastedHtml
+      ? sanitizeRichTextHtml(pastedHtml)
+      : plainTextToRichHtml(pastedText);
+    if (cleaned && typeof document !== "undefined" && typeof document.execCommand === "function") {
       document.execCommand("insertHTML", false, cleaned);
     }
     emitChange();
   };
 
   const exec = (command: string, commandValue?: string) => {
-    if (command.toLowerCase() === "fontname") return;
+    const lower = command.toLowerCase();
+    if (lower === "fontname" || lower === "fontsize" || lower === "forecolor" || lower === "backcolor") {
+      return;
+    }
     editorRef.current?.focus();
     if (typeof document !== "undefined" && typeof document.execCommand === "function") {
       document.execCommand(command, false, commandValue);
@@ -139,7 +152,7 @@ export function RichTextEditor({
           onInput={emitChange}
           onBlur={emitChange}
           onPaste={handlePaste}
-          className="min-h-[240px] px-4 py-3.5 font-sans text-sm leading-relaxed text-[#18282A] focus:outline-none [&_*]:!font-sans [&_h2]:text-lg [&_h2]:font-bold [&_h2]:mt-3 [&_h2]:mb-1.5 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:mt-2.5 [&_h3]:mb-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:text-[#176779] [&_a]:underline"
+          className={`min-h-[240px] px-4 py-3.5 focus:outline-none ${RICH_TEXT_CONTENT_CLASSNAME}`}
         />
       </div>
     </div>

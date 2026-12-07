@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { RotateCcw, MapPin, Clock, Plus, Trash2, CheckCircle2, Info, ArrowUp, ArrowDown, AlertTriangle } from "lucide-react";
+import { RotateCcw, MapPin, Clock, Plus, Trash2, CheckCircle2, Info, ArrowUp, ArrowDown, AlertTriangle, Navigation, ExternalLink } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { CustomSelect } from "@/components/ui/custom-select";
@@ -12,10 +12,15 @@ import type {
   AtvPickupScheduleConfig,
   AtvPickupSessionItem,
   AtvTransferZoneGroup,
+  BuilderCustomPickupZone,
   BuilderPackageType,
   BuilderPickupAssignment,
   BuilderTimeSlotItem,
   GlobalPickupZone,
+  MeetingPointConfig,
+  PackageTransferSettings,
+  PickupAssignmentExtra,
+  PickupTransferType,
   TourPackagePickupConfig,
   TourPackagePickupLocation,
 } from "../../../types/product-builder";
@@ -131,6 +136,10 @@ export const DEFAULT_SIREY_PICKUP_SCHEDULE: AtvPickupScheduleConfig = {
 
 export interface PickupTransfersSectionProps {
   assignments: BuilderPickupAssignment[];
+  customPickupZones?: BuilderCustomPickupZone[];
+  pickupAssignmentExtras?: Record<string, PickupAssignmentExtra>;
+  removedGlobalZoneIds?: string[];
+  transferSettings?: PackageTransferSettings;
   timeSlots?: BuilderTimeSlotItem[];
   packageType?: BuilderPackageType;
   atvPickupSchedule?: AtvPickupScheduleConfig;
@@ -138,6 +147,10 @@ export interface PickupTransfersSectionProps {
   tourPackagePickup?: TourPackagePickupConfig;
   showGlobalTime?: boolean;
   onChange: (assignments: BuilderPickupAssignment[]) => void;
+  onChangeCustomPickupZones?: (zones: BuilderCustomPickupZone[]) => void;
+  onChangePickupAssignmentExtras?: (extras: Record<string, PickupAssignmentExtra>) => void;
+  onChangeRemovedGlobalZoneIds?: (ids: string[]) => void;
+  onChangeTransferSettings?: (settings: PackageTransferSettings) => void;
   onChangeTimeSlots?: (timeSlots: BuilderTimeSlotItem[]) => void;
   onChangeAtvPickupSchedule?: (schedule: AtvPickupScheduleConfig) => void;
   onChangeAquaThrillConfig?: (next: AquaThrillConfig) => void;
@@ -147,6 +160,10 @@ export interface PickupTransfersSectionProps {
 
 export function PickupTransfersSection({
   assignments,
+  customPickupZones = [],
+  pickupAssignmentExtras = {},
+  removedGlobalZoneIds = [],
+  transferSettings = { allowNoTransferNeeded: false, meetingPoint: null },
   timeSlots = [],
   packageType = "JETSKI",
   atvPickupSchedule,
@@ -154,6 +171,10 @@ export function PickupTransfersSection({
   tourPackagePickup,
   showGlobalTime = false,
   onChange,
+  onChangeCustomPickupZones,
+  onChangePickupAssignmentExtras,
+  onChangeRemovedGlobalZoneIds,
+  onChangeTransferSettings,
   onChangeTimeSlots,
   onChangeAtvPickupSchedule,
   onChangeAquaThrillConfig,
@@ -174,7 +195,48 @@ export function PickupTransfersSection({
   const [showOverrides, setShowOverrides] = React.useState(false);
   const [customPeriod, setCustomPeriod] = React.useState<"Morning" | "Afternoon">("Morning");
   const [customTime, setCustomTime] = React.useState("");
+  const [confirmDeleteKey, setConfirmDeleteKey] = React.useState<string | null>(null);
   const autoAppliedRef = React.useRef(false);
+
+  const handleUpdateTransferSettings = (patch: Partial<PackageTransferSettings>) => {
+    if (!onChangeTransferSettings) return;
+    onChangeTransferSettings({
+      ...transferSettings,
+      ...patch,
+    });
+  };
+
+  const renderNoTransferNeededCard = () =>
+    !isTourPackage && onChangeTransferSettings ? (
+      <div
+        data-testid="no-transfer-needed-card"
+        className="rounded-2xl border border-[#E5EAED] bg-white p-5 sm:p-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <Navigation className="h-4 w-4 text-[#176779]" />
+              <h3 className="text-sm font-bold text-[#18282A]">No Transfer Needed</h3>
+            </div>
+            <p className="text-xs text-[#74818A]">
+              Allow customers to select &ldquo;No Transfer Needed — I&apos;ll arrange my own transportation&rdquo; at checkout with THB 0 transfer fee.
+            </p>
+          </div>
+          <label className="inline-flex items-center gap-2 rounded-xl border border-[#E5EAED] bg-[#F8FAFB] px-3 py-2 text-xs font-semibold text-[#18282A] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={Boolean(transferSettings.allowNoTransferNeeded)}
+              onChange={(e) =>
+                handleUpdateTransferSettings({ allowNoTransferNeeded: e.target.checked })
+              }
+              data-testid="toggle-no-transfer-needed"
+              className="h-4 w-4 rounded border-[#C9D6D8] accent-[#176779]"
+            />
+            <span>Enable No Transfer Needed</span>
+          </label>
+        </div>
+      </div>
+    ) : null;
 
   if (isTourPackage && onChangeTourPackagePickup) {
     const tpPickup = tourPackagePickup ?? DEFAULT_TOUR_PACKAGE_PICKUP_CONFIG;
@@ -355,6 +417,8 @@ export function PickupTransfersSection({
             complimentary, per-person, and per-vehicle transfer areas for hotel-transfer durations.
           </p>
         </div>
+
+        {renderNoTransferNeededCard()}
 
         <div className="space-y-4">
           {rules.map((rule, idx) => (
@@ -598,6 +662,8 @@ export function PickupTransfersSection({
             </Button>
           )}
         </div>
+
+        {renderNoTransferNeededCard()}
 
         {/* Show Global Time Toggle */}
         <div className="rounded-2xl border border-[#E5EAED] bg-white p-5 flex items-center justify-between gap-4">
@@ -922,6 +988,201 @@ export function PickupTransfersSection({
       surchargeOverride: null,
       privateTransferChargeOverride: null,
     });
+    if (onChangePickupAssignmentExtras && pickupAssignmentExtras[pickupZoneId]) {
+      const nextExtras = { ...pickupAssignmentExtras };
+      delete nextExtras[pickupZoneId];
+      onChangePickupAssignmentExtras(nextExtras);
+    }
+  };
+
+  const handleUpdateAssignmentExtra = (
+    pickupZoneId: string,
+    patch: Partial<PickupAssignmentExtra>
+  ) => {
+    if (!onChangePickupAssignmentExtras) return;
+    const current = pickupAssignmentExtras[pickupZoneId] ?? {};
+    onChangePickupAssignmentExtras({
+      ...pickupAssignmentExtras,
+      [pickupZoneId]: { ...current, ...patch },
+    });
+  };
+
+  const getEffectiveTransferType = (
+    zone: GlobalPickupZone,
+    assigned?: BuilderPickupAssignment
+  ): PickupTransferType => {
+    const extra = pickupAssignmentExtras[zone.id];
+    if (extra?.transferType) return extra.transferType;
+    const effectiveSurcharge =
+      assigned?.surchargeOverride !== null && assigned?.surchargeOverride !== undefined
+        ? Number(assigned.surchargeOverride)
+        : Number(zone.surchargeAmount ?? zone.surcharge ?? 0);
+    if (effectiveSurcharge > 0) return "PAID";
+    return "FREE";
+  };
+
+  const handleChangeSharedTransferType = (
+    zone: GlobalPickupZone,
+    nextType: PickupTransferType
+  ) => {
+    handleUpdateAssignmentExtra(zone.id, { transferType: nextType });
+    if (nextType === "FREE") {
+      handleUpdateOverride(zone.id, {
+        surchargeOverride: 0,
+        privateTransferChargeOverride: null,
+      });
+    } else if (nextType === "PAID") {
+      const currentAssigned = assignmentMap.get(zone.id);
+      const existing =
+        currentAssigned?.surchargeOverride && currentAssigned.surchargeOverride > 0
+          ? currentAssigned.surchargeOverride
+          : Number(zone.surchargeAmount ?? zone.surcharge ?? 0);
+      handleUpdateOverride(zone.id, {
+        surchargeOverride: existing > 0 ? existing : 300,
+      });
+    } else if (nextType === "PRIVATE") {
+      const currentAssigned = assignmentMap.get(zone.id);
+      const existingPrivate =
+        currentAssigned?.privateTransferChargeOverride &&
+        currentAssigned.privateTransferChargeOverride > 0
+          ? currentAssigned.privateTransferChargeOverride
+          : Number(zone.privateTransferCharge ?? zone.privateTransferPrice ?? 0);
+      handleUpdateOverride(zone.id, {
+        surchargeOverride: 0,
+        privateTransferChargeOverride: existingPrivate > 0 ? existingPrivate : 1600,
+      });
+    }
+  };
+
+  const formatEffectiveTransferLabel = (
+    zone: GlobalPickupZone,
+    assigned?: BuilderPickupAssignment
+  ) => {
+    const tType = getEffectiveTransferType(zone, assigned);
+    if (tType === "FREE") return "Free";
+    if (tType === "PRIVATE") {
+      const priv =
+        assigned?.privateTransferChargeOverride !== null &&
+        assigned?.privateTransferChargeOverride !== undefined
+          ? Number(assigned.privateTransferChargeOverride)
+          : Number(zone.privateTransferCharge ?? zone.privateTransferPrice ?? 0);
+      return priv > 0 ? `Private: ${priv.toLocaleString()} THB` : "Private (Set Price)";
+    }
+    const surcharge =
+      assigned?.surchargeOverride !== null && assigned?.surchargeOverride !== undefined
+        ? Number(assigned.surchargeOverride)
+        : Number(zone.surchargeAmount ?? zone.surcharge ?? 0);
+    return surcharge > 0 ? `${surcharge.toLocaleString()} THB` : "Paid (Set Price)";
+  };
+
+  const removedGlobalIdSet = React.useMemo(
+    () => new Set(removedGlobalZoneIds),
+    [removedGlobalZoneIds]
+  );
+
+  const visibleGlobalZones = React.useMemo(
+    () => globalZones.filter((z) => !removedGlobalIdSet.has(z.id)),
+    [globalZones, removedGlobalIdSet]
+  );
+
+  const handleDeleteStandardZone = (zoneId: string) => {
+    onChange(
+      assignments
+        .filter((a) => a.pickupZoneId !== zoneId)
+        .map((a, idx) => ({ ...a, sortOrder: idx }))
+    );
+    if (onChangeRemovedGlobalZoneIds && !removedGlobalIdSet.has(zoneId)) {
+      onChangeRemovedGlobalZoneIds([...removedGlobalZoneIds, zoneId]);
+    }
+    setConfirmDeleteKey(null);
+  };
+
+  const handleRestoreRemovedStandardZones = () => {
+    if (onChangeRemovedGlobalZoneIds) {
+      onChangeRemovedGlobalZoneIds([]);
+    }
+  };
+
+  const handleAddCustomPickupLocation = () => {
+    if (!onChangeCustomPickupZones) return;
+    setShowOverrides(true);
+    const nextSort = assignments.length + customPickupZones.length;
+    onChangeCustomPickupZones([
+      ...customPickupZones,
+      {
+        id: `custom-${Date.now()}`,
+        zoneName: "",
+        morningPickupTime: "",
+        afternoonPickupTime: "",
+        transferType: "FREE",
+        surchargeAmount: 0,
+        hasPrivateTransfer: false,
+        privateTransferCharge: null,
+        surchargeUnit: "PER_BOOKING",
+        currency: "THB",
+        isActive: true,
+        sortOrder: nextSort,
+      },
+    ]);
+  };
+
+  const handleUpdateCustomZone = (
+    idx: number,
+    patch: Partial<BuilderCustomPickupZone>
+  ) => {
+    if (!onChangeCustomPickupZones) return;
+    onChangeCustomPickupZones(
+      customPickupZones.map((z, i) => (i === idx ? { ...z, ...patch } : z))
+    );
+  };
+
+  const handleChangeCustomTransferType = (idx: number, nextType: PickupTransferType) => {
+    const z = customPickupZones[idx];
+    if (!z) return;
+    if (nextType === "FREE") {
+      handleUpdateCustomZone(idx, {
+        transferType: "FREE",
+        surchargeAmount: 0,
+        hasPrivateTransfer: false,
+        privateTransferCharge: null,
+      });
+    } else if (nextType === "PAID") {
+      handleUpdateCustomZone(idx, {
+        transferType: "PAID",
+        surchargeAmount: z.surchargeAmount > 0 ? z.surchargeAmount : 300,
+        hasPrivateTransfer: false,
+      });
+    } else {
+      handleUpdateCustomZone(idx, {
+        transferType: "PRIVATE",
+        surchargeAmount: 0,
+        hasPrivateTransfer: true,
+        privateTransferCharge:
+          z.privateTransferCharge && z.privateTransferCharge > 0
+            ? z.privateTransferCharge
+            : 1600,
+      });
+    }
+  };
+
+  const handleDeleteCustomZone = (idx: number) => {
+    if (!onChangeCustomPickupZones) return;
+    onChangeCustomPickupZones(
+      customPickupZones
+        .filter((_, i) => i !== idx)
+        .map((z, i) => ({ ...z, sortOrder: assignments.length + i }))
+    );
+    setConfirmDeleteKey(null);
+  };
+
+  const formatCustomZoneTransferLabel = (zone: BuilderCustomPickupZone) => {
+    if (zone.transferType === "FREE") return "Free";
+    if (zone.transferType === "PRIVATE") {
+      const priv = Number(zone.privateTransferCharge ?? 0);
+      return priv > 0 ? `Private: ${priv.toLocaleString()} THB` : "Private (Set Price)";
+    }
+    const surcharge = Number(zone.surchargeAmount ?? 0);
+    return surcharge > 0 ? `${surcharge.toLocaleString()} THB` : "Paid (Set Price)";
   };
 
   const handleAddCustomTime = () => {
@@ -957,7 +1218,7 @@ export function PickupTransfersSection({
       <div className="space-y-1">
         <h2 className="text-xl font-bold text-[#18282A]">Pickup &amp; Transfers</h2>
         <p className="text-sm text-[#74818A]">
-          Use the shared PhuketTours standard pickup timetable or add custom pickup times for this package.
+          Manage standard pickup locations, customize names, times, and transfer pricing for this package, add new locations, or enable No Transfer Needed.
         </p>
       </div>
 
@@ -978,12 +1239,23 @@ export function PickupTransfersSection({
         </div>
       </div>
 
-      {/* Option 1 — Standard Pickup Schedule */}
+      {/* No Transfer Needed Option */}
+      {renderNoTransferNeededCard()}
+
+      {/* Standard Pickup Schedule (Unified Standard + Package Overrides + Custom Locations) */}
       <div className="rounded-2xl border border-[#E5EAED] bg-white p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-sm font-bold text-[#18282A]">Standard Pickup Schedule</h3>
+              <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-semibold text-[#526069]">
+                Shared Default ({visibleGlobalZones.length})
+              </span>
+              {customPickupZones.length > 0 && (
+                <span className="rounded-full bg-[#E8F6F8] px-2 py-0.5 text-[10px] font-semibold text-[#176779]">
+                  +{customPickupZones.length} Custom
+                </span>
+              )}
               {isStandardScheduleActive ? (
                 <span
                   data-testid="standard-schedule-applied-badge"
@@ -996,30 +1268,43 @@ export function PickupTransfersSection({
                 <button
                   type="button"
                   onClick={handleToggleStandardSchedule}
-                  disabled={isLoading || globalZones.length === 0}
+                  disabled={isLoading || visibleGlobalZones.length === 0}
                   data-testid="use-standard-schedule-button"
                   className="rounded-full bg-[#176779] px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-[#125261] cursor-pointer"
                 >
-                  Apply All ({globalZones.length})
+                  Apply All ({visibleGlobalZones.length})
                 </button>
               )}
             </div>
             <p className="text-xs text-[#74818A]">
-              The standard {globalZones.length || 14}-area pickup timetable is automatically applied to this package.
+              Edit any location name, pickup times, or transfer pricing for this package, or add new pickup locations directly inside Customize without affecting other packages.
             </p>
           </div>
 
-          {globalZones.length > 0 && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setShowOverrides((prev) => !prev)}
-              data-testid="customize-pickup-button"
-              className="rounded-xl border-[#E5EAED] px-3 py-1.5 text-xs font-semibold text-[#176779] hover:bg-[#E8F6F8] cursor-pointer"
-            >
-              {showOverrides ? "Done" : "Customize"}
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {showOverrides && onChangeCustomPickupZones && (
+              <Button
+                type="button"
+                onClick={handleAddCustomPickupLocation}
+                data-testid="add-pickup-location-button"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#176779] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#125261] cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Add Pickup Location</span>
+              </Button>
+            )}
+            {(globalZones.length > 0 || customPickupZones.length > 0) && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowOverrides((prev) => !prev)}
+                data-testid="customize-pickup-button"
+                className="rounded-xl border-[#E5EAED] px-3 py-1.5 text-xs font-semibold text-[#176779] hover:bg-[#E8F6F8] cursor-pointer"
+              >
+                {showOverrides ? "Done" : "Customize"}
+              </Button>
+            )}
+          </div>
         </div>
 
         {isLoading && (
@@ -1032,14 +1317,25 @@ export function PickupTransfersSection({
           </div>
         )}
 
-        {!isLoading && !isError && globalZones.length === 0 && (
-          <div className="rounded-xl border border-dashed border-[#C9D6D8] bg-[#F8FAFB] p-6 text-center">
-            <p className="text-sm font-medium text-[#18282A]">No global pickup zones available yet.</p>
+        {!isLoading && !isError && visibleGlobalZones.length === 0 && customPickupZones.length === 0 && (
+          <div className="rounded-xl border border-dashed border-[#C9D6D8] bg-[#F8FAFB] p-6 text-center space-y-2">
+            <p className="text-sm font-medium text-[#18282A]">No pickup locations configured for this package.</p>
+            {removedGlobalZoneIds.length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleRestoreRemovedStandardZones}
+                className="text-xs text-[#176779]"
+              >
+                Restore {removedGlobalZoneIds.length} Removed Standard Location(s)
+              </Button>
+            )}
           </div>
         )}
 
-        {/* Compact Standard Timetable View */}
-        {!isLoading && !isError && globalZones.length > 0 && !showOverrides && (
+        {/* Compact Unified Timetable View (Shared Standard + Package Overrides + Custom Locations) */}
+        {!isLoading && !isError && (visibleGlobalZones.length > 0 || customPickupZones.length > 0) && !showOverrides && (
           <div className="overflow-x-auto rounded-xl border border-[#E5EAED]">
             <table className="w-full text-left text-xs">
               <thead className="bg-[#F8FAFB] text-[#74818A] border-b border-[#E5EAED]">
@@ -1051,8 +1347,19 @@ export function PickupTransfersSection({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F1F5F9]">
-                {globalZones.map((zone) => {
+                {visibleGlobalZones.map((zone) => {
                   const assigned = assignmentMap.get(zone.id);
+                  const extra = pickupAssignmentExtras[zone.id];
+                  const displayName = extra?.zoneNameOverride?.trim() || zone.zoneName;
+                  const hasPackageOverride = Boolean(
+                    assigned &&
+                      (assigned.morningPickupTimeOverride ||
+                        assigned.afternoonPickupTimeOverride ||
+                        (assigned.surchargeOverride !== null && assigned.surchargeOverride !== undefined) ||
+                        (assigned.privateTransferChargeOverride !== null && assigned.privateTransferChargeOverride !== undefined) ||
+                        extra?.zoneNameOverride ||
+                        extra?.transferType)
+                  );
                   return (
                     <tr
                       key={zone.id}
@@ -1067,7 +1374,12 @@ export function PickupTransfersSection({
                             data-testid={`toggle-zone-${zone.id}`}
                             className="h-3.5 w-3.5 rounded border-[#C9D6D8] accent-[#176779]"
                           />
-                          <span>{zone.zoneName}</span>
+                          <span>{displayName}</span>
+                          {hasPackageOverride && (
+                            <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                              Override
+                            </span>
+                          )}
                         </label>
                       </td>
                       <td className="px-3.5 py-2.5 text-[#18282A]">
@@ -1077,24 +1389,247 @@ export function PickupTransfersSection({
                         {assigned?.afternoonPickupTimeOverride || zone.afternoonPickupTime || "—"}
                       </td>
                       <td className="px-3.5 py-2.5 text-right font-semibold text-[#176779]">
-                        {assigned?.surchargeOverride !== null &&
-                        assigned?.surchargeOverride !== undefined
-                          ? `${assigned.surchargeOverride.toLocaleString()} THB`
-                          : formatSurcharge(zone)}
+                        {formatEffectiveTransferLabel(zone, assigned)}
                       </td>
                     </tr>
                   );
                 })}
+                {customPickupZones.map((zone, idx) => (
+                  <tr
+                    key={zone.id ?? `custom-row-${idx}`}
+                    data-testid={`custom-summary-row-${idx}`}
+                    className={zone.isActive ? "bg-[#F7FBFC]" : "bg-white opacity-70"}
+                  >
+                    <td className="px-3.5 py-2.5 font-medium text-[#18282A]">
+                      <label className="inline-flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={zone.isActive}
+                          onChange={(e) =>
+                            handleUpdateCustomZone(idx, { isActive: e.target.checked })
+                          }
+                          className="h-3.5 w-3.5 rounded border-[#C9D6D8] accent-[#176779]"
+                        />
+                        <span>{zone.zoneName || "Untitled Location"}</span>
+                        <span className="rounded-full bg-[#E8F6F8] px-1.5 py-0.5 text-[10px] font-semibold text-[#176779]">
+                          Custom
+                        </span>
+                      </label>
+                    </td>
+                    <td className="px-3.5 py-2.5 text-[#18282A]">
+                      {zone.morningPickupTime || "—"}
+                    </td>
+                    <td className="px-3.5 py-2.5 text-[#18282A]">
+                      {zone.afternoonPickupTime || "—"}
+                    </td>
+                    <td className="px-3.5 py-2.5 text-right font-semibold text-[#176779]">
+                      {formatCustomZoneTransferLabel(zone)}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
         )}
 
-        {/* Detailed Per-Zone Overrides Editor (optional) */}
-        {!isLoading && !isError && globalZones.length > 0 && showOverrides && (
-          <div className="space-y-3">
-            {globalZones.map((zone) => {
+        {/* Unified Customize Mode: Every Standard Location + Every Newly Added Custom Location */}
+        {!isLoading && !isError && showOverrides && (
+          <div className="space-y-3" data-testid="standard-pickup-customize-list">
+            {removedGlobalZoneIds.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2 text-xs text-amber-900">
+                <span>
+                  {removedGlobalZoneIds.length} standard location(s) removed from this package (global defaults unaffected).
+                </span>
+                <button
+                  type="button"
+                  onClick={handleRestoreRemovedStandardZones}
+                  data-testid="restore-removed-zones-button"
+                  className="font-semibold text-[#176779] hover:underline cursor-pointer"
+                >
+                  Restore All
+                </button>
+              </div>
+            )}
+
+            {/* Newly Added Package-Specific Locations inside Customize */}
+            {customPickupZones.map((zone, idx) => {
+              const zoneKey = `custom:${zone.id ?? idx}`;
+              const isConfirmingDelete = confirmDeleteKey === zoneKey;
+              return (
+                <div
+                  key={zoneKey}
+                  data-testid={`custom-pickup-zone-${idx}`}
+                  className={`rounded-xl border p-4 space-y-3 ${
+                    zone.isActive
+                      ? "border-[#176779]/40 bg-[#F7FBFC]"
+                      : "border-[#E5EAED] bg-white opacity-75"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="flex items-center gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={zone.isActive}
+                        onChange={(e) =>
+                          handleUpdateCustomZone(idx, { isActive: e.target.checked })
+                        }
+                        data-testid={`custom-zone-active-${idx}`}
+                        className="h-4 w-4 rounded border-[#C9D6D8] accent-[#176779]"
+                      />
+                      <span className="text-sm font-semibold text-[#18282A]">
+                        {zone.zoneName || "New Pickup Location"}
+                      </span>
+                      <span className="rounded-full bg-[#E8F6F8] px-2 py-0.5 text-[10px] font-semibold text-[#176779]">
+                        Custom (This Package)
+                      </span>
+                    </label>
+
+                    {isConfirmingDelete ? (
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-semibold text-red-700">Delete location?</span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => handleDeleteCustomZone(idx)}
+                          data-testid={`confirm-delete-custom-zone-${idx}`}
+                          className="h-7 rounded-lg bg-red-600 px-2.5 text-[11px] font-semibold text-white hover:bg-red-700 cursor-pointer"
+                        >
+                          Confirm
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setConfirmDeleteKey(null)}
+                          className="h-7 rounded-lg px-2.5 text-[11px] cursor-pointer"
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteKey(zoneKey)}
+                        data-testid={`delete-custom-zone-${idx}`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 cursor-pointer"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        <span>Delete</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 border-t border-[#E3ECEF] pt-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-semibold text-[#526069]">
+                        Location Name *
+                      </label>
+                      <Input
+                        value={zone.zoneName}
+                        onChange={(e) =>
+                          handleUpdateCustomZone(idx, { zoneName: e.target.value })
+                        }
+                        placeholder="e.g., Boat Lagoon Marina"
+                        data-testid={`custom-zone-name-${idx}`}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-semibold text-[#526069]">
+                        Morning Pickup Time
+                      </label>
+                      <Input
+                        value={zone.morningPickupTime ?? ""}
+                        onChange={(e) =>
+                          handleUpdateCustomZone(idx, { morningPickupTime: e.target.value })
+                        }
+                        placeholder="e.g., 08:15 AM"
+                        data-testid={`custom-zone-am-${idx}`}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-semibold text-[#526069]">
+                        Afternoon Pickup Time
+                      </label>
+                      <Input
+                        value={zone.afternoonPickupTime ?? ""}
+                        onChange={(e) =>
+                          handleUpdateCustomZone(idx, { afternoonPickupTime: e.target.value })
+                        }
+                        placeholder="e.g., 12:15 PM"
+                        data-testid={`custom-zone-pm-${idx}`}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-semibold text-[#526069]">
+                        Transfer Type
+                      </label>
+                      <select
+                        value={zone.transferType}
+                        onChange={(e) =>
+                          handleChangeCustomTransferType(idx, e.target.value as PickupTransferType)
+                        }
+                        data-testid={`custom-zone-transfer-type-${idx}`}
+                        className="h-9 w-full rounded-md border border-[#E5EAED] bg-white px-2.5 text-xs font-medium text-[#18282A] focus:outline-none focus:ring-2 focus:ring-[#176779]/25"
+                      >
+                        <option value="FREE">Free Transfer</option>
+                        <option value="PAID">Paid Transfer</option>
+                        <option value="PRIVATE">Private Transfer</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-semibold text-[#526069]">
+                        Transfer Surcharge (THB)
+                      </label>
+                      <Input
+                        type="number"
+                        min={0}
+                        disabled={zone.transferType === "FREE" || zone.transferType === "PRIVATE"}
+                        value={
+                          zone.transferType === "FREE" || zone.transferType === "PRIVATE"
+                            ? 0
+                            : zone.surchargeAmount
+                        }
+                        onChange={(e) =>
+                          handleUpdateCustomZone(idx, {
+                            surchargeAmount: Math.max(0, Number(e.target.value) || 0),
+                          })
+                        }
+                        data-testid={`custom-zone-surcharge-${idx}`}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-semibold text-[#526069]">
+                        Private Transfer Price (THB)
+                      </label>
+                      <Input
+                        type="number"
+                        min={0}
+                        disabled={zone.transferType === "FREE"}
+                        value={zone.transferType === "FREE" ? "" : (zone.privateTransferCharge ?? "")}
+                        onChange={(e) => {
+                          const val = e.target.value === "" ? null : Math.max(0, Number(e.target.value) || 0);
+                          handleUpdateCustomZone(idx, {
+                            privateTransferCharge: val,
+                            hasPrivateTransfer:
+                              zone.transferType === "PRIVATE" || Boolean(val && val > 0),
+                          });
+                        }}
+                        placeholder={zone.transferType === "PRIVATE" ? "e.g., 1600" : "Optional upgrade"}
+                        data-testid={`custom-zone-private-${idx}`}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Every Existing Standard Pickup Location (Fully Editable + Delete for This Package) */}
+            {visibleGlobalZones.map((zone) => {
               const assigned = assignmentMap.get(zone.id);
+              const extra = pickupAssignmentExtras[zone.id];
+              const effectiveTransferType = getEffectiveTransferType(zone, assigned);
+              const stdKey = `std:${zone.id}`;
+              const isConfirmingDelete = confirmDeleteKey === stdKey;
               const hasOverrides = Boolean(
                 assigned &&
                   (assigned.morningPickupTimeOverride ||
@@ -1102,7 +1637,9 @@ export function PickupTransfersSection({
                     (assigned.surchargeOverride !== null &&
                       assigned.surchargeOverride !== undefined) ||
                     (assigned.privateTransferChargeOverride !== null &&
-                      assigned.privateTransferChargeOverride !== undefined))
+                      assigned.privateTransferChargeOverride !== undefined) ||
+                    extra?.zoneNameOverride ||
+                    extra?.transferType)
               );
 
               return (
@@ -1125,9 +1662,18 @@ export function PickupTransfersSection({
                         className="h-4 w-4 rounded border-[#C9D6D8] accent-[#176779]"
                       />
                       <div>
-                        <div className="flex items-center gap-1.5 text-sm font-semibold text-[#18282A]">
+                        <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-[#18282A]">
                           <MapPin className="h-3.5 w-3.5 text-[#176779]" />
-                          <span>{zone.zoneName}</span>
+                          <span>{extra?.zoneNameOverride?.trim() || zone.zoneName}</span>
+                          {hasOverrides ? (
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                              Package Override
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-semibold text-[#526069]">
+                              Shared Default
+                            </span>
+                          )}
                         </div>
                         <p className="text-xs text-[#74818A] mt-0.5">
                           Global defaults: AM {zone.morningPickupTime || "—"} · PM{" "}
@@ -1136,25 +1682,77 @@ export function PickupTransfersSection({
                       </div>
                     </label>
 
-                    {assigned && hasOverrides && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => handleResetToDefaults(zone.id)}
-                        data-testid={`reset-zone-${zone.id}`}
-                        className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#176779] border-[#C9D6D8] hover:bg-[#E8F6F8] cursor-pointer"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                        <span>Reset to Global Defaults</span>
-                      </Button>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {assigned && hasOverrides && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => handleResetToDefaults(zone.id)}
+                          data-testid={`reset-zone-${zone.id}`}
+                          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#176779] border-[#C9D6D8] hover:bg-[#E8F6F8] cursor-pointer"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          <span>Reset to Global Defaults</span>
+                        </Button>
+                      )}
+
+                      {isConfirmingDelete ? (
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-semibold text-red-700">Remove from package?</span>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => handleDeleteStandardZone(zone.id)}
+                            data-testid={`confirm-delete-zone-${zone.id}`}
+                            className="h-7 rounded-lg bg-red-600 px-2.5 text-[11px] font-semibold text-white hover:bg-red-700 cursor-pointer"
+                          >
+                            Confirm
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setConfirmDeleteKey(null)}
+                            className="h-7 rounded-lg px-2.5 text-[11px] cursor-pointer"
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteKey(stdKey)}
+                          data-testid={`delete-zone-${zone.id}`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          <span>Delete</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {assigned && (
-                    <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[#E3ECEF] pt-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[#E3ECEF] pt-3 sm:grid-cols-2 lg:grid-cols-3">
                       <div className="space-y-1">
                         <label className="block text-[11px] font-semibold text-[#526069]">
-                          Morning Pickup Override
+                          Location Name
+                        </label>
+                        <Input
+                          value={extra?.zoneNameOverride ?? ""}
+                          onChange={(e) =>
+                            handleUpdateAssignmentExtra(zone.id, {
+                              zoneNameOverride: e.target.value.trim() ? e.target.value : null,
+                            })
+                          }
+                          placeholder={zone.zoneName}
+                          data-testid={`override-name-${zone.id}`}
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="block text-[11px] font-semibold text-[#526069]">
+                          Morning Pickup Time
                         </label>
                         <Input
                           value={assigned.morningPickupTimeOverride ?? ""}
@@ -1172,7 +1770,7 @@ export function PickupTransfersSection({
 
                       <div className="space-y-1">
                         <label className="block text-[11px] font-semibold text-[#526069]">
-                          Afternoon Pickup Override
+                          Afternoon Pickup Time
                         </label>
                         <Input
                           value={assigned.afternoonPickupTimeOverride ?? ""}
@@ -1190,16 +1788,42 @@ export function PickupTransfersSection({
 
                       <div className="space-y-1">
                         <label className="block text-[11px] font-semibold text-[#526069]">
-                          Surcharge Override (THB)
+                          Transfer Type
+                        </label>
+                        <select
+                          value={effectiveTransferType}
+                          onChange={(e) =>
+                            handleChangeSharedTransferType(
+                              zone,
+                              e.target.value as PickupTransferType
+                            )
+                          }
+                          data-testid={`override-transfer-type-${zone.id}`}
+                          className="h-9 w-full rounded-md border border-[#E5EAED] bg-white px-2.5 text-xs font-medium text-[#18282A] focus:outline-none focus:ring-2 focus:ring-[#176779]/25"
+                        >
+                          <option value="FREE">Free Transfer</option>
+                          <option value="PAID">Paid Transfer</option>
+                          <option value="PRIVATE">Private Transfer</option>
+                        </select>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="block text-[11px] font-semibold text-[#526069]">
+                          Transfer Surcharge (THB)
                         </label>
                         <Input
                           type="number"
                           min={0}
-                          value={assigned.surchargeOverride ?? ""}
+                          disabled={effectiveTransferType === "FREE" || effectiveTransferType === "PRIVATE"}
+                          value={
+                            effectiveTransferType === "FREE" || effectiveTransferType === "PRIVATE"
+                              ? 0
+                              : (assigned.surchargeOverride ?? "")
+                          }
                           onChange={(e) =>
                             handleUpdateOverride(zone.id, {
                               surchargeOverride:
-                                e.target.value === "" ? null : Number(e.target.value),
+                                e.target.value === "" ? null : Math.max(0, Number(e.target.value)),
                             })
                           }
                           placeholder={String(zone.surchargeAmount ?? zone.surcharge ?? 0)}
@@ -1209,16 +1833,21 @@ export function PickupTransfersSection({
 
                       <div className="space-y-1">
                         <label className="block text-[11px] font-semibold text-[#526069]">
-                          Private Transfer Override (THB)
+                          Private Transfer Price (THB)
                         </label>
                         <Input
                           type="number"
                           min={0}
-                          value={assigned.privateTransferChargeOverride ?? ""}
+                          disabled={effectiveTransferType === "FREE"}
+                          value={
+                            effectiveTransferType === "FREE"
+                              ? ""
+                              : (assigned.privateTransferChargeOverride ?? "")
+                          }
                           onChange={(e) =>
                             handleUpdateOverride(zone.id, {
                               privateTransferChargeOverride:
-                                e.target.value === "" ? null : Number(e.target.value),
+                                e.target.value === "" ? null : Math.max(0, Number(e.target.value)),
                             })
                           }
                           placeholder={String(

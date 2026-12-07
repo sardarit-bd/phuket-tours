@@ -73,6 +73,8 @@ export interface TourPackageItem {
   currency: string;
   isActive: boolean;
   sortOrder: number;
+  isCustom?: boolean;
+  transferType?: "FREE" | "PAID" | "PRIVATE";
 }
 
 export interface TourTimeSlotItem {
@@ -99,6 +101,8 @@ export interface TourPickupZoneItem {
   currency: string;
   isActive: boolean;
   sortOrder: number;
+  isCustom?: boolean;
+  transferType?: "FREE" | "PAID" | "PRIVATE";
 }
 
 export interface Tour {

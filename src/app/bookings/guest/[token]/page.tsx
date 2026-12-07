@@ -23,6 +23,10 @@ import {
   Users,
   BookmarkCheck,
 } from "lucide-react";
+import {
+  TransferSnapshotCard,
+  extractBookingTransferSnapshot,
+} from "@/components/TransferSnapshotCard";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/utils";
 import {
@@ -256,6 +260,14 @@ export default function GuestItineraryPage({ params }: PageProps) {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Left Col: Tour Info & Guest Details */}
           <div className="lg:col-span-2 space-y-6">
+            {/* Transfer / Meeting Point Snapshot */}
+            {(() => {
+              const guestTransferSnapshot = extractBookingTransferSnapshot((booking as any).metadata);
+              return guestTransferSnapshot ? (
+                <TransferSnapshotCard snapshot={guestTransferSnapshot} />
+              ) : null;
+            })()}
+
             {/* Tour & Schedule Information */}
             <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">

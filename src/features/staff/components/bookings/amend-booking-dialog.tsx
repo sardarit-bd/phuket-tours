@@ -188,6 +188,7 @@ export function AmendBookingDialog({
   const [selectedTimeSlotId, setSelectedTimeSlotId] = React.useState<string>("");
   const [selectedPickupZoneId, setSelectedPickupZoneId] = React.useState<string>("");
   const [isPrivateTransfer, setIsPrivateTransfer] = React.useState<boolean>(false);
+  const [noTransferNeeded, setNoTransferNeeded] = React.useState<boolean>(false);
   const [buggyRiders, setBuggyRiders] = React.useState<number>(0);
   const [includePhotography, setIncludePhotography] = React.useState<boolean>(false);
   const [includeLanguageGuide, setIncludeLanguageGuide] = React.useState<boolean>(false);
@@ -233,6 +234,7 @@ export function AmendBookingDialog({
   } | null>(null);
   const [generatedPaymentUrl, setGeneratedPaymentUrl] = React.useState<string | null>(null);
   const [paymentExpiry, setPaymentExpiry] = React.useState<string | null>(null);
+  const [paymentLinkSentTo, setPaymentLinkSentTo] = React.useState<string | null>(null);
   const [paymentLinkError, setPaymentLinkError] = React.useState<string | null>(null);
   const [isCopied, setIsCopied] = React.useState(false);
 
@@ -382,6 +384,8 @@ export function AmendBookingDialog({
       }
       setSelectedTimeSlotId((booking as any).timeSlotId || "");
       setSelectedPickupZoneId((booking as any).pickupZoneId || "");
+      const existingTransferSnap = (booking as any).metadata?.transferSnapshot;
+      setNoTransferNeeded(existingTransferSnap?.transferMode === "NO_TRANSFER");
       const histTourSnap = ((booking as any)?.metadata?.tourPackageSnapshot ??
         null) as TourPackagePricingSnapshot | null;
       if (histTourSnap) {
@@ -645,9 +649,13 @@ export function AmendBookingDialog({
 
   // Zone surcharge
   let projectedPickupSurcharge = 0;
-  if (activeZone) {
-    if (isPrivateTransfer && activeZone.hasPrivateTransfer) {
+  if (!noTransferNeeded && activeZone) {
+    if ((activeZone as any).transferType === "PRIVATE") {
+      projectedPickupSurcharge = Number(activeZone.privateTransferCharge ?? 0);
+    } else if (isPrivateTransfer && activeZone.hasPrivateTransfer) {
       projectedPickupSurcharge = Number(activeZone.privateTransferCharge ?? 1600);
+    } else if ((activeZone as any).transferType === "FREE") {
+      projectedPickupSurcharge = 0;
     } else {
       const stdCharge = Number(activeZone.surchargeAmount ?? 0);
       if (activeZone.surchargeUnit === "PER_PERSON") {
@@ -776,8 +784,26 @@ export function AmendBookingDialog({
         ...(isSireyElephants ? { includePhotography } : {}),
         ...(isTourPackageBooking ? { includeLanguageGuide, isPrivateTransfer } : {}),
         ...(selectedTimeSlotId ? { timeSlotId: selectedTimeSlotId } : {}),
-        ...(selectedPickupZoneId ? { pickupZoneId: selectedPickupZoneId } : {}),
-        ...(!isTourPackageBooking && activeZone?.hasPrivateTransfer ? { isPrivateTransfer } : {}),
+        ...(noTransferNeeded
+          ? {
+              transferMode: "NO_TRANSFER" as const,
+              pickupZoneId: null,
+              isPrivateTransfer: false,
+            }
+          : {
+              ...(selectedPickupZoneId ? { pickupZoneId: selectedPickupZoneId } : {}),
+              ...(!isTourPackageBooking && activeZone?.hasPrivateTransfer
+                ? { isPrivateTransfer }
+                : {}),
+              ...(selectedPickupZoneId
+                ? {
+                    transferMode:
+                      (activeZone as any)?.transferType === "PRIVATE" || isPrivateTransfer
+                        ? ("PRIVATE_TRANSFER" as const)
+                        : ("STANDARD_PICKUP" as const),
+                  }
+                : {}),
+            }),
         adults,
         children: isJetskiTour || isAquaThrill ? 0 : children,
         infants: isJetskiTour || isAquaThrill || isAtvBooking || isBuggyBooking ? 0 : infants,
@@ -812,19 +838,21 @@ export function AmendBookingDialog({
     }
   };
 
-  const handleGeneratePaymentLink = async () => {
+  const handleGeneratePaymentLink = async (sendEmailToCustomer = true) => {
     if (!amendSuccessData?.bookingId) return;
     setPaymentLinkError(null);
 
     try {
       const res = await generatePaymentLink({
         bookingId: amendSuccessData.bookingId,
+        sendEmail: sendEmailToCustomer,
       }).unwrap();
 
       const linkData = (res as any)?.data || res;
       if (linkData?.paymentUrl) {
         setGeneratedPaymentUrl(linkData.paymentUrl);
         setPaymentExpiry(linkData.expiresAt || null);
+        setPaymentLinkSentTo(linkData.emailSent ? linkData.sentToEmail || null : null);
       }
     } catch (err: any) {
       setPaymentLinkError(
@@ -891,7 +919,10 @@ export function AmendBookingDialog({
                 </span>
               </div>
               <p className="text-[11px] text-[#465D61]">
-                Share this secure link with the customer to pay the remaining balance via Omise card payment.
+                {paymentLinkSentTo
+                  ? `Payment link emailed to ${paymentLinkSentTo}. `
+                  : ""}
+                Share this secure link with the customer to pay the remaining balance.
                 {paymentExpiry && ` Valid until ${new Date(paymentExpiry).toLocaleDateString()}.`}
               </p>
               <div className="flex items-center gap-2">
@@ -959,7 +990,7 @@ export function AmendBookingDialog({
               <Button
                 type="button"
                 size="sm"
-                onClick={handleGeneratePaymentLink}
+                onClick={() => void handleGeneratePaymentLink(true)}
                 disabled={isGeneratingLink}
                 className="bg-[#176779] text-xs font-semibold text-white hover:bg-[#135664] cursor-pointer inline-flex items-center gap-1.5"
                 data-testid="amend-generate-payment-link-btn"
@@ -1631,31 +1662,93 @@ export function AmendBookingDialog({
             </div>
           )}
 
-          {pickupZones.length > 0 && (
-            <div>
-              <label className="text-[11px] font-semibold text-[#18282A] block mb-1.5">
-                Pickup Zone
-              </label>
-              <CustomSelect
-                size="sm"
-                searchable
-                searchPlaceholder="Search pickup zone..."
-                value={selectedPickupZoneId}
-                onChange={(nextVal) => setSelectedPickupZoneId(String(nextVal))}
-                options={[
-                  { value: "", label: "No Zone / Direct Pier Arrival" },
-                  ...pickupZones.map((z) => ({
-                    value: z.id,
-                    label: `${z.zoneName} (Surcharge: ${formatReportMoney(z.surchargeAmount, "THB")})`,
-                  })),
-                ]}
-                triggerClassName="h-9 text-xs rounded-lg border-[#CCD7DC] bg-white"
-                data-testid="edit-pickup-zone-select"
+          {!isTourPackageBooking &&
+            !isGeneralTour &&
+            (Boolean((fullService as any)?.metadata?.transferSettings?.allowNoTransferNeeded) ||
+              noTransferNeeded) && (
+            <div className="flex items-center gap-2 p-2.5 rounded-lg bg-[#F4FBFC] border border-[#176779]/25">
+              <input
+                type="checkbox"
+                id="amend-no-transfer-toggle"
+                checked={noTransferNeeded}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setNoTransferNeeded(checked);
+                  if (checked) {
+                    setSelectedPickupZoneId("");
+                    setIsPrivateTransfer(false);
+                  }
+                }}
+                className="h-4 w-4 rounded border-gray-300 text-[#176779] focus:ring-[#176779]"
+                data-testid="edit-no-transfer-checkbox"
               />
+              <label htmlFor="amend-no-transfer-toggle" className="text-xs font-semibold text-[#18282A] cursor-pointer">
+                No Transfer Needed — Guest arranges own transportation (THB 0 transfer)
+              </label>
             </div>
           )}
 
-          {activeZone?.hasPrivateTransfer && (
+          {!noTransferNeeded && pickupZones.length > 0 && (
+            <div className="space-y-2">
+              <div>
+                <label className="text-[11px] font-semibold text-[#18282A] block mb-1.5">
+                  Pickup Zone
+                </label>
+                <CustomSelect
+                  size="sm"
+                  searchable
+                  searchPlaceholder="Search pickup zone..."
+                  value={selectedPickupZoneId}
+                  onChange={(nextVal) => setSelectedPickupZoneId(String(nextVal))}
+                  options={[
+                    { value: "", label: "No Zone / Direct Pier Arrival" },
+                    ...pickupZones.map((z) => {
+                      const zAny = z as any;
+                      const chargeText =
+                        zAny.transferType === "PRIVATE"
+                          ? `Private: ${formatReportMoney(Number(z.privateTransferCharge ?? 0), "THB")}`
+                          : zAny.transferType === "FREE" || Number(z.surchargeAmount ?? 0) === 0
+                            ? "Free"
+                            : `Surcharge: ${formatReportMoney(z.surchargeAmount, "THB")}`;
+                      return {
+                        value: z.id,
+                        label: `${z.zoneName} (${chargeText})`,
+                      };
+                    }),
+                  ]}
+                  triggerClassName="h-9 text-xs rounded-lg border-[#CCD7DC] bg-white"
+                  data-testid="edit-pickup-zone-select"
+                />
+              </div>
+
+              {activeZone &&
+                ((activeZone as any).morningPickupTime || (activeZone as any).afternoonPickupTime) && (
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#526069]">
+                    <span className="font-semibold">Zone Pickup Times:</span>
+                    {(activeZone as any).morningPickupTime && (
+                      <button
+                        type="button"
+                        onClick={() => setDepartureTime(String((activeZone as any).morningPickupTime))}
+                        className="rounded-md border border-[#CCD7DC] bg-white px-2 py-0.5 font-medium text-[#176779] hover:bg-[#E8F6F8] cursor-pointer"
+                      >
+                        Morning: {(activeZone as any).morningPickupTime}
+                      </button>
+                    )}
+                    {(activeZone as any).afternoonPickupTime && (
+                      <button
+                        type="button"
+                        onClick={() => setDepartureTime(String((activeZone as any).afternoonPickupTime))}
+                        className="rounded-md border border-[#CCD7DC] bg-white px-2 py-0.5 font-medium text-[#176779] hover:bg-[#E8F6F8] cursor-pointer"
+                      >
+                        Afternoon: {(activeZone as any).afternoonPickupTime}
+                      </button>
+                    )}
+                  </div>
+                )}
+            </div>
+          )}
+
+          {!noTransferNeeded && activeZone?.hasPrivateTransfer && (activeZone as any)?.transferType !== "PRIVATE" && (
             <div className="flex items-center gap-2 p-2.5 rounded-lg bg-teal-50 border border-teal-200">
               <input
                 type="checkbox"

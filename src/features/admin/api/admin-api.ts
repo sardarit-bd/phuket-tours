@@ -240,6 +240,8 @@ export const adminApi = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { serviceId }) => [
         { type: "AdminService", id: serviceId },
         { type: "AdminService", id: "LIST" },
+        { type: "Tour", id: serviceId },
+        { type: "Tour", id: "LIST" },
       ],
     }),
 
@@ -255,6 +257,8 @@ export const adminApi = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { serviceId }) => [
         { type: "AdminService", id: serviceId },
         { type: "AdminService", id: "LIST" },
+        { type: "Tour", id: serviceId },
+        { type: "Tour", id: "LIST" },
       ],
     }),
 
@@ -556,6 +560,8 @@ export const adminApi = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { serviceId }) => [
         { type: "AdminService", id: serviceId },
         { type: "AdminService", id: "LIST" },
+        { type: "Tour", id: serviceId },
+        { type: "Tour", id: "LIST" },
       ],
     }),
 
@@ -901,10 +907,13 @@ export const adminApi = baseApi.injectEndpoints({
       AdminApiResponse<StaffPaymentLinkResult>,
       GenerateStaffPaymentLinkInput
     >({
-      query: ({ bookingId, expiresInDays }) => ({
+      query: ({ bookingId, expiresInDays, sendEmail }) => ({
         url: `/staff/bookings/${bookingId}/payment-link`,
         method: "POST",
-        body: expiresInDays ? { expiresInDays } : {},
+        body: {
+          ...(expiresInDays ? { expiresInDays } : {}),
+          ...(sendEmail !== undefined ? { sendEmail } : {}),
+        },
       }),
       invalidatesTags: (_result, _error, { bookingId }) => [
         { type: "Booking", id: bookingId },

@@ -14,6 +14,7 @@ import {
   Loader2,
   RefreshCw,
   Trash2,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -32,10 +33,13 @@ import type {
   AtvPickupScheduleConfig,
   AtvPricingConfig,
   BuggyPricingConfig,
+  BuilderCustomPickupZone,
   BuilderDraftData,
   BuilderOptionItem,
   BuilderPackageType,
   BuilderTimeSlotItem,
+  PackageTransferSettings,
+  PickupAssignmentExtra,
   ServiceDraftRevision,
   SireyElephantsConfig,
   TourPackagePickupConfig,
@@ -254,6 +258,42 @@ function hydrateDraftFromRevision(
         ? structuredClone(DEFAULT_TOUR_PACKAGE_PICKUP_CONFIG)
         : undefined),
     pickupAssignments: Array.isArray(raw.pickupAssignments) ? raw.pickupAssignments : [],
+    pickupZones: Array.isArray(raw.pickupZones)
+      ? (raw.pickupZones as BuilderCustomPickupZone[]).map((z, idx) => ({
+          ...z,
+          surchargeAmount: Number(z.surchargeAmount ?? 0),
+          privateTransferCharge:
+            z.privateTransferCharge !== undefined && z.privateTransferCharge !== null
+              ? Number(z.privateTransferCharge)
+              : null,
+          hasPrivateTransfer: Boolean(z.hasPrivateTransfer),
+          transferType:
+            z.transferType ??
+            (Number(z.surchargeAmount ?? 0) > 0
+              ? "PAID"
+              : z.hasPrivateTransfer && Number(z.privateTransferCharge ?? 0) > 0
+                ? "PRIVATE"
+                : "FREE"),
+          currency: z.currency || "THB",
+          isActive: z.isActive ?? true,
+          sortOrder: z.sortOrder ?? idx,
+        }))
+      : [],
+    pickupAssignmentExtras:
+      (raw.pickupAssignmentExtras ??
+        (meta.pickupAssignmentExtras as Record<string, PickupAssignmentExtra> | undefined)) ??
+      {},
+    removedGlobalZoneIds: Array.isArray(raw.removedGlobalZoneIds)
+      ? (raw.removedGlobalZoneIds as string[])
+      : Array.isArray(meta.removedGlobalZoneIds)
+        ? (meta.removedGlobalZoneIds as string[])
+        : [],
+    transferSettings:
+      (raw.transferSettings ??
+        (meta.transferSettings as PackageTransferSettings | undefined)) ?? {
+        allowNoTransferNeeded: false,
+        meetingPoint: null,
+      },
     atvPickupSchedule: (raw.atvPickupSchedule ?? meta.atvPickupSchedule) as
       | AtvPickupScheduleConfig
       | undefined,
@@ -424,6 +464,15 @@ function serializeDraftForApi(
       images: draft.images,
       imageAlts: draft.imageAlts,
       scheduleDetails: draft.scheduleDetails,
+      ...(draft.pickupAssignmentExtras
+        ? { pickupAssignmentExtras: draft.pickupAssignmentExtras }
+        : {}),
+      ...(draft.removedGlobalZoneIds && draft.removedGlobalZoneIds.length > 0
+        ? { removedGlobalZoneIds: draft.removedGlobalZoneIds }
+        : { removedGlobalZoneIds: [] }),
+      ...(packageType !== "TOUR_PACKAGE" && draft.transferSettings
+        ? { transferSettings: draft.transferSettings }
+        : {}),
     },
   } as BuilderDraftData;
 }
@@ -561,7 +610,6 @@ export function SimpleProductBuilder({
   const [saveState, setSaveState] = React.useState<
     "idle" | "saving" | "saved" | "error" | "conflict"
   >("idle");
-  const [lastSavedAt, setLastSavedAt] = React.useState<string | null>(null);
   const [statusMessage, setStatusMessage] = React.useState<string | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [isPublishConfirmOpen, setIsPublishConfirmOpen] = React.useState(false);
@@ -597,7 +645,6 @@ export function SimpleProductBuilder({
           setDraft(hydrateDraftFromRevision(res.data, packageType));
           setIsDirty(false);
           setSaveState("saved");
-          setLastSavedAt(new Date().toLocaleTimeString());
         }
       } catch {
         setErrorMessage("Failed to load draft revision for this package.");
@@ -701,7 +748,6 @@ export function SimpleProductBuilder({
         if (draftMutationSeqRef.current === saveSeq) {
           setIsDirty(false);
           setSaveState("saved");
-          setLastSavedAt(new Date().toLocaleTimeString());
         } else {
           setSaveState("idle");
         }
@@ -895,8 +941,7 @@ export function SimpleProductBuilder({
       {/* Top Header Bar */}
       <header className="sticky top-16 z-20 border-b border-[#E5EAED] bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 px-3 py-3 sm:px-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
               {onClose ? (
                 <button
                   type="button"
@@ -916,7 +961,7 @@ export function SimpleProductBuilder({
                   <span>Tours</span>
                 </Link>
               )}
-              <span className="text-[#CBD5E1]">/</span>
+              <span className="text-[#CBD5E1] shrink-0">/</span>
               <div className="flex items-center gap-2 min-w-0">
                 <h1 className="text-sm sm:text-base font-bold text-[#18282A] truncate">
                   {serviceId ? "Edit Package" : "Create Package"}
@@ -930,29 +975,37 @@ export function SimpleProductBuilder({
                     {liveStatus}
                   </span>
                 ) : null}
+                <span
+                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center"
+                  data-testid="save-status-indicator"
+                  title={
+                    saveState === "saving"
+                      ? "Saving draft"
+                      : saveState === "error" || saveState === "conflict"
+                        ? "Save failed"
+                        : saveState === "saved" && !isDirty
+                          ? "All changes saved"
+                          : undefined
+                  }
+                  aria-label={
+                    saveState === "saving"
+                      ? "Saving draft"
+                      : saveState === "error" || saveState === "conflict"
+                        ? "Save failed"
+                        : saveState === "saved" && !isDirty
+                          ? "All changes saved"
+                          : undefined
+                  }
+                >
+                  {saveState === "saving" ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#176779]" aria-hidden="true" />
+                  ) : saveState === "error" || saveState === "conflict" ? (
+                    <AlertTriangle className="h-3.5 w-3.5 text-red-600" aria-hidden="true" />
+                  ) : saveState === "saved" && !isDirty ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                  ) : null}
+                </span>
               </div>
-            </div>
-
-            <div
-              className="flex items-center gap-1.5 text-xs text-[#74818A]"
-              data-testid="save-status-indicator"
-            >
-              {saveState === "saving" && (
-                <span className="inline-flex items-center gap-1 text-[#176779] font-medium">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Saving...
-                </span>
-              )}
-              {saveState === "saved" && lastSavedAt && (
-                <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Saved {lastSavedAt}
-                </span>
-              )}
-              {isDirty && saveState !== "saving" && saveState !== "conflict" && (
-                <span className="text-amber-700 font-medium">Unsaved changes</span>
-              )}
-            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
@@ -1047,8 +1100,21 @@ export function SimpleProductBuilder({
         )}
 
         {errorMessage && saveState !== "conflict" && (
-          <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800">
-            {errorMessage}
+          <div
+            role="alert"
+            data-testid="save-error-toast"
+            className="fixed bottom-5 right-5 z-50 flex max-w-md items-start gap-2.5 rounded-xl border border-red-200 bg-white px-4 py-3 text-xs font-medium text-red-800 shadow-lg"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+            <span className="flex-1 leading-relaxed">{errorMessage}</span>
+            <button
+              type="button"
+              onClick={() => setErrorMessage(null)}
+              aria-label="Dismiss error"
+              className="shrink-0 rounded-md p-0.5 text-red-500 hover:bg-red-50 hover:text-red-700 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
           </div>
         )}
 
@@ -1236,6 +1302,15 @@ export function SimpleProductBuilder({
                 {activeStep === "pickup" && (
                   <PickupTransfersSection
                     assignments={draft.pickupAssignments}
+                    customPickupZones={draft.pickupZones ?? []}
+                    pickupAssignmentExtras={draft.pickupAssignmentExtras ?? {}}
+                    removedGlobalZoneIds={draft.removedGlobalZoneIds ?? []}
+                    transferSettings={
+                      draft.transferSettings ?? {
+                        allowNoTransferNeeded: false,
+                        meetingPoint: null,
+                      }
+                    }
                     timeSlots={draft.timeSlots}
                     packageType={effectivePackageType}
                     aquaThrillConfig={draft.aquaThrillConfig}
@@ -1256,6 +1331,16 @@ export function SimpleProductBuilder({
                         : draft.atvPickupSchedule
                     }
                     onChange={(pickupAssignments) => updateDraft({ pickupAssignments })}
+                    onChangeCustomPickupZones={(pickupZones) => updateDraft({ pickupZones })}
+                    onChangePickupAssignmentExtras={(pickupAssignmentExtras) =>
+                      updateDraft({ pickupAssignmentExtras })
+                    }
+                    onChangeRemovedGlobalZoneIds={(removedGlobalZoneIds) =>
+                      updateDraft({ removedGlobalZoneIds })
+                    }
+                    onChangeTransferSettings={(transferSettings) =>
+                      updateDraft({ transferSettings })
+                    }
                     onChangeTimeSlots={(timeSlots) => updateDraft({ timeSlots })}
                     onChangeAtvPickupSchedule={(schedule) =>
                       updateDraft(
