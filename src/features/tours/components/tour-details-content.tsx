@@ -97,20 +97,6 @@ export function TourDetailsTabsContent({ tour }: { tour: Tour }) {
           showGlobalTime={Boolean(
             (tour.metadata as { showGlobalTime?: boolean } | null | undefined)?.showGlobalTime
           )}
-          transferSettings={
-            (tour.metadata as {
-              transferSettings?: {
-                allowNoTransferNeeded?: boolean;
-                meetingPoint?: {
-                  name?: string;
-                  address?: string;
-                  googleMapsUrl?: string;
-                  latitude?: number | null;
-                  longitude?: number | null;
-                } | null;
-              };
-            } | null | undefined)?.transferSettings
-          }
         />
       )}
 
@@ -502,21 +488,10 @@ function PickupZonesSection({
   pickupZones,
   currency,
   showGlobalTime = false,
-  transferSettings,
 }: {
   pickupZones: TourPickupZoneItem[];
   currency: string;
   showGlobalTime?: boolean;
-  transferSettings?: {
-    allowNoTransferNeeded?: boolean;
-    meetingPoint?: {
-      name?: string;
-      address?: string;
-      googleMapsUrl?: string;
-      latitude?: number | null;
-      longitude?: number | null;
-    } | null;
-  };
 }) {
   const freeZones = pickupZones.filter(
     (z) => z.transferType !== "PRIVATE" && z.surchargeAmount === 0
@@ -695,21 +670,6 @@ function PickupZonesSection({
               </div>
             ))}
           </div>
-        </div>
-      )}
-
-      {/* No Transfer Needed Info */}
-      {transferSettings?.allowNoTransferNeeded && (
-        <div
-          data-testid="tour-details-no-transfer-info"
-          className="rounded-2xl border border-[#176779]/25 bg-[#F4FBFC] p-4 sm:p-5 text-xs text-[#18282A]"
-        >
-          <p className="font-outfit text-sm font-bold text-[#176779]">
-            No Transfer Needed Available
-          </p>
-          <p className="mt-1 text-[#526069]">
-            Guests who prefer to arrange their own transportation can select &ldquo;No Transfer Needed&rdquo; during checkout with no transfer surcharge.
-          </p>
         </div>
       )}
 
