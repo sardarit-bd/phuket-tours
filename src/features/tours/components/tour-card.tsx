@@ -228,49 +228,6 @@ export function TourCard({
             </Link>
           </h3>
 
-          {/* Dynamic Transfer Summary Pill (derived from authoritative tour.pickupZones / transferSettings) */}
-          {(() => {
-            const zones = (tour.pickupZones || []).filter((z) => z.isActive);
-            const allowNoTransfer = Boolean(
-              (tour.metadata as { transferSettings?: { allowNoTransferNeeded?: boolean } } | undefined)
-                ?.transferSettings?.allowNoTransferNeeded
-            );
-            if (zones.length === 0 && !allowNoTransfer) return null;
-
-            const hasFree = zones.some(
-              (z) => z.transferType !== "PRIVATE" && Number(z.surchargeAmount ?? 0) === 0
-            );
-            const paidAmounts = zones
-              .filter((z) => z.transferType !== "PRIVATE" && Number(z.surchargeAmount ?? 0) > 0)
-              .map((z) => Number(z.surchargeAmount));
-            const privateAmounts = zones
-              .filter((z) => z.transferType === "PRIVATE" && Number(z.privateTransferCharge ?? 0) > 0)
-              .map((z) => Number(z.privateTransferCharge));
-
-            let label: string | null = null;
-            if (hasFree) {
-              label = "Free Transfer Areas";
-            } else if (paidAmounts.length > 0) {
-              label = `Transfer from ${formatCurrencyAmount(Math.min(...paidAmounts))}`;
-            } else if (privateAmounts.length > 0) {
-              label = `Private Transfer from ${formatCurrencyAmount(Math.min(...privateAmounts))}`;
-            } else if (allowNoTransfer) {
-              label = "Own Transfer Available";
-            }
-            if (!label) return null;
-
-            return (
-              <div className="mt-2">
-                <span
-                  data-testid="tour-card-transfer-badge"
-                  className="inline-flex items-center rounded-full bg-[#E8F6F8] px-2.5 py-0.5 text-[11px] font-semibold text-[#176779]"
-                >
-                  {label}
-                </span>
-              </div>
-            );
-          })()}
-
           {/* Rating Summary */}
           {tour.reviews && (
             <div className="mt-2 flex items-center gap-1.5 text-xs">
