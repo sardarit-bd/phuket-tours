@@ -116,6 +116,7 @@ export interface CreateCustomerBookingInput {
   departureTime?: string;
   pickupLocation?: string;
   isPrivateTransfer?: boolean;
+  transferMode?: "STANDARD_PICKUP" | "PRIVATE_TRANSFER" | "NO_TRANSFER";
   includeLanguageGuide?: boolean;
   travelDate?: string;
   adults?: number;
@@ -162,6 +163,7 @@ export interface CreateGuestBookingInput {
   departureTime?: string;
   pickupLocation?: string;
   isPrivateTransfer?: boolean;
+  transferMode?: "STANDARD_PICKUP" | "PRIVATE_TRANSFER" | "NO_TRANSFER";
   includeLanguageGuide?: boolean;
   travelDate?: string;
   adults?: number;

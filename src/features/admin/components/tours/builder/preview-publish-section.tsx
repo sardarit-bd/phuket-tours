@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { stripFontFamilyFromHtml } from "@/lib/sanitize-rich-text-font";
+import { RichTextContent } from "@/components/RichTextContent";
 import { CheckCircle2, AlertTriangle, Clock, MapPin, Users, Info, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { deriveJetskiDisplayPrice } from "@/lib/pricing";
@@ -122,6 +122,8 @@ export function getPublishValidation(
             : deriveJetskiDisplayPrice(draft.packages) !== null;
   const hasPickupConfig =
     draft.pickupAssignments.length > 0 ||
+    (draft.pickupZones?.length ?? 0) > 0 ||
+    Boolean(draft.transferSettings?.allowNoTransferNeeded) ||
     draft.timeSlots.length > 0 ||
     (isAtv && (draft.atvPickupSchedule?.sessions?.length ?? 0) > 0) ||
     (isBuggy && (draft.buggyPickupSchedule?.sessions?.length ?? 0) > 0) ||
@@ -471,13 +473,9 @@ export function PreviewPublishSection({
 
           <div className="border-t border-[#F1F5F9] pt-4">
             <h4 className="text-sm font-bold text-[#18282A] mb-2">Overview</h4>
-            <div
-              className="font-sans text-sm leading-relaxed text-[#334155] [&_*]:!font-sans [&_h2]:text-base [&_h2]:font-bold [&_h2]:mt-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
-              dangerouslySetInnerHTML={{
-                __html: stripFontFamilyFromHtml(
-                  draft.description || "<p>No description provided yet.</p>"
-                ),
-              }}
+            <RichTextContent
+              content={draft.description}
+              emptyFallback={<p className="text-sm text-[#74818A]">No description provided yet.</p>}
             />
           </div>
 
@@ -560,10 +558,7 @@ export function PreviewPublishSection({
           {draft.itineraryContent.replace(/<[^>]*>/g, "").trim().length > 0 ? (
             <div className="border-t border-[#F1F5F9] pt-4 space-y-2">
               <h4 className="text-sm font-bold text-[#18282A]">Itinerary</h4>
-              <div
-                className="font-sans text-sm leading-relaxed text-[#334155] [&_*]:!font-sans [&_h2]:text-base [&_h2]:font-bold [&_h2]:mt-2 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:mt-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:text-[#176779] [&_a]:underline"
-                dangerouslySetInnerHTML={{ __html: stripFontFamilyFromHtml(draft.itineraryContent) }}
-              />
+              <RichTextContent content={draft.itineraryContent} />
             </div>
           ) : draft.itinerary.length > 0 ? (
             <div className="border-t border-[#F1F5F9] pt-4 space-y-2">

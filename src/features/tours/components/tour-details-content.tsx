@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { stripFontFamilyFromHtml } from "@/lib/sanitize-rich-text-font";
+import { RichTextContent } from "@/components/RichTextContent";
 import { Compass, Calendar, Clock, MapPin, Car, ShieldCheck, Check } from "lucide-react";
 import type { Tour, TourItineraryItem, TourTimeSlotItem, TourPickupZoneItem } from "@/features/tours/types/tour";
 import { formatPrice } from "@/lib/utils";
@@ -97,6 +97,20 @@ export function TourDetailsTabsContent({ tour }: { tour: Tour }) {
           showGlobalTime={Boolean(
             (tour.metadata as { showGlobalTime?: boolean } | null | undefined)?.showGlobalTime
           )}
+          transferSettings={
+            (tour.metadata as {
+              transferSettings?: {
+                allowNoTransferNeeded?: boolean;
+                meetingPoint?: {
+                  name?: string;
+                  address?: string;
+                  googleMapsUrl?: string;
+                  latitude?: number | null;
+                  longitude?: number | null;
+                } | null;
+              };
+            } | null | undefined)?.transferSettings
+          }
         />
       )}
 
@@ -279,10 +293,10 @@ export function TourItinerarySection({ tour }: { tour: Tour }) {
             Tour itinerary
           </h3>
         </div>
-        <div
+        <RichTextContent
+          content={tour.itineraryContent}
           data-testid="rich-text-itinerary"
-          className="rounded-2xl border border-[#E5EAED] bg-white p-5 sm:p-6 font-sans text-sm leading-relaxed text-[#334155] [&_*]:!font-sans [&_h2]:text-base [&_h2]:font-bold [&_h2]:text-[#18282A] [&_h2]:mt-4 [&_h2]:mb-1.5 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-[#18282A] [&_h3]:mt-3 [&_h3]:mb-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1 [&_a]:text-[#176779] [&_a]:underline"
-          dangerouslySetInnerHTML={{ __html: stripFontFamilyFromHtml(tour.itineraryContent!) }}
+          className="rounded-2xl border border-[#E5EAED] bg-white p-5 sm:p-6"
         />
       </section>
     );
@@ -488,13 +502,29 @@ function PickupZonesSection({
   pickupZones,
   currency,
   showGlobalTime = false,
+  transferSettings,
 }: {
   pickupZones: TourPickupZoneItem[];
   currency: string;
   showGlobalTime?: boolean;
+  transferSettings?: {
+    allowNoTransferNeeded?: boolean;
+    meetingPoint?: {
+      name?: string;
+      address?: string;
+      googleMapsUrl?: string;
+      latitude?: number | null;
+      longitude?: number | null;
+    } | null;
+  };
 }) {
-  const freeZones = pickupZones.filter((z) => z.surchargeAmount === 0);
-  const paidZones = pickupZones.filter((z) => z.surchargeAmount > 0);
+  const freeZones = pickupZones.filter(
+    (z) => z.transferType !== "PRIVATE" && z.surchargeAmount === 0
+  );
+  const paidZones = pickupZones.filter(
+    (z) => z.transferType !== "PRIVATE" && z.surchargeAmount > 0
+  );
+  const privateOnlyZones = pickupZones.filter((z) => z.transferType === "PRIVATE");
   const privateTransferZones = pickupZones.filter(
     (z) =>
       z.hasPrivateTransfer &&
@@ -630,6 +660,56 @@ function PickupZonesSection({
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Private-Only Transfer Zones */}
+      {privateOnlyZones.length > 0 && (
+        <div
+          data-testid="pickup-private-only-zones"
+          className="rounded-2xl border border-[#176779]/25 bg-[#F4FBFC] p-4 sm:p-5 space-y-3.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-outfit text-sm font-bold text-[#18282A]">
+              Private Transfer Areas
+            </h3>
+            <span className="rounded-full bg-[#176779] px-2.5 py-0.5 text-[11px] font-semibold text-white shrink-0">
+              Private Transfer
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {privateOnlyZones.map((zone) => (
+              <div
+                key={zone.id}
+                className="flex flex-col justify-between rounded-xl border border-[#D7EAEE] bg-white p-3.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-sm font-semibold leading-snug text-[#18282A]">
+                    {zone.zoneName}
+                  </span>
+                  <span className="shrink-0 text-xs font-bold tabular-nums text-[#176779]">
+                    {formatPrice(Number(zone.privateTransferCharge ?? 0), zone.currency || currency)}
+                  </span>
+                </div>
+                {renderZonePickupTimes(zone)}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* No Transfer Needed Info */}
+      {transferSettings?.allowNoTransferNeeded && (
+        <div
+          data-testid="tour-details-no-transfer-info"
+          className="rounded-2xl border border-[#176779]/25 bg-[#F4FBFC] p-4 sm:p-5 text-xs text-[#18282A]"
+        >
+          <p className="font-outfit text-sm font-bold text-[#176779]">
+            No Transfer Needed Available
+          </p>
+          <p className="mt-1 text-[#526069]">
+            Guests who prefer to arrange their own transportation can select &ldquo;No Transfer Needed&rdquo; during checkout with no transfer surcharge.
+          </p>
         </div>
       )}
 

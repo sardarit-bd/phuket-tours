@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import type { Tour } from "@/features/tours/types/tour";
 import { formatPrice } from "@/lib/utils";
+import { RichTextContent } from "@/components/RichTextContent";
 import { resolveCanonicalTourType } from "../utils/tour-type-resolver";
 import { resolveTourDuration } from "../utils/format-tour-duration";
 import { formatDurationFromMinutes } from "../utils/duration-converter";
@@ -87,17 +88,11 @@ export function OverviewSection({ tour }: { tour: Tour }) {
           <h2 className="font-outfit text-lg font-bold text-[#18282A]">
             About this tour
           </h2>
-          {/<[a-z][\s\S]*>/i.test(tour.description) ? (
-            <div
-              data-testid="rich-text-description"
-              className="mt-3 text-sm leading-relaxed text-[#5C6C6E] [&_h2]:font-outfit [&_h2]:text-base [&_h2]:font-bold [&_h2]:text-[#18282A] [&_h2]:mt-4 [&_h2]:mb-1.5 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-[#18282A] [&_h3]:mt-3 [&_h3]:mb-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1 [&_a]:text-[#176779] [&_a]:underline"
-              dangerouslySetInnerHTML={{ __html: tour.description }}
-            />
-          ) : (
-            <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[#5C6C6E]">
-              {tour.description}
-            </p>
-          )}
+          <RichTextContent
+            content={tour.description}
+            data-testid="rich-text-description"
+            className="mt-3"
+          />
         </section>
       )}
 

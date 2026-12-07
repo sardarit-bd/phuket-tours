@@ -8,6 +8,11 @@ import {
   AgentBookingStatusBadge,
   AgentPaymentStatusBadge,
 } from "@/features/agent/components/common/agent-status-badges";
+import {
+  TransferSnapshotCard,
+  extractBookingTransferSnapshot,
+  extractLastTransferAmendment,
+} from "@/components/TransferSnapshotCard";
 import { Button } from "@/components/ui/button";
 import {
   Calendar,
@@ -255,8 +260,16 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
   const departureSessionDisplay = booking.timeSlot
     ? `${booking.timeSlot.name} (${booking.departureTime || booking.timeSlot.departureTime})`
     : booking.departureTime || null;
+  const transferSnapshot = extractBookingTransferSnapshot((booking as any).metadata);
+  const lastTransferAmendment = extractLastTransferAmendment((booking as any).metadata);
+  const originalFinalPrice = (() => {
+    const raw = ((booking as any).metadata as Record<string, unknown> | null)?.originalFinalPrice;
+    return typeof raw === "number" && Number.isFinite(raw) ? raw : null;
+  })();
   const pickupPointDisplay =
-    parsedPickup.pickupPoint || booking.pickupZone?.zoneName || null;
+    transferSnapshot?.transferMode === "NO_TRANSFER"
+      ? null
+      : parsedPickup.pickupPoint || booking.pickupZone?.zoneName || null;
 
   const isPaid = booking.paymentStatus === "PAID";
   const verifiedPayments = (booking.payments || []).filter(
@@ -385,6 +398,44 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
               </dl>
             </div>
           </div>
+
+          {/* C1b. Immutable Transfer / Meeting Point Snapshot */}
+          {transferSnapshot && (
+            <TransferSnapshotCard
+              snapshot={transferSnapshot}
+              lastAmendment={lastTransferAmendment}
+            />
+          )}
+
+          {/* C1c. Additional Balance Due Notice (e.g., Post-Booking Transfer Added) */}
+          {outstandingBalance > 0 && amountPaid > 0 && (
+            <div
+              data-testid="customer-additional-balance-banner"
+              className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-[#18282A] space-y-1.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-amber-900">
+                  Additional Payment Due ({booking.paymentStatus})
+                </span>
+                <span className="font-bold text-amber-900 text-sm">
+                  {formatPrice(outstandingBalance, currency)}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[#526069]">
+                {originalFinalPrice != null && originalFinalPrice !== booking.finalPrice && (
+                  <span>
+                    Original Total: <strong>{formatPrice(originalFinalPrice, currency)}</strong>
+                  </span>
+                )}
+                <span>
+                  Updated Total: <strong>{formatPrice(booking.finalPrice, currency)}</strong>
+                </span>
+                <span>
+                  Paid: <strong className="text-emerald-700">{formatPrice(amountPaid, currency)}</strong>
+                </span>
+              </div>
+            </div>
+          )}
 
           {/* C2. Package / Jet Ski Details (when a package is associated with the booking) */}
           {(booking.package || booking.packageId || departureSessionDisplay) && (

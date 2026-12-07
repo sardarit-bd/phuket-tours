@@ -8,6 +8,11 @@ import {
 
 import * as React from "react";
 import { TourPackageSnapshotCard } from "@/features/bookings/components/tour-package-snapshot-card";
+import {
+  TransferSnapshotCard,
+  extractBookingTransferSnapshot,
+  extractLastTransferAmendment,
+} from "@/components/TransferSnapshotCard";
 import type { TourPackagePricingSnapshot } from "@/features/tours/utils/tour-package-pricing";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -1091,10 +1096,16 @@ export function StaffBookingDetailsDialog({
                     onClick={async () => {
                       setPaymentLinkError(null);
                       try {
-                        const res = await generatePaymentLink({ bookingId: booking.id }).unwrap();
+                        const res = await generatePaymentLink({
+                          bookingId: booking.id,
+                          sendEmail: true,
+                        }).unwrap();
                         const linkData = (res as any)?.data || res;
                         if (linkData?.paymentUrl) {
                           setGeneratedPaymentUrl(linkData.paymentUrl);
+                          if (linkData.emailSent && linkData.sentToEmail) {
+                            setActionSuccess(`Payment link sent to ${linkData.sentToEmail}`);
+                          }
                         }
                       } catch (err: any) {
                         setPaymentLinkError(
@@ -1142,16 +1153,37 @@ export function StaffBookingDetailsDialog({
           </div>
 
           <div className="space-y-2.5 text-xs pt-0.5">
-            {parsedNotes.pickupLocation ? (
-              <div className="bg-[#E8F8F5]/60 border border-[#176779]/20 rounded-lg p-2.5">
-                <span className="font-semibold text-[#176779] block mb-0.5">Pickup Location:</span>
-                <p className="text-[#18282A] font-medium">{parsedNotes.pickupLocation}</p>
-              </div>
-            ) : (
-              <div className="bg-[#F8FAFB] border border-[#E5EAED] rounded-lg p-2.5 text-[#74818A]">
-                No pickup location specified.
-              </div>
-            )}
+            {(() => {
+              const transferSnap = extractBookingTransferSnapshot((booking as any).metadata);
+              const lastTransferAmend = extractLastTransferAmendment((booking as any).metadata);
+              if (transferSnap) {
+                return (
+                  <>
+                    <TransferSnapshotCard
+                      snapshot={transferSnap}
+                      lastAmendment={lastTransferAmend}
+                      compact
+                    />
+                    {transferSnap.transferMode !== "NO_TRANSFER" && parsedNotes.pickupLocation && (
+                      <div className="bg-[#E8F8F5]/60 border border-[#176779]/20 rounded-lg p-2.5">
+                        <span className="font-semibold text-[#176779] block mb-0.5">Hotel / Room:</span>
+                        <p className="text-[#18282A] font-medium">{parsedNotes.pickupLocation}</p>
+                      </div>
+                    )}
+                  </>
+                );
+              }
+              return parsedNotes.pickupLocation ? (
+                <div className="bg-[#E8F8F5]/60 border border-[#176779]/20 rounded-lg p-2.5">
+                  <span className="font-semibold text-[#176779] block mb-0.5">Pickup Location:</span>
+                  <p className="text-[#18282A] font-medium">{parsedNotes.pickupLocation}</p>
+                </div>
+              ) : (
+                <div className="bg-[#F8FAFB] border border-[#E5EAED] rounded-lg p-2.5 text-[#74818A]">
+                  No pickup location specified.
+                </div>
+              );
+            })()}
 
             {parsedNotes.specialRequests ? (
               <div className="bg-[#F8FAFB] border border-[#E5EAED] rounded-lg p-2.5">

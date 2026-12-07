@@ -178,6 +178,7 @@ export interface CreateAgentBookingInput {
   departureTime?: string;
   pickupLocation?: string;
   isPrivateTransfer?: boolean;
+  transferMode?: "STANDARD_PICKUP" | "PRIVATE_TRANSFER" | "NO_TRANSFER";
   includeLanguageGuide?: boolean;
   travelDate?: string;
   adults?: number;

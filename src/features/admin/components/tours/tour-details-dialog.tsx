@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { RichTextContent } from "@/components/RichTextContent";
 import {
   Calendar,
   Clock,
@@ -34,14 +35,6 @@ export interface TourDetailsDialogProps {
   onClose: () => void;
   tour: AdminServiceRecord | null;
   onEdit?: (tour: AdminServiceRecord) => void;
-}
-
-function sanitizeRichHtml(html: string): string {
-  return html
-    .replace(/<(script|iframe|object|embed|style|form)[^>]*>[\s\S]*?<\/\1>/gi, "")
-    .replace(/<(script|iframe|object|embed|style|form)[^>]*\/?>/gi, "")
-    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/(href|src)\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*')/gi, '$1="#"');
 }
 
 export function TourDetailsDialog({
@@ -174,25 +167,16 @@ export function TourDetailsDialog({
           <h4 className="text-xs font-bold uppercase tracking-wider text-[#74818A]">
             Tour Description
           </h4>
-          {currentRecord.description ? (
-            /<[a-z][\s\S]*>/i.test(currentRecord.description) ? (
-              <div
-                data-testid="tour-details-html-description"
-                className="mt-2 prose prose-sm max-w-none text-xs sm:text-sm leading-relaxed text-[#18282A] [&_h2]:text-sm [&_h2]:font-bold [&_h2]:mt-3 [&_h2]:mb-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-2"
-                dangerouslySetInnerHTML={{
-                  __html: sanitizeRichHtml(currentRecord.description),
-                }}
-              />
-            ) : (
-              <p className="mt-2 text-xs sm:text-sm leading-relaxed text-[#18282A] whitespace-pre-line">
-                {currentRecord.description}
+          <RichTextContent
+            content={currentRecord.description}
+            data-testid="tour-details-html-description"
+            className="mt-2"
+            emptyFallback={
+              <p className="mt-2 text-xs sm:text-sm leading-relaxed text-[#74818A]">
+                No description provided for this tour package.
               </p>
-            )
-          ) : (
-            <p className="mt-2 text-xs sm:text-sm leading-relaxed text-[#74818A]">
-              No description provided for this tour package.
-            </p>
-          )}
+            }
+          />
         </div>
 
         {/* Key Attributes Grid */}

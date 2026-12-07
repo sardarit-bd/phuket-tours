@@ -196,6 +196,44 @@ export interface BuilderPricingData {
   taxRate: number;
 }
 
+export type PickupTransferType = "FREE" | "PAID" | "PRIVATE";
+
+export type BookingTransferMode = "STANDARD_PICKUP" | "PRIVATE_TRANSFER" | "NO_TRANSFER";
+
+export interface MeetingPointConfig {
+  name: string;
+  address: string;
+  googleMapsUrl: string;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+export interface PackageTransferSettings {
+  allowNoTransferNeeded: boolean;
+  meetingPoint?: MeetingPointConfig | null;
+}
+
+export interface PickupAssignmentExtra {
+  zoneNameOverride?: string | null;
+  transferType?: PickupTransferType | null;
+}
+
+export interface BuilderCustomPickupZone {
+  id?: string;
+  zoneName: string;
+  description?: string | null;
+  morningPickupTime?: string | null;
+  afternoonPickupTime?: string | null;
+  transferType: PickupTransferType;
+  surchargeAmount: number;
+  hasPrivateTransfer: boolean;
+  privateTransferCharge?: number | null;
+  surchargeUnit?: "PER_BOOKING" | "PER_PERSON" | "PER_VEHICLE";
+  currency: string;
+  isActive: boolean;
+  sortOrder: number;
+}
+
 export interface BuilderPickupAssignment {
   pickupZoneId: string;
   morningPickupTimeOverride?: string | null;
@@ -267,8 +305,12 @@ export interface BuilderDraftData {
   showGlobalTime?: boolean;
   tourPackagePricing?: TourPackagePricingConfig;
 
-  // Step 5: Pickup (ServicePickupZoneAssignment[] + optional ATV/Buggy pickup schedule & transfer charges)
+  // Step 5: Pickup (ServicePickupZoneAssignment[] + package-specific PickupZone[] + No Transfer Needed)
   pickupAssignments: BuilderPickupAssignment[];
+  pickupZones?: BuilderCustomPickupZone[];
+  pickupAssignmentExtras?: Record<string, PickupAssignmentExtra>;
+  removedGlobalZoneIds?: string[];
+  transferSettings?: PackageTransferSettings;
   atvPickupSchedule?: AtvPickupScheduleConfig;
   buggyPickupSchedule?: AtvPickupScheduleConfig;
   tourPackagePickup?: TourPackagePickupConfig;
