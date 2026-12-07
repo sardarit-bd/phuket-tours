@@ -45,6 +45,7 @@ import { parseStaffNotes } from "./staff-booking-details-dialog";
 import { formatReportMoney } from "@/features/admin/utils/format";
 import { AtvBookingEditor } from "./booking-editor/packages/AtvBookingEditor";
 import { extractActiveAtvDurations } from "./booking-editor/mappers";
+import { extractAtvPickupAreas } from "@/lib/atv-pickup";
 
 export interface AmendBookingDialogProps {
   isOpen: boolean;
@@ -172,6 +173,8 @@ export function AmendBookingDialog({
   const [infants, setInfants] = React.useState(0);
   const [packageQuantity, setPackageQuantity] = React.useState(1);
   const [atvDurationOptionId, setAtvDurationOptionId] = React.useState("");
+  const [atvPickupArea, setAtvPickupArea] = React.useState("");
+  const [atvPickupTime, setAtvPickupTime] = React.useState("");
   const [hotelName, setHotelName] = React.useState("");
   const [roomNumber, setRoomNumber] = React.useState("");
   const [departureTime, setDepartureTime] = React.useState("");
@@ -299,6 +302,11 @@ export function AmendBookingDialog({
       } else if (bkgMeta.atvPricingSnapshot) {
         setBuggyRiders(0);
         setAtvDurationOptionId(bkgMeta.atvPricingSnapshot.durationOptionId ?? "");
+        setAtvPickupArea((bkgMeta.atvPricingSnapshot as { pickupArea?: string }).pickupArea ?? "");
+        setAtvPickupTime(
+          (bkgMeta.atvPricingSnapshot as { pickupTime?: string }).pickupTime ??
+            String((booking as { departureTime?: string }).departureTime ?? "")
+        );
         setAdults(Math.max(0, Number(bkgMeta.atvPricingSnapshot.adultQuantity ?? 0)));
         setChildren(Math.max(0, Number(bkgMeta.atvPricingSnapshot.childQuantity ?? 0)));
         setInfants(0);
@@ -457,6 +465,10 @@ export function AmendBookingDialog({
   const isAtvTour = isAtvBooking;
   const atvDurationOptions = React.useMemo(
     () => extractActiveAtvDurations(fullService?.metadata as Record<string, unknown> | undefined),
+    [fullService?.metadata]
+  );
+  const atvPickupAreas = React.useMemo(
+    () => extractAtvPickupAreas(fullService?.metadata as Record<string, unknown> | undefined),
     [fullService?.metadata]
   );
   const selectedAtvDuration = React.useMemo(
@@ -755,6 +767,9 @@ export function AmendBookingDialog({
               riderQuantity: packageQuantity,
               passengerQuantity: adults,
               children: 0,
+              ...(atvPickupArea && atvPickupTime
+                ? { pickupArea: atvPickupArea, departureTime: atvPickupTime }
+                : {}),
             }
           : {}),
         ...(isBuggyBooking ? { riders: buggyRiders, passengers: adults } : {}),
@@ -1352,8 +1367,11 @@ export function AmendBookingDialog({
                   riderQuantity: packageQuantity,
                   passengerQuantity: adults,
                   legacyChildQuantity: children,
+                  pickupArea: atvPickupArea,
+                  pickupTime: atvPickupTime,
                 }}
                 durationOptions={atvDurationOptions}
+                pickupAreas={atvPickupAreas}
                 onChange={(patch) => {
                   if (patch.durationOptionId !== undefined) {
                     setAtvDurationOptionId(patch.durationOptionId);
@@ -1366,6 +1384,12 @@ export function AmendBookingDialog({
                   }
                   if (patch.legacyChildQuantity !== undefined) {
                     setChildren(patch.legacyChildQuantity);
+                  }
+                  if (patch.pickupArea !== undefined) {
+                    setAtvPickupArea(patch.pickupArea);
+                  }
+                  if (patch.pickupTime !== undefined) {
+                    setAtvPickupTime(patch.pickupTime);
                   }
                 }}
               />

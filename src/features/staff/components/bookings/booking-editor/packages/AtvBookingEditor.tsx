@@ -2,11 +2,17 @@
 
 import * as React from "react";
 import { Minus, Plus } from "lucide-react";
+import { CustomSelect } from "@/components/ui/custom-select";
+import {
+  getAtvPickupTimesForArea,
+  type AtvPickupAreaOption,
+} from "@/lib/atv-pickup";
 import type { AtvDurationOptionItem, AtvEditorState } from "../types";
 
 export interface AtvBookingEditorProps {
   state: AtvEditorState;
   durationOptions: AtvDurationOptionItem[];
+  pickupAreas?: AtvPickupAreaOption[];
   maxCapacityPerAtv?: number;
   onChange: (patch: Partial<Omit<AtvEditorState, "type">>) => void;
 }
@@ -67,11 +73,13 @@ function QuantityRow({
 export function AtvBookingEditor({
   state,
   durationOptions,
+  pickupAreas = [],
   maxCapacityPerAtv = 2,
   onChange,
 }: AtvBookingEditorProps) {
   const selectedDuration = durationOptions.find((o) => o.id === state.durationOptionId);
   const maxPassengers = state.riderQuantity * maxCapacityPerAtv;
+  const availablePickupTimes = getAtvPickupTimesForArea(pickupAreas, state.pickupArea || "");
 
   return (
     <div data-testid="atv-booking-editor" className="space-y-3 border-t border-[#E5EAED] pt-4">
@@ -175,6 +183,59 @@ export function AtvBookingEditor({
               testIdPrefix="amend-atv-passenger"
             />
           </div>
+
+          {pickupAreas.length > 0 && (
+            <div className="space-y-2.5 border-t border-[#EEF2F3] pt-3" data-testid="amend-atv-pickup-section">
+              <div>
+                <label className="text-[11px] font-semibold text-[#74818A] uppercase tracking-wider block mb-1.5">
+                  Pickup Area
+                </label>
+                <CustomSelect<string>
+                  value={state.pickupArea || ""}
+                  onChange={(nextArea) => {
+                    const validTimes = getAtvPickupTimesForArea(pickupAreas, nextArea);
+                    const nextTime = validTimes.includes(state.pickupTime || "")
+                      ? state.pickupTime || ""
+                      : "";
+                    onChange({ pickupArea: nextArea, pickupTime: nextTime });
+                  }}
+                  options={pickupAreas.map((a) => ({ value: a.area, label: a.area }))}
+                  placeholder="-- Select Pickup Area --"
+                  size="sm"
+                  usePortal
+                  data-testid="amend-atv-pickup-area-select"
+                />
+              </div>
+              {state.pickupArea && availablePickupTimes.length > 0 && (
+                <div>
+                  <label className="text-[11px] font-semibold text-[#74818A] uppercase tracking-wider block mb-1.5">
+                    Pickup Time ({state.pickupArea})
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {availablePickupTimes.map((time, idx) => {
+                      const isSelected = state.pickupTime === time;
+                      return (
+                        <button
+                          key={time}
+                          type="button"
+                          aria-pressed={isSelected}
+                          data-testid={`amend-atv-pickup-time-${idx}`}
+                          onClick={() => onChange({ pickupTime: time })}
+                          className={`rounded-lg border px-2.5 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                            isSelected
+                              ? "border-[#176779] bg-[#F2F9FA] text-[#176779]"
+                              : "border-[#E5EAED] bg-white text-[#18282A] hover:border-[#C5D1D6]"
+                          }`}
+                        >
+                          {time}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

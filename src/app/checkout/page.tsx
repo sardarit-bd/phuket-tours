@@ -66,6 +66,11 @@ import { Input } from "@/components/ui/input";
 import { SingleDatePicker } from "@/components/ui/single-date-picker";
 import { Textarea } from "@/components/ui/textarea";
 import { CustomSelect } from "@/components/ui/custom-select";
+import {
+  extractAtvPickupAreas,
+  getAtvPickupTimesForArea,
+  isValidAtvPickupSelection,
+} from "@/lib/atv-pickup";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatPrice } from "@/lib/utils";
 import { getClientReferralCode } from "@/lib/affiliate/referral-cookie";
@@ -240,6 +245,17 @@ function CheckoutContent() {
   const [atvQuantity, setAtvQuantity] = useState<number>(1);
   const [atvAdults, setAtvAdults] = useState<number>(1);
   const [atvChildren, setAtvChildren] = useState<number>(0);
+  const atvPickupAreas = useMemo(
+    () => extractAtvPickupAreas(tour?.metadata as Record<string, unknown> | undefined),
+    [tour?.metadata]
+  );
+  const hasAtvPickupSchedule = isAtvTour && atvPickupAreas.length > 0;
+  const [selectedAtvPickupArea, setSelectedAtvPickupArea] = useState<string>("");
+  const [selectedAtvPickupTime, setSelectedAtvPickupTime] = useState<string>("");
+  const availableAtvPickupTimes = useMemo(
+    () => getAtvPickupTimesForArea(atvPickupAreas, selectedAtvPickupArea),
+    [atvPickupAreas, selectedAtvPickupArea]
+  );
   const isBuggyTour = Boolean(!isGeneralTour && isPackageTour && (editorType === "BUGGY" || /\bbuggy\b/i.test(tour?.title || "")));
   const buggyPricingConfig = (
     (tour as { metadata?: { buggyPricingConfig?: { riderPrice?: number; adultPassengerPrice?: number; childPassengerPrice?: number } } } | undefined)?.metadata?.buggyPricingConfig ?? null
@@ -947,6 +963,16 @@ function CheckoutContent() {
       return;
     }
 
+    if (
+      hasAtvPickupSchedule &&
+      (!selectedAtvPickupArea ||
+        !selectedAtvPickupTime ||
+        !isValidAtvPickupSelection(atvPickupAreas, selectedAtvPickupArea, selectedAtvPickupTime))
+    ) {
+      setErrorMsg("Please select a valid ATV pickup area and pickup time before confirming.");
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -1004,6 +1030,12 @@ function CheckoutContent() {
                 riderQuantity: atvQuantity,
                 passengerQuantity: atvAdults,
                 children: 0,
+                ...(hasAtvPickupSchedule && selectedAtvPickupArea && selectedAtvPickupTime
+                  ? {
+                      pickupArea: selectedAtvPickupArea,
+                      departureTime: selectedAtvPickupTime,
+                    }
+                  : {}),
               }
             : {}),
           packageItems:
@@ -1117,6 +1149,12 @@ function CheckoutContent() {
                 riderQuantity: atvQuantity,
                 passengerQuantity: atvAdults,
                 children: 0,
+                ...(hasAtvPickupSchedule && selectedAtvPickupArea && selectedAtvPickupTime
+                  ? {
+                      pickupArea: selectedAtvPickupArea,
+                      departureTime: selectedAtvPickupTime,
+                    }
+                  : {}),
               }
             : {}),
           packageItems:
@@ -1204,6 +1242,12 @@ function CheckoutContent() {
                 riderQuantity: atvQuantity,
                 passengerQuantity: atvAdults,
                 children: 0,
+                ...(hasAtvPickupSchedule && selectedAtvPickupArea && selectedAtvPickupTime
+                  ? {
+                      pickupArea: selectedAtvPickupArea,
+                      departureTime: selectedAtvPickupTime,
+                    }
+                  : {}),
               }
             : {}),
           packageItems:
@@ -2820,8 +2864,76 @@ function CheckoutContent() {
               );
             })()}
 
-            {/* Departure Session & Hotel Pickup Transfer */}
-            {((tour?.timeSlots && tour.timeSlots.length > 0) || (tour?.pickupZones && tour.pickupZones.length > 0)) && (
+            {/* ATV Hotel Pickup Area & Pickup Time Selection (replaces generic Departure Session for ATV) */}
+            {hasAtvPickupSchedule && (
+              <div
+                className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs space-y-5"
+                data-testid="atv-pickup-schedule-card"
+              >
+                <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
+                  <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
+                    <Clock className="h-4 w-4 text-[#176779]" />
+                    <span>Hotel Pickup Area &amp; Pickup Time</span>
+                  </h2>
+                </div>
+
+                {/* Step 1: Select Pickup Area */}
+                <div>
+                  <label className="block text-xs font-semibold text-[#18282A] mb-1.5">
+                    Select Pickup Area *
+                  </label>
+                  <CustomSelect<string>
+                    value={selectedAtvPickupArea}
+                    onChange={(nextArea) => {
+                      setSelectedAtvPickupArea(nextArea);
+                      const nextTimes = getAtvPickupTimesForArea(atvPickupAreas, nextArea);
+                      if (!nextTimes.includes(selectedAtvPickupTime)) {
+                        setSelectedAtvPickupTime("");
+                      }
+                    }}
+                    options={atvPickupAreas.map((item) => ({
+                      value: item.area,
+                      label: item.area,
+                    }))}
+                    placeholder="-- Select Pickup Area --"
+                    data-testid="atv-pickup-area-select"
+                  />
+                </div>
+
+                {/* Step 2: Select Pickup Time (dynamic per area) */}
+                {selectedAtvPickupArea && availableAtvPickupTimes.length > 0 && (
+                  <div className="space-y-2 pt-2 border-t border-[#EEF2F3]">
+                    <label className="block text-xs font-semibold text-[#18282A]">
+                      Select Pickup Time ({selectedAtvPickupArea}) *
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      {availableAtvPickupTimes.map((time, idx) => {
+                        const isSelected = selectedAtvPickupTime === time;
+                        return (
+                          <button
+                            key={time}
+                            type="button"
+                            aria-pressed={isSelected}
+                            data-testid={`atv-pickup-time-${idx}`}
+                            onClick={() => setSelectedAtvPickupTime(time)}
+                            className={`rounded-xl border px-3.5 py-3 text-center text-xs font-bold transition-all cursor-pointer ${
+                              isSelected
+                                ? "border-[#176779] bg-[#F2F9FA] text-[#176779] ring-1 ring-[#176779]/25"
+                                : "border-[#E5EAED] bg-white text-[#18282A] hover:border-[#C5D1D6]"
+                            }`}
+                          >
+                            {time}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Departure Session & Hotel Pickup Transfer (non-ATV or ATV without atvPickupSchedule) */}
+            {!hasAtvPickupSchedule && ((tour?.timeSlots && tour.timeSlots.length > 0) || (tour?.pickupZones && tour.pickupZones.length > 0)) && (
               <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs" data-testid="session-pickup-card">
                 <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
                   <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">

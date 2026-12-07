@@ -20,6 +20,8 @@ export interface AtvPricingSnapshotData {
   durationOptionId?: string;
   durationLabel?: string;
   routeDescription?: string;
+  pickupArea?: string;
+  pickupTime?: string;
 }
 
 export function AtvPricingSnapshotCard({
@@ -51,6 +53,14 @@ export function AtvPricingSnapshotCard({
       )}
       {snapshot.routeDescription && (
         <div className="text-[#484848]">Route: {snapshot.routeDescription}</div>
+      )}
+      {(snapshot.pickupArea || snapshot.pickupTime) && (
+        <div className="text-[#484848]" data-testid="atv-snapshot-pickup">
+          Pickup:{" "}
+          <strong>
+            {[snapshot.pickupArea, snapshot.pickupTime].filter(Boolean).join(" · ")}
+          </strong>
+        </div>
       )}
       <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 pt-1">
         {typeof riderQty === "number" && (
