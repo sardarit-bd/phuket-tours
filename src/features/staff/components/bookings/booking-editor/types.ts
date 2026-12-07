@@ -55,6 +55,8 @@ export interface AtvEditorState {
   passengerQuantity: number;
   /** Only populated for legacy ATV bookings without durationOptions */
   legacyChildQuantity: number;
+  pickupArea?: string;
+  pickupTime?: string;
 }
 
 export interface BuggyEditorState {
