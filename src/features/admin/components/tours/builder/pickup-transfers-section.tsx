@@ -222,8 +222,12 @@ export function PickupTransfersSection({
     });
   };
 
-  const renderNoTransferNeededCard = () =>
-    !isTourPackage && onChangeTransferSettings ? (
+  const renderNoTransferNeededCard = () => {
+    // Temporarily hidden from Package Builder UI until client confirms
+    // GPS/meeting-point booking confirmation requirements. Existing
+    // transferSettings metadata remains preserved on load and save.
+    const isBuilderNoTransferVisible = false;
+    return isBuilderNoTransferVisible && !isTourPackage && onChangeTransferSettings ? (
       <div
         data-testid="no-transfer-needed-card"
         className="rounded-2xl border border-[#E5EAED] bg-white p-5 sm:p-6"
@@ -253,6 +257,7 @@ export function PickupTransfersSection({
         </div>
       </div>
     ) : null;
+  };
 
   if (isTourPackage && onChangeTourPackagePickup) {
     const tpPickup = tourPackagePickup ?? DEFAULT_TOUR_PACKAGE_PICKUP_CONFIG;
@@ -1233,7 +1238,7 @@ export function PickupTransfersSection({
       <div className="space-y-1">
         <h2 className="text-xl font-bold text-[#18282A]">Pickup &amp; Transfers</h2>
         <p className="text-sm text-[#74818A]">
-          Manage standard pickup locations, customize names, times, and transfer pricing for this package, add new locations, or enable No Transfer Needed.
+          Manage standard pickup locations, customize names, times, and transfer pricing for this package, or add new locations.
         </p>
       </div>
 
