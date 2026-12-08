@@ -6,6 +6,8 @@ import Link from "next/link";
 import { Clock, MapPin, Star, Heart, ArrowRight } from "lucide-react";
 import { Tour } from "../types/tour";
 import { resolveTourDuration } from "../utils/format-tour-duration";
+import { resolveCanonicalTourType } from "../utils/tour-type-resolver";
+import { deriveJetskiDisplayPrice } from "@/lib/pricing";
 import { cn, formatPrice } from "@/lib/utils";
 
 interface TourCardProps {
@@ -46,28 +48,23 @@ export function TourCard({
 
   const tourHref = `/tours/${tour.id}`;
 
-  const formatCurrencyAmount = (amount: number): string => {
+  const formatCurrencyAmount = (amount: number, currencyOverride?: string): string => {
+    const currency = currencyOverride || tour.price.currency;
     try {
-      return formatPrice(amount, tour.price.currency);
+      return formatPrice(amount, currency);
     } catch {
-      return `${tour.price.currency} ${amount.toLocaleString("en-US", {
+      return `${currency} ${amount.toLocaleString("en-US", {
         maximumFractionDigits: 0,
       })}`;
     }
   };
 
-  const hasDiscount =
-    tour.price.hasPrice !== false &&
-    tour.price.originalAmount !== undefined &&
-    tour.price.originalAmount > tour.price.amount &&
-    tour.price.amount > 0;
+  const canonicalType = React.useMemo(() => resolveCanonicalTourType(tour), [tour]);
+  const isJetskiCard = canonicalType === "JETSKI";
 
-  // Price display:
-  //  - hasPrice explicitly false (no pricing record from backend) → "Price unavailable"
-  //  - hasPrice true or undefined (legacy/mock data) with amount===0 → "Free"
-  //  - otherwise → formatted currency amount (e.g. "$89", "€120", "₹450")
-  //  - If currency code is non-ISO (e.g. "$"), falls back to "currency amount"
+  // ATV-only duration pricing metadata (strictly excluded from Jet Ski cards)
   const activeAtvDurations = React.useMemo(() => {
+    if (isJetskiCard) return [];
     const raw = (
       tour.metadata as
         | {
@@ -86,9 +83,12 @@ export function TourCard({
         | undefined
     )?.atvPricingConfig?.durationOptions;
     return Array.isArray(raw) ? raw.filter((o) => o.isActive) : [];
-  }, [tour.metadata]);
+  }, [isJetskiCard, tour.metadata]);
+
+  const isAtvCard = canonicalType === "ATV" || (!isJetskiCard && activeAtvDurations.length > 0);
 
   const lowestAtvDriverOption = React.useMemo(() => {
+    if (!isAtvCard) return null;
     const valid = activeAtvDurations.filter(
       (o) => Number.isFinite(Number(o.driverPrice)) && Number(o.driverPrice) > 0
     );
@@ -96,7 +96,7 @@ export function TourCard({
     return valid.reduce((min, cur) =>
       Number(cur.driverPrice) < Number(min.driverPrice) ? cur : min
     );
-  }, [activeAtvDurations]);
+  }, [isAtvCard, activeAtvDurations]);
 
   const lowestAtvDriverPrice = lowestAtvDriverOption
     ? Number(lowestAtvDriverOption.driverPrice)
@@ -114,19 +114,80 @@ export function TourCard({
     : null;
 
   const lowestAtvPassengerPrice = React.useMemo(() => {
+    if (!isAtvCard) return null;
     const prices = activeAtvDurations
       .map((o) => Number(o.passengerPrice))
       .filter((p) => Number.isFinite(p) && p > 0);
     return prices.length > 0 ? Math.min(...prices) : null;
-  }, [activeAtvDurations]);
+  }, [isAtvCard, activeAtvDurations]);
 
-  const effectiveAmount = lowestAtvDriverPrice ?? tour.price.amount;
+  // Jet Ski-only model pricing, rider capacity, and active option count
+  const activeJetskiModels = React.useMemo(() => {
+    if (!isJetskiCard || !Array.isArray(tour.packages)) return [];
+    return tour.packages.filter((pkg) => pkg && pkg.isActive !== false);
+  }, [isJetskiCard, tour.packages]);
 
-  const priceDisplay =
-    lowestAtvDriverPrice !== null
-      ? formatCurrencyAmount(lowestAtvDriverPrice)
-      : tour.price.hasPrice === false
-        ? "Price unavailable"
+  const validPricedJetskiModels = React.useMemo(
+    () =>
+      activeJetskiModels.filter(
+        (pkg) => Number.isFinite(Number(pkg.sellingPrice)) && Number(pkg.sellingPrice) > 0
+      ),
+    [activeJetskiModels]
+  );
+
+  const lowestJetskiModelPrice = React.useMemo(
+    () => (isJetskiCard ? deriveJetskiDisplayPrice(tour.packages) : null),
+    [isJetskiCard, tour.packages]
+  );
+
+  const hasConfiguredJetskiModels =
+    isJetskiCard && Array.isArray(tour.packages) && tour.packages.length > 0;
+
+  const jetskiCurrency = React.useMemo(() => {
+    if (!isJetskiCard) return tour.price.currency;
+    const withCurrency =
+      validPricedJetskiModels.find((p) => p.currency) ||
+      activeJetskiModels.find((p) => p.currency);
+    return withCurrency?.currency || tour.price.currency || "THB";
+  }, [isJetskiCard, validPricedJetskiModels, activeJetskiModels, tour.price.currency]);
+
+  const maxJetskiRiders = React.useMemo(() => {
+    if (!isJetskiCard) return null;
+    const source =
+      validPricedJetskiModels.length > 0 ? validPricedJetskiModels : activeJetskiModels;
+    const capacities = source
+      .map((pkg) => Number(pkg.maxCapacity))
+      .filter((cap) => Number.isFinite(cap) && cap > 0);
+    return capacities.length > 0 ? Math.max(...capacities) : null;
+  }, [isJetskiCard, validPricedJetskiModels, activeJetskiModels]);
+
+  const activeJetskiOptionCount = validPricedJetskiModels.length;
+
+  const isPriceUnavailable = isJetskiCard
+    ? lowestJetskiModelPrice === null &&
+      (hasConfiguredJetskiModels ||
+        tour.price.hasPrice === false ||
+        !(Number(tour.price.amount) > 0))
+    : lowestAtvDriverPrice === null && tour.price.hasPrice === false;
+
+  const hasDiscount =
+    !isJetskiCard &&
+    !isPriceUnavailable &&
+    tour.price.hasPrice !== false &&
+    tour.price.originalAmount !== undefined &&
+    tour.price.originalAmount > tour.price.amount &&
+    tour.price.amount > 0;
+
+  const effectiveAmount = isJetskiCard
+    ? (lowestJetskiModelPrice ?? tour.price.amount)
+    : (lowestAtvDriverPrice ?? tour.price.amount);
+
+  const priceDisplay = isPriceUnavailable
+    ? "Price unavailable"
+    : isJetskiCard
+      ? formatCurrencyAmount(effectiveAmount, jetskiCurrency)
+      : lowestAtvDriverPrice !== null
+        ? formatCurrencyAmount(lowestAtvDriverPrice)
         : effectiveAmount === 0
           ? "Free"
           : formatCurrencyAmount(effectiveAmount);
@@ -249,7 +310,7 @@ export function TourCard({
             <span className="block text-[11px] text-[#8A9A9C] leading-none">
               From
             </span>
-            {tour.price.hasPrice === false ? (
+            {isPriceUnavailable ? (
               <span className="mt-1 block text-sm font-semibold text-[#8A9A9C] leading-tight">
                 Price unavailable
               </span>
@@ -263,7 +324,7 @@ export function TourCard({
                 <span className="block text-lg sm:text-[21px] font-bold text-primary leading-tight">
                   {priceDisplay}
                 </span>
-                {lowestAtvDriverDurationLabel && (
+                {isAtvCard && lowestAtvDriverDurationLabel && (
                   <span
                     data-testid="tour-card-atv-driver-meta"
                     className="block text-[11px] font-medium text-[#484848]"
@@ -271,7 +332,7 @@ export function TourCard({
                     Driver · {lowestAtvDriverDurationLabel}
                   </span>
                 )}
-                {lowestAtvPassengerPrice !== null && (
+                {isAtvCard && lowestAtvPassengerPrice !== null && (
                   <span
                     data-testid="tour-card-atv-passenger-meta"
                     className="block text-[11px] text-[#74818A]"
@@ -279,12 +340,35 @@ export function TourCard({
                     Passenger from {formatCurrencyAmount(lowestAtvPassengerPrice)}
                   </span>
                 )}
-                {activeAtvDurations.length > 1 && (
+                {isAtvCard && activeAtvDurations.length > 1 && (
                   <span
                     data-testid="tour-card-atv-durations-badge"
                     className="inline-flex w-fit items-center rounded-full bg-[#E8F6F8] px-2 py-0.5 text-[10px] font-semibold text-[#176779]"
                   >
                     {activeAtvDurations.length} duration options available
+                  </span>
+                )}
+                {isJetskiCard && (
+                  <span
+                    data-testid="tour-card-jetski-unit-meta"
+                    className="block text-[11px] font-medium text-[#484848] break-words"
+                  >
+                    {maxJetskiRiders !== null
+                      ? `Per Jet Ski · Up to ${maxJetskiRiders} ${
+                          maxJetskiRiders === 1 ? "Rider" : "Riders"
+                        }`
+                      : "Per Jet Ski"}
+                  </span>
+                )}
+                {isJetskiCard && activeJetskiOptionCount > 0 && (
+                  <span
+                    data-testid="tour-card-jetski-options-badge"
+                    className="inline-flex w-fit items-center rounded-full bg-[#E8F6F8] px-2 py-0.5 text-[10px] font-semibold text-[#176779]"
+                  >
+                    {activeJetskiOptionCount}{" "}
+                    {activeJetskiOptionCount === 1
+                      ? "Jet Ski option available"
+                      : "Jet Ski options available"}
                   </span>
                 )}
               </div>

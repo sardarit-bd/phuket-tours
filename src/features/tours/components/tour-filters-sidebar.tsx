@@ -15,6 +15,8 @@ interface TourFiltersSidebarProps {
   clearAllFilters: () => void;
   /** Dynamic destination filter group from backend data. */
   destinationGroup?: FilterGroup | null;
+  /** Dynamic category filter group from backend data (only categories with published tours). */
+  categoryGroup?: FilterGroup | null;
   /** Dynamic max price from backend data. Defaults to 500. */
   dynamicMaxPrice?: number;
   className?: string;
@@ -28,6 +30,7 @@ export function TourFiltersSidebar({
   setPriceRange,
   clearAllFilters,
   destinationGroup,
+  categoryGroup,
   dynamicMaxPrice = 500,
   className = "",
 }: TourFiltersSidebarProps) {
@@ -50,6 +53,20 @@ export function TourFiltersSidebar({
           Clear All
         </button>
       </div>
+
+      {/* Category Group (dynamic from backend data — only categories with published tours) */}
+      {categoryGroup && categoryGroup.options.length > 0 && (
+        <div data-testid="tour-category-filter-group">
+          <TourFilterGroup
+            title={categoryGroup.title}
+            options={categoryGroup.options}
+            selectedIds={filters.tourTypes}
+            onToggle={toggleTourType}
+            defaultOpen={true}
+            initialVisibleCount={6}
+          />
+        </div>
+      )}
 
       {/* Destination Group (dynamic from backend data) */}
       {destinationGroup && destinationGroup.options.length > 0 && (

@@ -206,6 +206,7 @@ export interface ToursResponse {
   totalPages: number;
   totalPublishedCount?: number;
   destinationFacets?: FilterOption[];
+  categoryFacets?: FilterOption[];
   priceRange?: {
     min: number;
     max: number;
@@ -239,6 +240,7 @@ export interface ServiceRecord {
   description: string | null;
   type: "HOTEL" | "PACKAGE" | "TOUR";
   status: "DRAFT" | "PUBLISHED" | "UNPUBLISHED";
+  pricingType?: "PER_PERSON" | "PER_PACKAGE";
   providerName: string | null;
   providerId: string | null;
   metadata: Record<string, unknown> | null;
@@ -246,6 +248,7 @@ export interface ServiceRecord {
   updatedAt: string;
   pricingSummary?: ServicePricingSummary | null;
   availabilitySummary?: ServiceAvailabilitySummary | null;
+  packages?: TourPackageItem[];
   relevanceScore?: number;
 }
 
@@ -275,6 +278,7 @@ export interface ServicesApiResponse {
     pagination: ServicePagination;
     totalPublishedCount?: number;
     destinations?: DestinationFacetItem[];
+    categories?: DestinationFacetItem[];
     priceRange?: ServicePriceRangeResponse;
   };
 }
@@ -287,6 +291,8 @@ export interface GetServicesParams {
   page?: number;
   limit?: number;
   search?: string;
+  category?: string;
+  categories?: string;
   destination?: string;
   destinations?: string;
   minPrice?: number;

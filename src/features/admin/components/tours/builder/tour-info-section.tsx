@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Input } from "@/components/ui/input";
+import { TourCategoriesField } from "./tour-categories-field";
 import type { BuilderDraftData, BuilderPackageType } from "../../../types/product-builder";
 import { RichTextEditor } from "./rich-text-editor";
 import { DurationPickerField } from "@/features/tours/components/duration-picker-field";
@@ -81,6 +82,21 @@ export function TourInfoSection({
             Use headings, bullet lists, and bold text to structure your package overview.
           </p>
         </div>
+
+        {/* Shared Centralized Tour Categories Multi-Select across all 6 Package Builders */}
+        <TourCategoriesField
+          metadata={data.metadata}
+          onChange={({ categories, categoryIds, tourType }) => {
+            onChange({
+              metadata: {
+                ...data.metadata,
+                categories,
+                categoryIds,
+                tourType,
+              },
+            });
+          }}
+        />
 
         {/* User-friendly Duration for General Tour Packages */}
         {packageType === "TOUR_PACKAGE" && (

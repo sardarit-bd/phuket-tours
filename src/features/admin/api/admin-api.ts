@@ -1895,6 +1895,83 @@ export const adminApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ["Booking"],
     }),
+    getAdminTourCategories: builder.query<
+      {
+        success: boolean;
+        data: Array<{
+          id: string;
+          slug: string;
+          name: string;
+          usageCount?: number;
+          createdAt: string;
+          updatedAt: string;
+        }>;
+      },
+      void
+    >({
+      query: () => ({
+        url: "/admin/tour-categories",
+        method: "GET",
+      }),
+      providesTags: ["Category"],
+    }),
+    createAdminTourCategory: builder.mutation<
+      {
+        success: boolean;
+        created?: boolean;
+        data: {
+          id: string;
+          slug: string;
+          name: string;
+          createdAt: string;
+          updatedAt: string;
+        };
+      },
+      { name: string }
+    >({
+      query: (body) => ({
+        url: "/admin/tour-categories",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Category", "Tour"],
+    }),
+    renameAdminTourCategory: builder.mutation<
+      {
+        success: boolean;
+        data: {
+          id: string;
+          slug: string;
+          name: string;
+          createdAt: string;
+          updatedAt: string;
+        };
+      },
+      { categoryId: string; name: string }
+    >({
+      query: ({ categoryId, name }) => ({
+        url: `/admin/tour-categories/${categoryId}`,
+        method: "PATCH",
+        body: { name },
+      }),
+      invalidatesTags: ["Category", "Tour", "AdminService"],
+    }),
+    deleteAdminTourCategory: builder.mutation<
+      {
+        success: boolean;
+        data: {
+          deleted: { id: string; slug: string; name: string };
+          affectedToursCount: number;
+        };
+      },
+      { categoryId: string }
+    >({
+      query: ({ categoryId }) => ({
+        url: `/admin/tour-categories/${categoryId}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["Category", "Tour", "AdminService"],
+    }),
   }),
 });
 
@@ -2060,6 +2137,10 @@ export const {
   useUpsertManualPaymentLinkMutation,
   useGetAdminBookingByIdQuery,
   useGetStaffBookingByIdQuery,
+  useGetAdminTourCategoriesQuery,
+  useCreateAdminTourCategoryMutation,
+  useRenameAdminTourCategoryMutation,
+  useDeleteAdminTourCategoryMutation,
 } = adminApi;
 
 export * from "../types/admin";

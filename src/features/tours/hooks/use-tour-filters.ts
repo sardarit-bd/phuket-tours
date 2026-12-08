@@ -109,7 +109,8 @@ export function useTourFilters() {
   const clearAllFilters = useCallback(() => {
     setFilters((prev) => ({
       ...initialFilterState,
-      category: prev.category, // keep selected category tab or reset
+      search: prev.search,
+      sortBy: prev.sortBy,
       page: 1,
     }));
   }, []);

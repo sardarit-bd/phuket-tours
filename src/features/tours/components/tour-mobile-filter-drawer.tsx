@@ -16,6 +16,7 @@ interface TourMobileFilterDrawerProps {
   clearAllFilters: () => void;
   totalFound: number;
   destinationGroup?: FilterGroup | null;
+  categoryGroup?: FilterGroup | null;
   dynamicMaxPrice?: number;
 }
 
@@ -29,6 +30,7 @@ export function TourMobileFilterDrawer({
   clearAllFilters,
   totalFound,
   destinationGroup,
+  categoryGroup,
   dynamicMaxPrice,
 }: TourMobileFilterDrawerProps) {
   const [isOpen, setIsOpen] = React.useState(false);
@@ -119,6 +121,7 @@ export function TourMobileFilterDrawer({
               setPriceRange={setPriceRange}
               clearAllFilters={clearAllFilters}
               destinationGroup={destinationGroup}
+              categoryGroup={categoryGroup}
               dynamicMaxPrice={dynamicMaxPrice}
             />
           </div>

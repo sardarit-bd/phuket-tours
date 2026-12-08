@@ -57,6 +57,19 @@ export const toursApi = baseApi.injectEndpoints({
             backendParams.destinations = params.destinations.join(",");
           }
 
+          const selectedCategories = new Set<string>();
+          if (params?.tourTypes && params.tourTypes.length > 0) {
+            for (const c of params.tourTypes) {
+              if (c && c.trim() && c !== "all") selectedCategories.add(c.trim());
+            }
+          }
+          if (params?.category && params.category.trim() && params.category !== "all") {
+            selectedCategories.add(params.category.trim());
+          }
+          if (selectedCategories.size > 0) {
+            backendParams.categories = Array.from(selectedCategories).join(",");
+          }
+
           if (params?.minPrice !== undefined && params.minPrice > 0) {
             backendParams.minPrice = params.minPrice;
           }
@@ -85,6 +98,7 @@ export const toursApi = baseApi.injectEndpoints({
           const pagination = apiResponse.data?.pagination;
           const totalPublishedCount = apiResponse.data?.totalPublishedCount;
           const destinationFacets = apiResponse.data?.destinations;
+          const categoryFacets = apiResponse.data?.categories;
           const priceRange = apiResponse.data?.priceRange;
 
           // Map backend ServiceRecord[] → frontend Tour[]
@@ -147,6 +161,7 @@ export const toursApi = baseApi.injectEndpoints({
               totalPages,
               totalPublishedCount: totalPublishedCount ?? total,
               destinationFacets,
+              categoryFacets,
               priceRange,
             },
           };
