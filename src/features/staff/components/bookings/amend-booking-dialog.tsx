@@ -837,9 +837,14 @@ export function AmendBookingDialog({
 
       const amendedBooking = (res as any)?.data || res;
       const newTotal = Number(amendedBooking?.finalPrice ?? projectedFinal);
+      const previousTotal = Number((booking as any)?.finalPrice ?? (booking as any)?.basePrice ?? 0);
+      const priceIncreased = newTotal > previousTotal + 0.001;
       const addDue = Math.max(0, Math.round((newTotal - previouslyPaid) * 100) / 100);
 
-      if (addDue > 0) {
+      // Mark form clean strictly after save succeeds
+      onDirtyChange?.(false);
+
+      if (addDue > 0 && (layoutMode === "modal" || priceIncreased)) {
         setAmendSuccessData({
           bookingId: booking.id,
           newTotal,
@@ -847,10 +852,14 @@ export function AmendBookingDialog({
           additionalDue: addDue,
           currency: amendedBooking?.currency || currency,
         });
-        onSuccess?.();
+        if (layoutMode === "modal") {
+          onSuccess?.();
+        }
       } else {
         onSuccess?.();
-        onClose();
+        if (layoutMode === "modal") {
+          onClose();
+        }
       }
     } catch (err: any) {
       setGeneralError(err?.data?.message || err?.message || "Failed to update booking");
@@ -1032,7 +1041,7 @@ export function AmendBookingDialog({
               className="text-xs font-medium cursor-pointer"
               data-testid="amend-success-close-btn"
             >
-              {layoutMode === "page" ? "Back to Booking Details" : "Done"}
+              {layoutMode === "page" ? "Back to Bookings" : "Done"}
             </Button>
           </div>
         </div>
@@ -1070,10 +1079,8 @@ export function AmendBookingDialog({
   const editFormContent = (
       <form
         id={formId}
-        onSubmit={(e) => {
-          onDirtyChange?.(false);
-          void handleSubmit(e);
-        }}
+        onSubmit={handleSubmit}
+        onInput={() => onDirtyChange?.(true)}
         onChange={() => onDirtyChange?.(true)}
         className="space-y-5 pt-2"
         data-testid="universal-booking-edit-form"

@@ -20,11 +20,16 @@ import { resolveStrictBookingPackageType } from "@/features/staff/components/boo
 import type { StrictBookingPackageType } from "@/features/staff/components/bookings/booking-editor/types";
 import { formatErrorMessage } from "@/features/auth/utils/error-mapper";
 import { Button } from "@/components/ui/button";
+import { UnsavedChangesDialog } from "./unsaved-changes-dialog";
 
 export interface BookingEditPageViewProps {
   bookingId: string;
   role: "admin" | "staff";
 }
+
+type PendingNavigation =
+  | { type: "href"; href: string }
+  | { type: "back" };
 
 const PACKAGE_TYPE_LABELS: Record<StrictBookingPackageType, string> = {
   TOUR_PACKAGE: "General Tour",
@@ -38,7 +43,10 @@ const PACKAGE_TYPE_LABELS: Record<StrictBookingPackageType, string> = {
 
 function getSafeReturnPath(returnTo: string | null, defaultPath: string): string {
   if (!returnTo) return defaultPath;
-  if (returnTo.startsWith("/dashboard/admin/bookings") || returnTo.startsWith("/dashboard/staff/bookings")) {
+  if (
+    returnTo.startsWith("/dashboard/admin/bookings") ||
+    returnTo.startsWith("/dashboard/staff/bookings")
+  ) {
     return returnTo;
   }
   return defaultPath;
@@ -50,18 +58,27 @@ export function BookingEditPageView({
 }: BookingEditPageViewProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [isDirty, setIsDirty] = React.useState(false);
+
+  const [isDirty, setIsDirtyState] = React.useState(false);
+  const [pendingNav, setPendingNav] = React.useState<PendingNavigation | null>(null);
+
+  // Synchronous refs eliminate race conditions between internal confirmation/save and beforeunload/popstate
+  const isDirtyRef = React.useRef(false);
+  const bypassGuardRef = React.useRef(false);
+  const hasHistorySentinelRef = React.useRef(false);
+
+  const setDirty = React.useCallback((next: boolean) => {
+    isDirtyRef.current = next;
+    if (next) {
+      bypassGuardRef.current = false;
+    }
+    setIsDirtyState(next);
+  }, []);
 
   const defaultListPath =
     role === "admin" ? "/dashboard/admin/bookings" : "/dashboard/staff/bookings";
   const rawReturnTo = searchParams?.get("returnTo") ?? null;
   const safeReturnTo = getSafeReturnPath(rawReturnTo, defaultListPath);
-
-  const detailsHref = React.useMemo(() => {
-    const base = `/dashboard/${role}/bookings/${bookingId}`;
-    if (!rawReturnTo) return base;
-    return `${base}?returnTo=${encodeURIComponent(safeReturnTo)}`;
-  }, [role, bookingId, rawReturnTo, safeReturnTo]);
 
   const detailsUpdatedHref = React.useMemo(() => {
     const params = new URLSearchParams();
@@ -85,29 +102,137 @@ export function BookingEditPageView({
   const isError = activeQuery.isError;
   const error = activeQuery.error as any;
 
-  // Prevent accidental browser tab close / reload with unsaved changes
+  // 1. Native browser beforeunload: ONLY for genuine browser unload (refresh, close tab, external URL)
   React.useEffect(() => {
-    if (!isDirty) return;
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!isDirtyRef.current || bypassGuardRef.current) return;
       e.preventDefault();
       e.returnValue = "";
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, []);
+
+  // 2. Intercept internal same-origin link clicks (sidebar, header, breadcrumbs) with the single custom dialog
+  React.useEffect(() => {
+    const handleDocumentClick = (e: MouseEvent) => {
+      if (!isDirtyRef.current || bypassGuardRef.current) return;
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+        return;
+      }
+
+      const target = e.target as HTMLElement | null;
+      const anchor = target?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!anchor) return;
+      if (anchor.target && anchor.target !== "_self") return;
+      if (anchor.hasAttribute("download")) return;
+
+      const hrefAttr = anchor.getAttribute("href");
+      if (!hrefAttr || hrefAttr.startsWith("#") || hrefAttr.startsWith("mailto:") || hrefAttr.startsWith("tel:")) {
+        return;
+      }
+
+      let destUrl: URL;
+      try {
+        destUrl = new URL(anchor.href, window.location.href);
+      } catch {
+        return;
+      }
+
+      // Let external URLs fall through to native beforeunload
+      if (destUrl.origin !== window.location.origin) return;
+
+      const currentFull = `${window.location.pathname}${window.location.search}`;
+      const destFull = `${destUrl.pathname}${destUrl.search}`;
+      if (destFull === currentFull) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      setPendingNav({ type: "href", href: destFull });
+    };
+
+    document.addEventListener("click", handleDocumentClick, true);
+    return () => document.removeEventListener("click", handleDocumentClick, true);
+  }, []);
+
+  // 3. Intercept browser Back button via a single history sentinel while dirty
+  React.useEffect(() => {
+    if (isDirty && !hasHistorySentinelRef.current) {
+      window.history.pushState(
+        { ...(window.history.state || {}), __bookingEditGuard: true },
+        "",
+        window.location.href
+      );
+      hasHistorySentinelRef.current = true;
+    }
   }, [isDirty]);
 
-  const confirmLeaveIfDirty = React.useCallback((): boolean => {
-    if (!isDirty) return true;
-    return window.confirm(
-      "You have unsaved changes on this booking. Are you sure you want to leave without saving?"
-    );
-  }, [isDirty]);
+  React.useEffect(() => {
+    const handlePopState = () => {
+      if (!isDirtyRef.current || bypassGuardRef.current) return;
+      // Restore current edit URL immediately and prompt with single custom dialog
+      window.history.pushState(
+        { ...(window.history.state || {}), __bookingEditGuard: true },
+        "",
+        window.location.href
+      );
+      hasHistorySentinelRef.current = true;
+      setPendingNav({ type: "back" });
+    };
 
-  const handleNavigateBackToDetails = React.useCallback(() => {
-    if (!confirmLeaveIfDirty()) return;
-    setIsDirty(false);
-    router.push(detailsHref);
-  }, [confirmLeaveIfDirty, router, detailsHref]);
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  const requestInternalNavigation = React.useCallback(
+    (targetHref: string) => {
+      if (isDirtyRef.current && !bypassGuardRef.current) {
+        setPendingNav({ type: "href", href: targetHref });
+        return;
+      }
+      bypassGuardRef.current = true;
+      router.push(targetHref);
+    },
+    [router]
+  );
+
+  const handleStayOnPage = React.useCallback(() => {
+    setPendingNav(null);
+  }, []);
+
+  const handleDiscardChanges = React.useCallback(() => {
+    const action = pendingNav;
+    // Synchronously disable all guards BEFORE navigating so beforeunload / popstate never fire
+    isDirtyRef.current = false;
+    bypassGuardRef.current = true;
+    setIsDirtyState(false);
+    setPendingNav(null);
+
+    if (!action) return;
+
+    if (action.type === "back") {
+      const stepsBack = hasHistorySentinelRef.current ? -2 : -1;
+      hasHistorySentinelRef.current = false;
+      window.history.go(stepsBack);
+    } else {
+      hasHistorySentinelRef.current = false;
+      router.push(action.href);
+    }
+  }, [pendingNav, router]);
+
+  const handleNavigateBackToList = React.useCallback(() => {
+    requestInternalNavigation(safeReturnTo);
+  }, [requestInternalNavigation, safeReturnTo]);
+
+  const handleSaveSuccess = React.useCallback(() => {
+    // Synchronously mark clean and bypass guards before navigating to Details
+    isDirtyRef.current = false;
+    bypassGuardRef.current = true;
+    hasHistorySentinelRef.current = false;
+    setIsDirtyState(false);
+    setPendingNav(null);
+    router.push(detailsUpdatedHref);
+  }, [router, detailsUpdatedHref]);
 
   const formId = `booking-edit-form-${bookingId}`;
 
@@ -116,11 +241,11 @@ export function BookingEditPageView({
       <div className="space-y-6" data-testid="booking-edit-page-loading">
         <div className="flex items-center gap-3">
           <Link
-            href={detailsHref}
+            href={safeReturnTo}
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5EAED] bg-white px-3 py-2 text-xs font-semibold text-[#18282A] hover:bg-[#F5F8F9]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to Booking Details</span>
+            <span>Back to Bookings</span>
           </Link>
         </div>
         <div className="rounded-2xl border border-[#E5EAED] bg-white p-12 text-center shadow-2xs">
@@ -217,12 +342,12 @@ export function BookingEditPageView({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
-            onClick={handleNavigateBackToDetails}
+            onClick={handleNavigateBackToList}
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5EAED] bg-[#F8FAFB] px-3 py-1.5 text-xs font-semibold text-[#18282A] hover:bg-[#EEF3F5] transition-colors cursor-pointer"
-            data-testid="back-to-booking-details-btn"
+            data-testid="back-to-bookings-btn"
           >
             <ArrowLeft className="h-3.5 w-3.5 text-[#176779]" />
-            <span>Back to Booking Details</span>
+            <span>Back to Bookings</span>
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -230,7 +355,7 @@ export function BookingEditPageView({
               type="button"
               variant="outline"
               size="sm"
-              onClick={handleNavigateBackToDetails}
+              onClick={handleNavigateBackToList}
               className="text-xs cursor-pointer"
               data-testid="booking-edit-header-cancel-btn"
             >
@@ -267,7 +392,10 @@ export function BookingEditPageView({
                 {packageTypeLabel}
               </span>
               {isDirty && (
-                <span className="inline-flex items-center rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                <span
+                  className="inline-flex items-center rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-semibold text-amber-800"
+                  data-testid="booking-edit-unsaved-badge"
+                >
                   Unsaved changes
                 </span>
               )}
@@ -282,15 +410,19 @@ export function BookingEditPageView({
       {/* Dedicated Package-Specific Full-Page Form (NO Modal Wrapper) */}
       <AmendBookingDialog
         isOpen={true}
-        onClose={handleNavigateBackToDetails}
+        onClose={handleNavigateBackToList}
         booking={booking as any}
         layoutMode="page"
         formId={formId}
-        onDirtyChange={setIsDirty}
-        onSuccess={() => {
-          setIsDirty(false);
-          router.push(detailsUpdatedHref);
-        }}
+        onDirtyChange={setDirty}
+        onSuccess={handleSaveSuccess}
+      />
+
+      {/* Single Custom Application Confirmation Dialog for Internal Navigation */}
+      <UnsavedChangesDialog
+        isOpen={pendingNav !== null}
+        onStay={handleStayOnPage}
+        onDiscard={handleDiscardChanges}
       />
     </div>
   );
