@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, X, Loader2 } from "lucide-react";
 import {
   useGetAdminOperationsBookingsQuery,
@@ -16,13 +17,11 @@ import { BookingsSummaryCards } from "./bookings-summary-cards";
 import { BookingsToolbar } from "./bookings-toolbar";
 import { BookingsTable } from "./bookings-table";
 import { BookingsPagination } from "./bookings-pagination";
-import { BookingDetailsDialog } from "./booking-details-dialog";
 import { BookingHistoryDialog } from "./booking-history-dialog";
 import { UpdateFulfillmentDialog } from "./update-fulfillment-dialog";
 import { PriceApprovalDialog } from "./price-approval-dialog";
 import { BookingReviewDialog } from "./admin-booking-review-dialog";
 import { PaymentLinkDialog } from "./payment-link-dialog";
-import { AmendBookingDialog } from "@/features/staff/components/bookings/amend-booking-dialog";
 import { CreateStaffBookingDialog } from "@/features/staff/components/bookings/create-staff-booking-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -43,37 +42,90 @@ export interface AdminBookingsViewProps {
 }
 
 export function AdminBookingsView({ sourceFilter = "all" }: AdminBookingsViewProps) {
+  const router = useRouter();
+
+  const initialQuery = React.useMemo(() => {
+    if (typeof window === "undefined") return new URLSearchParams();
+    return new URLSearchParams(window.location.search);
+  }, []);
+
   // 1. Navigation view tab state: 'all' | 'pending' | 'staff' | 'agent' | 'customer'
   const [activeTab, setActiveTab] = React.useState<"all" | "pending" | "staff" | "agent" | "customer">(
-    sourceFilter === "staff"
-      ? "staff"
-      : sourceFilter === "agent"
-      ? "agent"
-      : sourceFilter === "direct"
-      ? "customer"
-      : "all"
+    () => {
+      const tabParam = initialQuery.get("tab");
+      if (
+        tabParam === "all" ||
+        tabParam === "pending" ||
+        tabParam === "staff" ||
+        tabParam === "agent" ||
+        tabParam === "customer"
+      ) {
+        return tabParam;
+      }
+      return sourceFilter === "staff"
+        ? "staff"
+        : sourceFilter === "agent"
+        ? "agent"
+        : sourceFilter === "direct"
+        ? "customer"
+        : "all";
+    }
   );
 
-  // Pagination & filter state
+  // Pagination & filter state (restored from URL query params when returning from Details/Edit)
   const [isCreateBookingOpen, setIsCreateBookingOpen] = React.useState<boolean>(false);
-  const [page, setPage] = React.useState<number>(1);
-  const [limit, setLimit] = React.useState<number>(10);
-  const [bookingStatus, setBookingStatus] = React.useState<string>("ALL");
-  const [paymentStatus, setPaymentStatus] = React.useState<string>("ALL");
-  const [fulfillmentStatus, setFulfillmentStatus] = React.useState<string>("ALL");
-  const [assignedStaffId, setAssignedStaffId] = React.useState<string>("ALL");
-  const [createdById, setCreatedById] = React.useState<string>("ALL");
-  const [selectedAgentId, setSelectedAgentId] = React.useState<string>("ALL");
-  const [selectedSource, setSelectedSource] = React.useState<string>("ALL");
-  const [travelDate, setTravelDate] = React.useState<string>("");
-  const [search, setSearch] = React.useState<string>("");
+  const [page, setPage] = React.useState<number>(() => {
+    const p = Number(initialQuery.get("page"));
+    return Number.isFinite(p) && p >= 1 ? Math.floor(p) : 1;
+  });
+  const [limit, setLimit] = React.useState<number>(() => {
+    const l = Number(initialQuery.get("limit"));
+    return Number.isFinite(l) && l >= 1 ? Math.floor(l) : 10;
+  });
+  const [bookingStatus, setBookingStatus] = React.useState<string>(() => initialQuery.get("status") || "ALL");
+  const [paymentStatus, setPaymentStatus] = React.useState<string>(() => initialQuery.get("paymentStatus") || "ALL");
+  const [fulfillmentStatus, setFulfillmentStatus] = React.useState<string>(() => initialQuery.get("fulfillmentStatus") || "ALL");
+  const [assignedStaffId, setAssignedStaffId] = React.useState<string>(() => initialQuery.get("assignedStaffId") || "ALL");
+  const [createdById, setCreatedById] = React.useState<string>(() => initialQuery.get("createdById") || "ALL");
+  const [selectedAgentId, setSelectedAgentId] = React.useState<string>(() => initialQuery.get("agentId") || "ALL");
+  const [selectedSource, setSelectedSource] = React.useState<string>(() => initialQuery.get("source") || "ALL");
+  const [travelDate, setTravelDate] = React.useState<string>(() => initialQuery.get("travelDate") || "");
+  const [search, setSearch] = React.useState<string>(() => initialQuery.get("search") || "");
 
-  // 2. Active modal states
-  const [activeBookingForDetails, setActiveBookingForDetails] =
-    React.useState<OperationalBookingRecord | null>(null);
+  const buildReturnToSuffix = React.useCallback(() => {
+    const params = new URLSearchParams();
+    if (activeTab !== "all") params.set("tab", activeTab);
+    if (page > 1) params.set("page", String(page));
+    if (limit !== 10) params.set("limit", String(limit));
+    if (bookingStatus !== "ALL") params.set("status", bookingStatus);
+    if (paymentStatus !== "ALL") params.set("paymentStatus", paymentStatus);
+    if (fulfillmentStatus !== "ALL") params.set("fulfillmentStatus", fulfillmentStatus);
+    if (assignedStaffId !== "ALL") params.set("assignedStaffId", assignedStaffId);
+    if (createdById !== "ALL") params.set("createdById", createdById);
+    if (selectedAgentId !== "ALL") params.set("agentId", selectedAgentId);
+    if (selectedSource !== "ALL") params.set("source", selectedSource);
+    if (travelDate) params.set("travelDate", travelDate);
+    if (search.trim()) params.set("search", search.trim());
+    const qs = params.toString();
+    if (!qs) return "";
+    return `?returnTo=${encodeURIComponent(`/dashboard/admin/bookings?${qs}`)}`;
+  }, [
+    activeTab,
+    page,
+    limit,
+    bookingStatus,
+    paymentStatus,
+    fulfillmentStatus,
+    assignedStaffId,
+    createdById,
+    selectedAgentId,
+    selectedSource,
+    travelDate,
+    search,
+  ]);
+
+  // 2. Active modal states (Details and Edit now use dedicated full-page routes)
   const [activeBookingForHistory, setActiveBookingForHistory] =
-    React.useState<OperationalBookingRecord | null>(null);
-  const [activeBookingForEdit, setActiveBookingForEdit] =
     React.useState<OperationalBookingRecord | null>(null);
   const [activeBookingForPaymentLink, setActiveBookingForPaymentLink] =
     React.useState<OperationalBookingRecord | null>(null);
@@ -656,9 +708,13 @@ export function AdminBookingsView({ sourceFilter = "all" }: AdminBookingsViewPro
             staffMembers={staffMembers}
             isLoading={isLoading}
             hideStaffAssignment={true}
-            onViewDetails={(booking) => setActiveBookingForDetails(booking)}
+            onViewDetails={(booking) =>
+              router.push(`/dashboard/admin/bookings/${booking.id}${buildReturnToSuffix()}`)
+            }
             onViewHistory={(booking) => setActiveBookingForHistory(booking)}
-            onEditBooking={(booking) => setActiveBookingForEdit(booking)}
+            onEditBooking={(booking) =>
+              router.push(`/dashboard/admin/bookings/${booking.id}/edit${buildReturnToSuffix()}`)
+            }
             onGeneratePaymentLink={(booking) => setActiveBookingForPaymentLink(booking)}
             onUpdateFulfillment={(booking) => setBookingForFulfillment(booking)}
             onReviewBooking={(booking) => {
@@ -712,35 +768,11 @@ export function AdminBookingsView({ sourceFilter = "all" }: AdminBookingsViewPro
         </div>
       )}
 
-      {/* Booking Details Modal */}
-      <BookingDetailsDialog
-        isOpen={activeBookingForDetails !== null}
-        onClose={() => setActiveBookingForDetails(null)}
-        booking={activeBookingForDetails}
-        onEditBooking={(booking) => setActiveBookingForEdit(booking)}
-      />
-
       {/* Payment Link Modal */}
       <PaymentLinkDialog
         isOpen={activeBookingForPaymentLink !== null}
         onClose={() => setActiveBookingForPaymentLink(null)}
         booking={activeBookingForPaymentLink}
-      />
-
-      {/* Universal Booking Edit Modal */}
-      <AmendBookingDialog
-        isOpen={activeBookingForEdit !== null}
-        onClose={() => setActiveBookingForEdit(null)}
-        booking={activeBookingForEdit}
-        onSuccess={() => {
-          setActiveBookingForEdit(null);
-          setFeedback({
-            type: "success",
-            message: "Booking updated successfully.",
-          });
-          refetchOperations();
-          refetchPending();
-        }}
       />
 
       {/* Booking History Modal */}

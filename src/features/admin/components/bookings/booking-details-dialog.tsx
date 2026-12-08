@@ -58,6 +58,7 @@ export interface BookingDetailsDialogProps {
   onClose: () => void;
   booking: OperationalBookingRecord | null;
   onEditBooking?: (booking: OperationalBookingRecord) => void;
+  layoutMode?: "modal" | "page";
 }
 
 interface ParsedNotes {
@@ -151,6 +152,7 @@ export function BookingDetailsDialog({
   onClose,
   booking,
   onEditBooking,
+  layoutMode = "modal",
 }: BookingDetailsDialogProps) {
   const { data: historyResponse } = useGetAdminBookingHistoryQuery(
     { bookingId: booking?.id || "" },
@@ -243,14 +245,7 @@ export function BookingDetailsDialog({
   const totalPaidAmount = isPaid ? Math.max(finalPriceVal, totalVerifiedPaid) : totalVerifiedPaid;
   const remainingBalance = isPaid ? 0 : Math.max(0, Math.round((finalPriceVal - totalPaidAmount) * 100) / 100);
 
-  return (
-    <Dialog
-      isOpen={isOpen}
-      onClose={onClose}
-      title="Unified Booking Details"
-      description={`Reference #${booking.id}`}
-      size="lg"
-    >
+  const detailsContent = (
       <div className="space-y-6" data-testid="booking-details-dialog">
         {/* SECTION 1: Booking Overview & Status Highlights */}
         <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#E5EAED] bg-[#FAFCFC] p-4 sm:grid-cols-4">
@@ -815,34 +810,55 @@ export function BookingDetailsDialog({
           </div>
         </div>
 
-        {/* Footer Actions */}
-        <div className="flex items-center justify-between border-t border-[#E5EAED] pt-4">
-          <div>
-            {onEditBooking && (
-              <Button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onEditBooking(booking);
-                }}
-                className="bg-[#176779] hover:bg-[#135564] text-white text-xs px-3.5"
-                data-testid="booking-details-edit-button"
-              >
-                <Pencil className="h-3.5 w-3.5 mr-1.5" />
-                Edit Booking
-              </Button>
-            )}
+        {/* Footer Actions (Modal mode only; full-page mode uses page header actions) */}
+        {layoutMode === "modal" && (
+          <div className="flex items-center justify-between border-t border-[#E5EAED] pt-4">
+            <div>
+              {onEditBooking && (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onEditBooking(booking);
+                  }}
+                  className="bg-[#176779] hover:bg-[#135564] text-white text-xs px-3.5"
+                  data-testid="booking-details-edit-button"
+                >
+                  <Pencil className="h-3.5 w-3.5 mr-1.5" />
+                  Edit Booking
+                </Button>
+              )}
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              className="text-xs px-4"
+            >
+              Close
+            </Button>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            className="text-xs px-4"
-          >
-            Close
-          </Button>
-        </div>
+        )}
       </div>
+  );
+
+  if (layoutMode === "page") {
+    return (
+      <div className="rounded-2xl border border-[#E5EAED] bg-white p-5 sm:p-6 shadow-2xs">
+        {detailsContent}
+      </div>
+    );
+  }
+
+  return (
+    <Dialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Unified Booking Details"
+      description={`Reference #${booking.id}`}
+      size="lg"
+    >
+      {detailsContent}
     </Dialog>
   );
 }

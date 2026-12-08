@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Calendar,
@@ -25,8 +26,6 @@ import {
   OperationsScheduleGroup,
   OperationsScheduleItem,
 } from "../types/operations";
-import { StaffBookingDetailsDialog } from "@/features/staff/components/bookings/staff-booking-details-dialog";
-import type { StaffBookingRecord } from "@/features/admin/types/admin-bookings";
 import { downloadAuthenticatedPdf } from "../utils/downloadPdf";
 
 export interface TourDetailsOperationsViewProps {
@@ -49,8 +48,8 @@ export function TourDetailsOperationsView({
   onUpdateFulfillment,
   onOpenManifest,
 }: TourDetailsOperationsViewProps) {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<TabKey>("guests");
-  const [activeBookingRecord, setActiveBookingRecord] = useState<StaffBookingRecord | null>(null);
   const [isExportingManifestPdf, setIsExportingManifestPdf] = useState(false);
   const [manifestError, setManifestError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<Record<string, boolean>>({});
@@ -125,43 +124,7 @@ export function TourDetailsOperationsView({
   };
 
   const handleOpenDetails = (booking: OperationsScheduleItem) => {
-    const leadRef =
-      booking.bookingRef ||
-      booking.reference ||
-      `#${booking.id.slice(0, 8)}`;
-
-    const mappedRecord: StaffBookingRecord = {
-      id: booking.id,
-      status: (booking.status || booking.bookingStatus || "CONFIRMED") as any,
-      fulfillmentStatus: (booking.fulfillmentStatus || "NOT_STARTED") as any,
-      paymentStatus: (booking.paymentStatus || "PAID") as any,
-      assignedStaffId: booking.assignedStaffId || null,
-      notes: booking.specialInstructions
-        ? `Travel Date: ${booking.travelDate} | Departure: ${booking.departureTime || ""} | Notes: ${booking.specialInstructions}`
-        : `Travel Date: ${booking.travelDate} | Departure: ${booking.departureTime || ""}`,
-      internalNotes: null,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      service: {
-        id: group.serviceId,
-        name: tourTitle,
-        type: "TOUR",
-      },
-      availability: {
-        id: "avail-view",
-        date: booking.travelDate,
-      },
-      customer: {
-        id: "cust-view",
-        name: booking.customerName,
-        email: booking.customerEmail || "",
-        phone: booking.customerPhone || null,
-      },
-      assignedStaff: booking.assignedStaffName
-        ? { id: booking.assignedStaffId || "", name: booking.assignedStaffName }
-        : null,
-    };
-    setActiveBookingRecord(mappedRecord);
+    router.push(`/dashboard/${portal}/bookings/${booking.id}`);
   };
 
   return (
@@ -647,13 +610,6 @@ export function TourDetailsOperationsView({
           )}
         </div>
       )}
-
-      {/* Booking Details Modal Dialog */}
-      <StaffBookingDetailsDialog
-        isOpen={Boolean(activeBookingRecord)}
-        onClose={() => setActiveBookingRecord(null)}
-        booking={activeBookingRecord}
-      />
     </div>
   );
 }

@@ -1,5 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+
+const mockPush = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: mockPush,
+    replace: vi.fn(),
+    back: vi.fn(),
+  }),
+}));
+
 import { AdminBookingsView } from "./admin-bookings-view";
 import * as adminApiModule from "@/features/admin/api/admin-api";
 import type {
@@ -332,15 +342,15 @@ describe("AdminBookingsView component", () => {
     expect(screen.queryByText("Bob Traveler")).not.toBeInTheDocument();
   });
 
-  it("opens booking details modal on click", () => {
+  it("navigates to full-page booking details on booking ID click", () => {
+    mockPush.mockClear();
     render(<AdminBookingsView />);
 
     const bookingIdBtn = screen.getByText("#bkg-101-…");
     fireEvent.click(bookingIdBtn);
 
-    expect(screen.getByTestId("booking-details-dialog")).toBeInTheDocument();
-    expect(screen.getByText("Customer notes")).toBeInTheDocument();
-    expect(screen.getByText("Internal note")).toBeInTheDocument();
+    expect(mockPush).toHaveBeenCalledWith("/dashboard/admin/bookings/bkg-101-uuid");
+    expect(screen.queryByTestId("booking-details-dialog")).not.toBeInTheDocument();
   });
 
   it("does not render Manage Staff Assignment in action menu for confirmed booking", async () => {
@@ -377,22 +387,20 @@ describe("AdminBookingsView component", () => {
     });
   });
 
-  it("opens only BookingDetailsDialog when clicking View Details and only BookingHistoryDialog when clicking View History", () => {
+  it("navigates to full-page Details route when clicking View Details and opens BookingHistoryDialog when clicking View History", () => {
+    mockPush.mockClear();
     render(<AdminBookingsView />);
 
-    // 1. Open menu and click View Details
+    // 1. Open menu and click View Details -> navigates to full page (no details modal)
     const menuTrigger1 = screen.getByTestId("booking-actions-trigger-bkg-101-uuid");
     fireEvent.click(menuTrigger1);
 
     const viewDetailsBtn = screen.getByTestId("action-view-details-bkg-101-uuid");
     fireEvent.click(viewDetailsBtn);
 
-    expect(screen.getByTestId("booking-details-dialog")).toBeInTheDocument();
-    expect(screen.queryByTestId("booking-history-dialog")).not.toBeInTheDocument();
-
-    // Close Details modal
-    fireEvent.click(screen.getByText("Close"));
+    expect(mockPush).toHaveBeenCalledWith("/dashboard/admin/bookings/bkg-101-uuid");
     expect(screen.queryByTestId("booking-details-dialog")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("booking-history-dialog")).not.toBeInTheDocument();
 
     // 2. Open menu and click View History
     fireEvent.click(menuTrigger1);

@@ -869,6 +869,32 @@ export const adminApi = baseApi.injectEndpoints({
       ],
     }),
 
+    getAdminBookingById: builder.query<
+      AdminApiResponse<OperationalBookingRecord>,
+      string
+    >({
+      query: (bookingId) => ({
+        url: `/admin/bookings/${bookingId}`,
+        method: "GET",
+      }),
+      providesTags: (_result, _error, bookingId) => [
+        { type: "Booking", id: bookingId },
+      ],
+    }),
+
+    getStaffBookingById: builder.query<
+      AdminApiResponse<StaffBookingRecord>,
+      string
+    >({
+      query: (bookingId) => ({
+        url: `/staff/bookings/${bookingId}`,
+        method: "GET",
+      }),
+      providesTags: (_result, _error, bookingId) => [
+        { type: "Booking", id: bookingId },
+      ],
+    }),
+
     updateStaffBookingFulfillmentStatus: builder.mutation<
       AdminApiResponse<StaffBookingRecord>,
       UpdateBookingFulfillmentInput
@@ -2032,6 +2058,8 @@ export const {
   useAddAdminBookingPaymentMutation,
   useAddStaffBookingPaymentMutation,
   useUpsertManualPaymentLinkMutation,
+  useGetAdminBookingByIdQuery,
+  useGetStaffBookingByIdQuery,
 } = adminApi;
 
 export * from "../types/admin";

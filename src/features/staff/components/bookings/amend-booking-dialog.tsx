@@ -56,6 +56,9 @@ export interface AmendBookingDialogProps {
   onClose: () => void;
   booking: StaffBookingRecord | OperationalBookingRecord | null;
   onSuccess?: () => void;
+  layoutMode?: "modal" | "page";
+  formId?: string;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 interface PassengerCounterProps {
@@ -154,6 +157,9 @@ export function AmendBookingDialog({
   onClose,
   booking,
   onSuccess,
+  layoutMode = "modal",
+  formId,
+  onDirtyChange,
 }: AmendBookingDialogProps) {
   const [amendBooking, { isLoading }] = useAmendStaffBookingMutation();
   const [generatePaymentLink, { isLoading: isGeneratingLink }] = useGenerateStaffPaymentLinkMutation();
@@ -875,14 +881,7 @@ export function AmendBookingDialog({
   };
 
   if (amendSuccessData) {
-    return (
-      <Dialog
-        isOpen={isOpen}
-        onClose={onClose}
-        title="Booking Amended — Additional Payment Required"
-        description={`Booking #${amendSuccessData.bookingId.slice(0, 8)} price updated`}
-        size="md"
-      >
+    const successContent = (
         <div className="space-y-4 pt-1" data-testid="amend-success-payment-view">
           {/* Success Banner */}
           <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 flex items-start gap-3">
@@ -1033,23 +1032,52 @@ export function AmendBookingDialog({
               className="text-xs font-medium cursor-pointer"
               data-testid="amend-success-close-btn"
             >
-              Done
+              {layoutMode === "page" ? "Back to Booking Details" : "Done"}
             </Button>
           </div>
         </div>
+    );
+
+    if (layoutMode === "page") {
+      return (
+        <div className="rounded-2xl border border-[#E5EAED] bg-white p-5 sm:p-6 shadow-2xs space-y-3">
+          <div>
+            <h2 className="text-base font-bold text-[#18282A]">
+              Booking Amended — Additional Payment Required
+            </h2>
+            <p className="text-xs text-[#74818A] mt-0.5">
+              Booking #{amendSuccessData.bookingId.slice(0, 8)} price updated
+            </p>
+          </div>
+          {successContent}
+        </div>
+      );
+    }
+
+    return (
+      <Dialog
+        isOpen={isOpen}
+        onClose={onClose}
+        title="Booking Amended — Additional Payment Required"
+        description={`Booking #${amendSuccessData.bookingId.slice(0, 8)} price updated`}
+        size="md"
+      >
+        {successContent}
       </Dialog>
     );
   }
 
-  return (
-    <Dialog
-      isOpen={isOpen}
-      onClose={onClose}
-      title="Edit Booking"
-      description={`Universal booking editor for #${booking.id.slice(0, 8)} (${booking.service?.name || "Tour"})`}
-      size="lg"
-    >
-      <form onSubmit={handleSubmit} className="space-y-5 pt-2" data-testid="universal-booking-edit-form">
+  const editFormContent = (
+      <form
+        id={formId}
+        onSubmit={(e) => {
+          onDirtyChange?.(false);
+          void handleSubmit(e);
+        }}
+        onChange={() => onDirtyChange?.(true)}
+        className="space-y-5 pt-2"
+        data-testid="universal-booking-edit-form"
+      >
         {generalError && (
           <div className="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800 flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
@@ -2064,6 +2092,25 @@ export function AmendBookingDialog({
           </Button>
         </div>
       </form>
+  );
+
+  if (layoutMode === "page") {
+    return (
+      <div className="rounded-2xl border border-[#E5EAED] bg-white p-5 sm:p-6 shadow-2xs">
+        {editFormContent}
+      </div>
+    );
+  }
+
+  return (
+    <Dialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Edit Booking"
+      description={`Universal booking editor for #${booking.id.slice(0, 8)} (${booking.service?.name || "Tour"})`}
+      size="lg"
+    >
+      {editFormContent}
     </Dialog>
   );
 }

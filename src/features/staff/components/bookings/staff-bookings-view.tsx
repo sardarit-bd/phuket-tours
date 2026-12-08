@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import {
   useGetStaffCreatedBookingsQuery,
   useGenerateStaffPaymentLinkMutation,
@@ -12,10 +13,8 @@ import {
 } from "@/features/admin/components/bookings/booking-status-badges";
 import { formatDate, formatReportMoney } from "@/features/admin/utils/format";
 import { usePermissions } from "@/features/admin/hooks/use-permissions";
-import { StaffBookingDetailsDialog } from "./staff-booking-details-dialog";
 import { isNoTransferBooking, NoTransferRequiredBadge } from "@/components/TransferSnapshotCard";
 import { CreateStaffBookingDialog } from "./create-staff-booking-dialog";
-import { AmendBookingDialog } from "./amend-booking-dialog";
 import type { StaffBookingRecord } from "@/features/admin/types/admin-bookings";
 import {
   Calendar,
@@ -41,21 +40,42 @@ interface StaffBookingsViewProps {
 }
 
 export function StaffBookingsView({ scope = "my" }: StaffBookingsViewProps = {}) {
+  const router = useRouter();
   const { hasPermission, isAdmin } = usePermissions();
   const canCreateBooking = isAdmin || hasPermission("bookings.create");
 
-  const [page, setPage] = React.useState<number>(1);
-  const [limit, setLimit] = React.useState<number>(10);
-  const [statusFilter, setStatusFilter] = React.useState<string>("ALL");
-  const [search, setSearch] = React.useState<string>("");
+  const initialQuery = React.useMemo(() => {
+    if (typeof window === "undefined") return new URLSearchParams();
+    return new URLSearchParams(window.location.search);
+  }, []);
+
+  const [page, setPage] = React.useState<number>(() => {
+    const p = Number(initialQuery.get("page"));
+    return Number.isFinite(p) && p >= 1 ? Math.floor(p) : 1;
+  });
+  const [limit, setLimit] = React.useState<number>(() => {
+    const l = Number(initialQuery.get("limit"));
+    return Number.isFinite(l) && l >= 1 ? Math.floor(l) : 10;
+  });
+  const [statusFilter, setStatusFilter] = React.useState<string>(
+    () => initialQuery.get("status") || "ALL"
+  );
+  const [search, setSearch] = React.useState<string>(() => initialQuery.get("search") || "");
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
 
-  // Dialog states
+  const buildReturnToSuffix = React.useCallback(() => {
+    const params = new URLSearchParams();
+    if (page > 1) params.set("page", String(page));
+    if (limit !== 10) params.set("limit", String(limit));
+    if (statusFilter !== "ALL") params.set("status", statusFilter);
+    if (search.trim()) params.set("search", search.trim());
+    const qs = params.toString();
+    if (!qs) return "";
+    return `?returnTo=${encodeURIComponent(`/dashboard/staff/bookings?${qs}`)}`;
+  }, [page, limit, statusFilter, search]);
+
+  // Dialog states (Details and Edit now use dedicated full-page routes)
   const [isCreateDialogOpen, setIsCreateDialogOpen] = React.useState<boolean>(false);
-  const [activeDetailsBooking, setActiveDetailsBooking] =
-    React.useState<StaffBookingRecord | null>(null);
-  const [activeAmendBooking, setActiveAmendBooking] =
-    React.useState<StaffBookingRecord | null>(null);
 
   // Payment Link Generation
   const [generatePaymentLink, { isLoading: isGeneratingLink }] =
@@ -347,7 +367,9 @@ export function StaffBookingsView({ scope = "my" }: StaffBookingsViewProps = {})
                     <tr
                       key={b.id}
                       className="hover:bg-[#F9FBFC] transition-colors cursor-pointer"
-                      onClick={() => setActiveDetailsBooking(b)}
+                      onClick={() =>
+                        router.push(`/dashboard/staff/bookings/${b.id}${buildReturnToSuffix()}`)
+                      }
                     >
                       {/* 1. Booking Reference */}
                       <td className="px-4 py-3.5 align-middle">
@@ -442,7 +464,9 @@ export function StaffBookingsView({ scope = "my" }: StaffBookingsViewProps = {})
                         <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
                           <button
                             type="button"
-                            onClick={() => setActiveDetailsBooking(b)}
+                            onClick={() =>
+                              router.push(`/dashboard/staff/bookings/${b.id}${buildReturnToSuffix()}`)
+                            }
                             className="inline-flex items-center gap-1 rounded-lg border border-[#E5EAED] bg-white px-2.5 py-1 text-xs font-medium text-[#18282A] hover:bg-[#F5F8F9] transition-colors cursor-pointer"
                             data-testid={`staff-view-details-${b.id}`}
                           >
@@ -453,7 +477,11 @@ export function StaffBookingsView({ scope = "my" }: StaffBookingsViewProps = {})
                           {b.status !== "CANCELLED" && (
                             <button
                               type="button"
-                              onClick={() => setActiveAmendBooking(b)}
+                              onClick={() =>
+                                router.push(
+                                  `/dashboard/staff/bookings/${b.id}/edit${buildReturnToSuffix()}`
+                                )
+                              }
                               className="inline-flex items-center gap-1 rounded-lg border border-[#E5EAED] bg-white px-2.5 py-1 text-xs font-medium text-[#176779] hover:bg-[#F0F6F7] transition-colors cursor-pointer"
                               data-testid={`staff-edit-booking-${b.id}`}
                               title="Edit booking"
@@ -528,32 +556,11 @@ export function StaffBookingsView({ scope = "my" }: StaffBookingsViewProps = {})
         )}
       </div>
 
-      {/* Modals */}
+      {/* Create Booking Modal */}
       {isCreateDialogOpen && (
         <CreateStaffBookingDialog
           isOpen={isCreateDialogOpen}
           onClose={() => setIsCreateDialogOpen(false)}
-          onSuccess={() => refetch()}
-        />
-      )}
-
-      {activeDetailsBooking && (
-        <StaffBookingDetailsDialog
-          isOpen={!!activeDetailsBooking}
-          onClose={() => setActiveDetailsBooking(null)}
-          booking={activeDetailsBooking}
-          onEditBooking={(b) => {
-            setActiveDetailsBooking(null);
-            setActiveAmendBooking(b);
-          }}
-        />
-      )}
-
-      {activeAmendBooking && (
-        <AmendBookingDialog
-          isOpen={!!activeAmendBooking}
-          onClose={() => setActiveAmendBooking(null)}
-          booking={activeAmendBooking}
           onSuccess={() => refetch()}
         />
       )}

@@ -57,6 +57,7 @@ export interface StaffBookingDetailsDialogProps {
   booking: StaffBookingRecord | null;
   onEditBooking?: (booking: StaffBookingRecord) => void;
   onUpdateStatus?: (booking: StaffBookingRecord) => void;
+  layoutMode?: "modal" | "page";
 }
 
 interface ParsedNotes {
@@ -247,6 +248,7 @@ export function StaffBookingDetailsDialog({
   booking,
   onEditBooking,
   onUpdateStatus,
+  layoutMode = "modal",
 }: StaffBookingDetailsDialogProps) {
   const { data: historyResponse } = useGetStaffBookingHistoryQuery(
     { bookingId: booking?.id || "" },
@@ -344,14 +346,7 @@ export function StaffBookingDetailsDialog({
     }
   };
 
-  return (
-    <Dialog
-      isOpen={isOpen}
-      onClose={onClose}
-      title={`Booking Details #${booking.id.slice(0, 8)}`}
-      description="Tour fulfillment and operational summary."
-      size="lg"
-    >
+  const staffDetailsContent = (
       <div className="space-y-5 pt-1" data-testid="staff-booking-details-modal">
         {/* Section 1: Top Bar - Overview & Main Actions */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5EAED] bg-[#F8FAFB] p-3.5">
@@ -1211,21 +1206,42 @@ export function StaffBookingDetailsDialog({
         )}
 
         {/* Modal Footer */}
-        <div className="flex items-center justify-between border-t border-[#E5EAED] pt-3">
-          <span className="text-[11px] text-[#74818A]">
-            Staff Operations View • Direct Portal
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onClose}
-            className="text-xs cursor-pointer"
-          >
-            Close
-          </Button>
-        </div>
+        {layoutMode === "modal" && (
+          <div className="flex items-center justify-between border-t border-[#E5EAED] pt-3">
+            <span className="text-[11px] text-[#74818A]">
+              Staff Operations View • Direct Portal
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onClose}
+              className="text-xs cursor-pointer"
+            >
+              Close
+            </Button>
+          </div>
+        )}
       </div>
+  );
+
+  if (layoutMode === "page") {
+    return (
+      <div className="rounded-2xl border border-[#E5EAED] bg-white p-5 sm:p-6 shadow-2xs">
+        {staffDetailsContent}
+      </div>
+    );
+  }
+
+  return (
+    <Dialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title={`Booking Details #${booking.id.slice(0, 8)}`}
+      description="Tour fulfillment and operational summary."
+      size="lg"
+    >
+      {staffDetailsContent}
     </Dialog>
   );
 }
