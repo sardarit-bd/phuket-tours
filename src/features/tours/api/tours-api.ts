@@ -278,14 +278,14 @@ export function mapServiceToTour(
     (metadata.duration as string) ||
     "";
 
-  // Extract category from metadata
+  // Extract category from metadata (never fabricate a default when unassigned)
   const categoryId =
-    (metadata.categoryId as string) ||
-    (metadata.category as string) ||
-    "island-tours";
+    (typeof metadata.categoryId === "string" && metadata.categoryId.trim()) ||
+    (typeof metadata.category === "string" && metadata.category.trim()) ||
+    "";
   const categoryName =
-    (metadata.categoryName as string) ||
-    (metadata.category as string) ||
+    (typeof metadata.categoryName === "string" && metadata.categoryName.trim()) ||
+    (typeof metadata.category === "string" && metadata.category.trim()) ||
     undefined;
 
   // Extract location from metadata
