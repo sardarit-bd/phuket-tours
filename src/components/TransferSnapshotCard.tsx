@@ -49,6 +49,34 @@ export function extractLastTransferAmendment(
   return raw as TransferAmendmentRecord;
 }
 
+/**
+ * Authoritative check for persisted NO_TRANSFER bookings.
+ * Strictly reads booking.metadata.transferSnapshot.transferMode === "NO_TRANSFER"
+ * and never infers from missing pickup location or zero transfer price.
+ */
+export function isNoTransferBooking(metadata: unknown): boolean {
+  const snap = extractBookingTransferSnapshot(metadata);
+  return snap?.transferMode === "NO_TRANSFER";
+}
+
+export function NoTransferRequiredBadge({
+  className = "",
+  "data-testid": testId,
+}: {
+  className?: string;
+  "data-testid"?: string;
+}) {
+  return (
+    <span
+      data-testid={testId}
+      className={`inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 whitespace-nowrap shrink-0 ${className}`.trim()}
+    >
+      <Navigation className="h-2.5 w-2.5 shrink-0 text-amber-700" aria-hidden="true" />
+      <span>No Transfer Required</span>
+    </span>
+  );
+}
+
 function summarizeTransferMode(snap: BookingTransferSnapshotData | null | undefined): string {
   if (!snap) return "None";
   if (snap.transferMode === "NO_TRANSFER") return "No Transfer Required";
@@ -80,16 +108,16 @@ export function TransferSnapshotCard({
     return (
       <div
         data-testid="transfer-snapshot-no-transfer"
-        className={`rounded-xl border border-[#176779]/25 bg-[#F4FBFC] ${
+        className={`rounded-xl border border-amber-200 bg-amber-50/70 ${
           compact ? "p-3" : "p-4"
         } space-y-2 text-xs text-[#18282A]`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 font-bold text-[#176779]">
-            <Navigation className="h-3.5 w-3.5" />
-            <span>No Transfer Required</span>
+          <span className="inline-flex items-center gap-1.5 font-bold text-amber-900">
+            <Navigation className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+            <span>No Transfer Required — Customer arranging own transportation</span>
           </span>
-          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+          <span className="rounded-full border border-amber-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-amber-800">
             Transfer: {currency} 0
           </span>
         </div>

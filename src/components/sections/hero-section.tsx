@@ -33,8 +33,8 @@ export function HeroSection() {
             <span>Tours & Experiences in Phuket</span>
           </div>
 
-          {/* Responsive Headline: fluid mobile/tablet scaling to exact desktop 96px Figma spec */}
-          <h1 className="font-outfit font-semibold text-white text-[32px] min-[400px]:text-[36px] min-[580px]:text-[48px] md:text-[60px] lg:text-[76px] xl:text-[96px] leading-[1.08] sm:leading-[1.04] xl:leading-[94.08px] tracking-[-0.02em] sm:tracking-[-0.03em] xl:tracking-[-4.32px] drop-shadow-xs">
+          {/* Responsive Headline: fluid mobile/tablet/desktop scaling with Roboto display tracking */}
+          <h1 className="font-outfit font-bold text-white text-[32px] min-[400px]:text-[36px] min-[580px]:text-[48px] md:text-[60px] lg:text-[72px] xl:text-[84px] 2xl:text-[96px] leading-[1.12] sm:leading-[1.08] xl:leading-[1.05] tracking-[-0.02em] drop-shadow-xs">
             <span className="block">Discover Phuket.</span>
             <span className="block">Experience More.</span>
           </h1>

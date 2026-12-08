@@ -9,10 +9,9 @@ import {
 import * as React from "react";
 import { TourPackageSnapshotCard } from "@/features/bookings/components/tour-package-snapshot-card";
 import {
-  TransferSnapshotCard,
   extractBookingTransferSnapshot,
-  extractLastTransferAmendment,
 } from "@/components/TransferSnapshotCard";
+import { BookingDetailsRouter } from "@/features/bookings/components/booking-details/BookingDetailsRouter";
 import type { TourPackagePricingSnapshot } from "@/features/tours/utils/tour-package-pricing";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -1153,25 +1152,16 @@ export function StaffBookingDetailsDialog({
           </div>
 
           <div className="space-y-2.5 text-xs pt-0.5">
+            <BookingDetailsRouter booking={booking as any} />
             {(() => {
               const transferSnap = extractBookingTransferSnapshot((booking as any).metadata);
-              const lastTransferAmend = extractLastTransferAmendment((booking as any).metadata);
               if (transferSnap) {
-                return (
-                  <>
-                    <TransferSnapshotCard
-                      snapshot={transferSnap}
-                      lastAmendment={lastTransferAmend}
-                      compact
-                    />
-                    {transferSnap.transferMode !== "NO_TRANSFER" && parsedNotes.pickupLocation && (
-                      <div className="bg-[#E8F8F5]/60 border border-[#176779]/20 rounded-lg p-2.5">
-                        <span className="font-semibold text-[#176779] block mb-0.5">Hotel / Room:</span>
-                        <p className="text-[#18282A] font-medium">{parsedNotes.pickupLocation}</p>
-                      </div>
-                    )}
-                  </>
-                );
+                return transferSnap.transferMode !== "NO_TRANSFER" && parsedNotes.pickupLocation ? (
+                  <div className="bg-[#E8F8F5]/60 border border-[#176779]/20 rounded-lg p-2.5">
+                    <span className="font-semibold text-[#176779] block mb-0.5">Hotel / Room:</span>
+                    <p className="text-[#18282A] font-medium">{parsedNotes.pickupLocation}</p>
+                  </div>
+                ) : null;
               }
               return parsedNotes.pickupLocation ? (
                 <div className="bg-[#E8F8F5]/60 border border-[#176779]/20 rounded-lg p-2.5">

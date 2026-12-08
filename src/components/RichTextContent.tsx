@@ -7,10 +7,10 @@ import { isRichHtmlContent, sanitizeRichTextHtml } from "@/lib/rich-text-sanitiz
 /**
  * Single authoritative typography & spacing contract for rich-text Description
  * and Itinerary content across the Editor, Builder Preview, Public Tour Details,
- * and Admin Tour Details. Uses the website's global font (`Google Sans Flex`).
+ * and Admin Tour Details. Uses the website's global font (`Roboto`).
  */
 export const RICH_TEXT_CONTENT_CLASSNAME = [
-  "font-sans text-sm leading-relaxed text-[#334155]",
+  "font-sans text-sm leading-[1.6] tracking-normal text-[#334155]",
   "[&_*]:!font-sans",
   "[&_h2]:text-base [&_h2]:font-bold [&_h2]:text-[#18282A] [&_h2]:mt-5 [&_h2]:mb-2 [&_h2:first-child]:mt-0",
   "[&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-[#18282A] [&_h3]:mt-4 [&_h3]:mb-1.5 [&_h3:first-child]:mt-0",

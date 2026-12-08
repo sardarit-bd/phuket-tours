@@ -19,6 +19,7 @@ import {
   BookingSourceBadge,
 } from "./booking-status-badges";
 import { BookingActionsMenu } from "./booking-actions-menu";
+import { isNoTransferBooking, NoTransferRequiredBadge } from "@/components/TransferSnapshotCard";
 
 export interface BookingsTableProps {
   bookings: OperationalBookingRecord[];
@@ -292,17 +293,10 @@ export function BookingsTable({
                           <span className="truncate">{booking.service.type}</span>
                         </span>
                       )}
-                      {(
-                        booking as {
-                          metadata?: { transferSnapshot?: { transferMode?: string } };
-                        }
-                      ).metadata?.transferSnapshot?.transferMode === "NO_TRANSFER" && (
-                        <span
+                      {isNoTransferBooking((booking as { metadata?: unknown }).metadata) && (
+                        <NoTransferRequiredBadge
                           data-testid={`admin-booking-no-transfer-${booking.id}`}
-                          className="inline-flex items-center rounded-full bg-[#E8F6F8] px-2 py-0.5 text-[10px] font-semibold text-[#176779] shrink-0"
-                        >
-                          No Transfer Required
-                        </span>
+                        />
                       )}
                     </div>
                   </div>

@@ -143,4 +143,27 @@ describe("CustomSelect component", () => {
     fireEvent.keyDown(trigger, { key: "Escape" });
     expect(trigger).toHaveAttribute("aria-expanded", "false");
   });
+
+  it("renders non-portal menu below sticky header z-index with overscroll-contain and keeps portal menu open when scrolling options", () => {
+    const { unmount } = render(
+      <CustomSelect options={TEST_OPTIONS} value={10} onChange={vi.fn()} />
+    );
+
+    fireEvent.click(screen.getByRole("combobox"));
+    const listbox = screen.getByRole("listbox");
+    expect(listbox.className).toContain("overscroll-contain");
+    expect(listbox.parentElement?.className).toContain("z-40");
+    expect(listbox.parentElement?.className).not.toContain("z-50");
+    unmount();
+
+    // Portal mode: scrolling inside the options list must NOT close the dropdown
+    render(
+      <CustomSelect options={TEST_OPTIONS} value={10} onChange={vi.fn()} usePortal />
+    );
+    fireEvent.click(screen.getByRole("combobox"));
+    const portalListbox = screen.getByRole("listbox");
+    expect(portalListbox.className).toContain("overscroll-contain");
+    fireEvent.scroll(portalListbox);
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+  });
 });

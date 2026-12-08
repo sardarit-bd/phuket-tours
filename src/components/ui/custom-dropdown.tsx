@@ -50,13 +50,19 @@ export function CustomDropdown<T extends string = string>({
 
   const selectedOption = options.find((opt) => opt.value === value);
 
-  // Calculate opening direction based on available viewport space
+  // Calculate opening direction based on available viewport space below sticky header
   const updateDirection = React.useCallback(() => {
     if (triggerRef.current && typeof window !== "undefined") {
+      const SAFE_TOP_OFFSET = 88;
       const rect = triggerRef.current.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - rect.bottom;
+      const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - 8);
+      const spaceAbove = Math.max(0, rect.top - SAFE_TOP_OFFSET);
       const estimatedMenuHeight = Math.min(options.length * 44 + 16, 260);
-      setOpenUpwards(spaceBelow < estimatedMenuHeight && rect.top > spaceBelow);
+      setOpenUpwards(
+        spaceBelow < estimatedMenuHeight &&
+          spaceAbove >= Math.min(estimatedMenuHeight, 140) &&
+          spaceAbove > spaceBelow
+      );
     }
   }, [options.length]);
 
@@ -95,20 +101,22 @@ export function CustomDropdown<T extends string = string>({
     };
   }, [isOpen]);
 
-  // Close on Escape or window blur / resize
+  // Recalculate on window resize or external scroll (ignore internal menu scroll)
   React.useEffect(() => {
     if (!isOpen) return;
 
-    const handleWindowEvents = () => {
+    const handleResize = () => updateDirection();
+    const handleScroll = (e: Event) => {
+      if (e.target instanceof Node && menuRef.current?.contains(e.target)) return;
       updateDirection();
     };
 
-    window.addEventListener("resize", handleWindowEvents);
-    window.addEventListener("scroll", handleWindowEvents, true);
+    window.addEventListener("resize", handleResize);
+    window.addEventListener("scroll", handleScroll, true);
 
     return () => {
-      window.removeEventListener("resize", handleWindowEvents);
-      window.removeEventListener("scroll", handleWindowEvents, true);
+      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("scroll", handleScroll, true);
     };
   }, [isOpen, updateDirection]);
 
@@ -243,7 +251,7 @@ export function CustomDropdown<T extends string = string>({
           tabIndex={-1}
           aria-labelledby={ariaLabelledBy || id}
           className={cn(
-            "absolute z-50 min-w-[200px] w-max max-w-[280px] rounded-xl border border-[#E5EAEB] bg-white p-1.5 shadow-xl shadow-slate-900/10 focus:outline-none",
+            "absolute z-40 min-w-[200px] w-max max-w-[280px] rounded-xl border border-[#E5EAEB] bg-white p-1.5 shadow-xl shadow-slate-900/10 focus:outline-none overscroll-contain",
             openUpwards ? "bottom-full mb-1.5" : "top-full mt-1.5",
             align === "right" ? "right-0" : "left-0",
             menuClassName

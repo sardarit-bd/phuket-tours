@@ -87,7 +87,7 @@ function HeroPartnerIllustration() {
 
       {/* Floating Reward Coin */}
       <circle cx="222" cy="46" r="20" fill="url(#heroCoin)" stroke="#FFFFFF" strokeWidth="3" />
-      <text x="222" y="52" textAnchor="middle" fill="#FFFFFF" fontSize="17" fontWeight="800" fontFamily="sans-serif">
+      <text x="222" y="52" textAnchor="middle" fill="#FFFFFF" fontSize="17" fontWeight="700" fontFamily="var(--font-roboto), sans-serif">
         $
       </text>
 

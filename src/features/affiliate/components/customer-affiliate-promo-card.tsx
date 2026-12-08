@@ -89,7 +89,7 @@ function AffiliateRewardIllustration() {
           fill="#FFFFFF"
           fontSize="13"
           fontWeight="800"
-          fontFamily="sans-serif"
+          fontFamily="var(--font-roboto), sans-serif"
         >
           $
         </text>
@@ -116,7 +116,7 @@ function AffiliateRewardIllustration() {
           fill="#FFFFFF"
           fontSize="9"
           fontWeight="800"
-          fontFamily="sans-serif"
+          fontFamily="var(--font-roboto), sans-serif"
         >
           %
         </text>

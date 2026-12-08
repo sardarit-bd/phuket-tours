@@ -108,6 +108,7 @@ export function CustomSelect<T extends string | number = string | number>({
   const isClient = React.useSyncExternalStore(emptySubscribe, () => true, () => false);
   const [highlightedIndex, setHighlightedIndex] = React.useState(-1);
   const [openUpwards, setOpenUpwards] = React.useState(false);
+  const [menuMaxHeight, setMenuMaxHeight] = React.useState<number>(240);
   const [portalCoords, setPortalCoords] = React.useState<{
     top: number;
     left: number;
@@ -117,6 +118,7 @@ export function CustomSelect<T extends string | number = string | number>({
   const containerRef = React.useRef<HTMLDivElement>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const menuRef = React.useRef<HTMLUListElement>(null);
+  const portalMenuRef = React.useRef<HTMLDivElement>(null);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
 
   const filteredOptions = React.useMemo(() => {
@@ -127,25 +129,41 @@ export function CustomSelect<T extends string | number = string | number>({
 
   const selectedOption = options.find((opt) => opt.value === currentValue);
 
-  // Auto-detect opening direction and compute portal coordinates
+  // Auto-detect opening direction and compute safe viewport-bounded coordinates
   const updateDirection = React.useCallback(() => {
     if (triggerRef.current && typeof window !== "undefined") {
+      const SAFE_TOP_OFFSET = 88; // Sticky navbar height (80px) + 8px breathing room
+      const VIEWPORT_PADDING = 8;
+      const searchBarHeight = searchable ? 52 : 0;
       const rect = triggerRef.current.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - rect.bottom;
-      const estimatedMenuHeight = Math.min(options.length * 36 + 16, 240);
-      const upwards = spaceBelow < estimatedMenuHeight + 8 && rect.top > spaceBelow;
+      const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - VIEWPORT_PADDING);
+      const spaceAbove = Math.max(0, rect.top - SAFE_TOP_OFFSET);
+      const estimatedMenuHeight = Math.min(options.length * 36 + 16, 240) + searchBarHeight;
+
+      const upwards =
+        spaceBelow < estimatedMenuHeight &&
+        spaceAbove >= Math.min(estimatedMenuHeight, 140) &&
+        spaceAbove > spaceBelow;
       setOpenUpwards(upwards);
 
+      const availableSpace = upwards ? spaceAbove : spaceBelow;
+      const computedListMaxHeight = Math.max(
+        112,
+        Math.min(240, availableSpace - searchBarHeight - 12)
+      );
+      setMenuMaxHeight(computedListMaxHeight);
+
       if (usePortal) {
+        const effectiveMenuHeight = Math.min(estimatedMenuHeight, computedListMaxHeight + searchBarHeight + 12);
         const top = upwards
-          ? Math.max(8, rect.top - estimatedMenuHeight - 4)
-          : Math.min(window.innerHeight - estimatedMenuHeight - 8, rect.bottom + 4);
+          ? Math.max(SAFE_TOP_OFFSET, rect.top - effectiveMenuHeight - 6)
+          : Math.min(window.innerHeight - effectiveMenuHeight - VIEWPORT_PADDING, rect.bottom + 6);
 
         const menuWidth = Math.max(rect.width, 80);
         const left =
           align === "right"
-            ? Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8))
-            : Math.max(8, Math.min(rect.left, window.innerWidth - menuWidth - 8));
+            ? Math.max(VIEWPORT_PADDING, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - VIEWPORT_PADDING))
+            : Math.max(VIEWPORT_PADDING, Math.min(rect.left, window.innerWidth - menuWidth - VIEWPORT_PADDING));
 
         setPortalCoords({
           top,
@@ -154,7 +172,7 @@ export function CustomSelect<T extends string | number = string | number>({
         });
       }
     }
-  }, [options.length, usePortal, align]);
+  }, [options.length, usePortal, align, searchable]);
 
   const toggleOpen = () => {
     if (disabled) return;
@@ -191,6 +209,7 @@ export function CustomSelect<T extends string | number = string | number>({
       if (
         containerRef.current &&
         !containerRef.current.contains(target) &&
+        (!portalMenuRef.current || !portalMenuRef.current.contains(target)) &&
         (!menuRef.current || !menuRef.current.contains(target))
       ) {
         setIsOpen(false);
@@ -206,24 +225,43 @@ export function CustomSelect<T extends string | number = string | number>({
     };
   }, [isOpen]);
 
-  // Handle window resize and scroll
+  // Handle window resize and external scroll (ignore scrolling inside the options list itself)
   React.useEffect(() => {
     if (!isOpen) return;
 
-    const handleWindowEvents = () => {
+    const handleScroll = (e: Event) => {
+      const target = e.target;
+      if (
+        target instanceof Node &&
+        ((menuRef.current && menuRef.current.contains(target)) ||
+          (portalMenuRef.current && portalMenuRef.current.contains(target)))
+      ) {
+        return;
+      }
       if (usePortal) {
-        setIsOpen(false);
+        if (triggerRef.current) {
+          const rect = triggerRef.current.getBoundingClientRect();
+          if (rect.bottom < 80 || rect.top > window.innerHeight) {
+            setIsOpen(false);
+            return;
+          }
+        }
+        updateDirection();
       } else {
         updateDirection();
       }
     };
 
-    window.addEventListener("resize", handleWindowEvents);
-    window.addEventListener("scroll", handleWindowEvents, true);
+    const handleResize = () => {
+      updateDirection();
+    };
+
+    window.addEventListener("resize", handleResize);
+    window.addEventListener("scroll", handleScroll, true);
 
     return () => {
-      window.removeEventListener("resize", handleWindowEvents);
-      window.removeEventListener("scroll", handleWindowEvents, true);
+      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("scroll", handleScroll, true);
     };
   }, [isOpen, updateDirection, usePortal]);
 
@@ -421,15 +459,16 @@ export function CustomSelect<T extends string | number = string | number>({
         (usePortal && isClient && typeof document !== "undefined" ? (
           createPortal(
             <div
+              ref={portalMenuRef}
               style={{
                 position: "fixed",
                 top: portalCoords.top,
                 left: portalCoords.left,
                 minWidth: portalCoords.minWidth,
-                zIndex: 9999,
+                zIndex: 60,
               }}
               className={cn(
-                "z-50 min-w-full w-max max-w-[320px] rounded-xl border border-[#E5EAED] bg-white shadow-xl shadow-slate-900/10 focus:outline-none overflow-hidden",
+                "z-[60] min-w-full w-max max-w-[320px] rounded-xl border border-[#E5EAED] bg-white shadow-xl shadow-slate-900/10 focus:outline-none overflow-hidden",
                 menuClassName
               )}
             >
@@ -463,7 +502,8 @@ export function CustomSelect<T extends string | number = string | number>({
                 role="listbox"
                 tabIndex={-1}
                 aria-labelledby={ariaLabelledBy || id}
-                className="max-h-60 overflow-y-auto p-1 focus:outline-none"
+                style={{ maxHeight: menuMaxHeight }}
+                className="overflow-y-auto overscroll-contain p-1 focus:outline-none"
               >
                 {filteredOptions.length === 0 ? (
                   <li className="px-3 py-3 text-center text-xs text-[#74818A] italic">
@@ -523,7 +563,7 @@ export function CustomSelect<T extends string | number = string | number>({
         ) : (
           <div
             className={cn(
-              "absolute z-50 w-full max-w-[calc(100vw-2rem)] rounded-xl border border-[#E5EAED] bg-white shadow-lg shadow-slate-900/10 focus:outline-none overflow-hidden",
+              "absolute z-40 w-full max-w-[calc(100vw-2rem)] rounded-xl border border-[#E5EAED] bg-white shadow-lg shadow-slate-900/10 focus:outline-none overflow-hidden",
               openUpwards ? "bottom-full mb-1.5" : "top-full mt-1.5",
               align === "right" ? "right-0" : "left-0",
               menuClassName
@@ -559,7 +599,8 @@ export function CustomSelect<T extends string | number = string | number>({
               role="listbox"
               tabIndex={-1}
               aria-labelledby={ariaLabelledBy || id}
-              className="max-h-60 overflow-y-auto p-1 focus:outline-none"
+              style={{ maxHeight: menuMaxHeight }}
+              className="overflow-y-auto overscroll-contain p-1 focus:outline-none"
             >
               {filteredOptions.length === 0 ? (
                 <li className="px-3 py-3 text-center text-xs text-[#74818A] italic">

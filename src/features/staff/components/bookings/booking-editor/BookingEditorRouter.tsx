@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import type { AtvPickupAreaOption } from "@/lib/atv-pickup";
 import type {
   AtvDurationOptionItem,
   BookingPackageOption,
@@ -19,6 +20,7 @@ export interface BookingEditorRouterProps {
   state: PackageEditorState | null;
   packages: BookingPackageOption[];
   atvDurationOptions: AtvDurationOptionItem[];
+  atvPickupAreas?: AtvPickupAreaOption[];
   currency: string;
   onChange: (nextState: PackageEditorState) => void;
 }
@@ -34,6 +36,7 @@ export function BookingEditorRouter({
   state,
   packages,
   atvDurationOptions,
+  atvPickupAreas = [],
   currency,
   onChange,
 }: BookingEditorRouterProps) {
@@ -55,6 +58,7 @@ export function BookingEditorRouter({
         <AtvBookingEditor
           state={state}
           durationOptions={atvDurationOptions}
+          pickupAreas={atvPickupAreas}
           onChange={(patch) => onChange({ ...state, ...patch })}
         />
       );

@@ -125,7 +125,7 @@ export function TimePickerField({
       </div>
 
       {isOpen && presets && presets.length > 0 && (
-        <div className="absolute z-50 mt-1 w-full rounded-xl border border-border bg-white p-1.5 shadow-lg shadow-slate-900/10 focus:outline-none">
+        <div className="absolute z-40 mt-1 w-full rounded-xl border border-border bg-white p-1.5 shadow-lg shadow-slate-900/10 focus:outline-none overscroll-contain">
           <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground px-2 py-1">
             Common Times
           </div>

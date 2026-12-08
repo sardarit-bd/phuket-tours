@@ -117,10 +117,16 @@ export function CustomDatePicker({
 
   const updateDirection = React.useCallback(() => {
     if (triggerRef.current && typeof window !== "undefined") {
+      const SAFE_TOP_OFFSET = 88;
       const rect = triggerRef.current.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - rect.bottom;
+      const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - 8);
+      const spaceAbove = Math.max(0, rect.top - SAFE_TOP_OFFSET);
       const popoverHeight = 320;
-      setOpenUpwards(spaceBelow < popoverHeight && rect.top > spaceBelow);
+      setOpenUpwards(
+        spaceBelow < popoverHeight &&
+          spaceAbove >= Math.min(popoverHeight, 220) &&
+          spaceAbove > spaceBelow
+      );
     }
   }, []);
 
@@ -137,20 +143,24 @@ export function CustomDatePicker({
       }
     };
 
-    const handleWindowChange = () => {
+    const handleResize = () => {
+      updateDirection();
+    };
+    const handleScroll = (e: Event) => {
+      if (e.target instanceof Node && containerRef.current?.contains(e.target)) return;
       updateDirection();
     };
 
     document.addEventListener("mousedown", handlePointerDown);
     document.addEventListener("touchstart", handlePointerDown);
-    window.addEventListener("resize", handleWindowChange);
-    window.addEventListener("scroll", handleWindowChange, true);
+    window.addEventListener("resize", handleResize);
+    window.addEventListener("scroll", handleScroll, true);
 
     return () => {
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("touchstart", handlePointerDown);
-      window.removeEventListener("resize", handleWindowChange);
-      window.removeEventListener("scroll", handleWindowChange, true);
+      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("scroll", handleScroll, true);
     };
   }, [isOpen, updateDirection]);
 
@@ -278,7 +288,7 @@ export function CustomDatePicker({
           aria-label="Calendar date picker"
           onKeyDown={handleKeyDown}
           className={cn(
-            "absolute z-50 w-72 rounded-2xl border border-[#E5EAED] bg-white p-3.5 shadow-xl shadow-slate-900/10 focus:outline-none animate-in fade-in-0 zoom-in-95 duration-150",
+            "absolute z-40 w-72 rounded-2xl border border-[#E5EAED] bg-white p-3.5 shadow-xl shadow-slate-900/10 focus:outline-none animate-in fade-in-0 zoom-in-95 duration-150",
             openUpwards ? "bottom-full mb-2" : "top-full mt-2",
             popoverClassName
           )}

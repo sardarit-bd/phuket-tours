@@ -179,7 +179,7 @@ export function SingleDatePicker({
       {isOpen && (
         <div
           className={cn(
-            "absolute z-50 mt-1.5 w-64 rounded-xl border border-[#E5EAED] bg-white p-3 shadow-xl shadow-slate-900/10 focus:outline-none",
+            "absolute z-40 mt-1.5 w-64 rounded-xl border border-[#E5EAED] bg-white p-3 shadow-xl shadow-slate-900/10 focus:outline-none",
             align === "right" ? "right-0" : "left-0"
           )}
         >

@@ -1,16 +1,15 @@
 import type { Metadata } from "next";
-import { Google_Sans_Flex } from "next/font/google";
+import { Roboto } from "next/font/google";
 import { siteConfig } from "@/config/site";
 import { StoreProvider } from "@/store/provider";
 import { PublicShell } from "@/components/layout/public-shell";
 import "./globals.css";
 
-const googleSansFlex = Google_Sans_Flex({
+const roboto = Roboto({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
-  variable: "--font-google-sans-flex",
+  variable: "--font-roboto",
   display: "swap",
-  adjustFontFallback: false,
 });
 
 export const metadata: Metadata = {
@@ -60,7 +59,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={googleSansFlex.variable}>
+    <html lang="en" className={roboto.variable}>
       <body className="flex min-h-screen flex-col bg-background font-sans text-foreground antialiased selection:bg-primary/20 selection:text-primary">
         <StoreProvider>
           <PublicShell>{children}</PublicShell>

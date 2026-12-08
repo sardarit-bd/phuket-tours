@@ -45,18 +45,35 @@ export function AquaThrillBookingEditor({
           </button>
         ))}
       </div>
-      <label className="flex items-center justify-between rounded-xl border border-[#E5EAED] bg-[#F8FAFC] p-3 text-xs">
+      <div
+        data-testid="aquathrill-editor-passengers"
+        className="flex items-center justify-between rounded-xl border border-[#E5EAED] bg-[#F8FAFC] p-3 text-xs"
+      >
         <span className="font-bold text-[#18282A]">Passengers (Max {maxPax})</span>
-        <input
-          type="number"
-          min={1}
-          max={maxPax}
-          data-testid="aquathrill-editor-passengers"
-          value={state.passengers}
-          onChange={(e) => onChange({ passengers: Math.max(1, Number(e.target.value) || 1) })}
-          className="w-16 rounded border border-[#D5DDE2] bg-white px-2 py-1 text-center font-bold"
-        />
-      </label>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            data-testid="amend-passengers-decrement"
+            disabled={state.passengers <= 1}
+            onClick={() => onChange({ passengers: Math.max(1, state.passengers - 1) })}
+            className="h-6 w-6 rounded border border-[#D5DDE2] bg-white font-bold disabled:opacity-40 cursor-pointer"
+          >
+            -
+          </button>
+          <span data-testid="amend-passengers-count" className="min-w-[20px] text-center font-bold">
+            {state.passengers}
+          </span>
+          <button
+            type="button"
+            data-testid="amend-passengers-increment"
+            disabled={state.passengers >= maxPax}
+            onClick={() => onChange({ passengers: Math.min(maxPax, state.passengers + 1) })}
+            className="h-6 w-6 rounded border border-[#D5DDE2] bg-white font-bold disabled:opacity-40 cursor-pointer"
+          >
+            +
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
