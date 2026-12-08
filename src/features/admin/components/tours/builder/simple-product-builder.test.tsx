@@ -65,6 +65,47 @@ vi.mock("../../../api/admin-api", () => ({
     (args: unknown) => ({ unwrap: () => mockRestoreService(args) }),
     { isLoading: false },
   ],
+  useGetAdminTourCategoriesQuery: () => ({
+    data: {
+      success: true,
+      data: [
+        { id: "cat-1", slug: "island-tours", name: "Island Tours", createdAt: "", updatedAt: "" },
+      ],
+    },
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useCreateAdminTourCategoryMutation: () => [
+    (args: { name: string }) => ({
+      unwrap: () =>
+        Promise.resolve({
+          success: true,
+          created: true,
+          data: {
+            id: "cat-new",
+            slug: args.name.toLowerCase().replace(/\s+/g, "-"),
+            name: args.name,
+            createdAt: "",
+            updatedAt: "",
+          },
+        }),
+    }),
+    { isLoading: false },
+  ],
+  useDeleteAdminTourCategoryMutation: () => [
+    () => ({
+      unwrap: () =>
+        Promise.resolve({
+          success: true,
+          data: {
+            deleted: { id: "cat-1", slug: "island-tours", name: "Island Tours" },
+            affectedToursCount: 0,
+          },
+        }),
+    }),
+    { isLoading: false },
+  ],
   useGetGlobalPickupZonesQuery: () => ({
     data: { data: mockGlobalZones },
     isLoading: false,

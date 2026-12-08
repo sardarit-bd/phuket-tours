@@ -149,4 +149,273 @@ describe("TourCard component", () => {
     rerender(<TourCard tour={explicitTour} />);
     expect(screen.getByText("45 Mins – 2.5 Hours")).toBeInTheDocument();
   });
+
+  describe("Jet Ski & package-specific pricing cards", () => {
+    const baseJetskiTour: Tour = {
+      ...curatedTour,
+      id: "jetski-1",
+      title: "7 Islands Jet Ski Tour Phuket",
+      editorType: "JETSKI",
+      pricingType: "PER_PACKAGE",
+      price: { amount: 9999, currency: "THB", hasPrice: true },
+      metadata: { editorType: "JETSKI" },
+      packages: [
+        {
+          id: "m1",
+          name: "Yamaha 1100",
+          durationMinutes: 180,
+          minPax: 1,
+          maxCapacity: 2,
+          sellingPrice: 5000,
+          currency: "THB",
+          isActive: true,
+          sortOrder: 0,
+        },
+        {
+          id: "m2",
+          name: "Yamaha 1800cc",
+          durationMinutes: 180,
+          minPax: 1,
+          maxCapacity: 2,
+          sellingPrice: 6000,
+          currency: "THB",
+          isActive: true,
+          sortOrder: 1,
+        },
+        {
+          id: "m3",
+          name: "Seadoo GTX 1650",
+          durationMinutes: 180,
+          minPax: 1,
+          maxCapacity: 2,
+          sellingPrice: 7000,
+          currency: "THB",
+          isActive: true,
+          sortOrder: 2,
+        },
+      ],
+    };
+
+    it("displays minimum active model price, Per Jet Ski, rider capacity, and active option count for Jet Ski cards", () => {
+      render(<TourCard tour={baseJetskiTour} />);
+
+      expect(screen.getByText("From")).toBeInTheDocument();
+      expect(screen.getByText(/THB\s*5,000/)).toBeInTheDocument();
+      expect(screen.getByTestId("tour-card-jetski-unit-meta")).toHaveTextContent(
+        "Per Jet Ski · Up to 2 Riders"
+      );
+      expect(screen.getByTestId("tour-card-jetski-options-badge")).toHaveTextContent(
+        "3 Jet Ski options available"
+      );
+      // Never shows ATV metadata
+      expect(screen.queryByTestId("tour-card-atv-driver-meta")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("tour-card-atv-passenger-meta")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("tour-card-atv-durations-badge")).not.toBeInTheDocument();
+    });
+
+    it("excludes inactive Jet Ski models and unrelated base prices from price, rider capacity, and option count", () => {
+      const mixedTour: Tour = {
+        ...baseJetskiTour,
+        price: { amount: 1200, currency: "THB", hasPrice: true },
+        packages: [
+          {
+            id: "inactive-cheap",
+            name: "Disabled Model",
+            durationMinutes: 180,
+            minPax: 1,
+            maxCapacity: 3,
+            sellingPrice: 3000,
+            currency: "THB",
+            isActive: false,
+            sortOrder: 0,
+          },
+          {
+            id: "active-1",
+            name: "Yamaha 1800cc",
+            durationMinutes: 180,
+            minPax: 1,
+            maxCapacity: 2,
+            sellingPrice: 6000,
+            currency: "THB",
+            isActive: true,
+            sortOrder: 1,
+          },
+          {
+            id: "active-2",
+            name: "Seadoo GTX",
+            durationMinutes: 180,
+            minPax: 1,
+            maxCapacity: 2,
+            sellingPrice: 7500,
+            currency: "THB",
+            isActive: true,
+            sortOrder: 2,
+          },
+        ],
+      };
+
+      render(<TourCard tour={mixedTour} />);
+
+      expect(screen.getByText(/THB\s*6,000/)).toBeInTheDocument();
+      expect(screen.queryByText(/3,000/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/1,200/)).not.toBeInTheDocument();
+      expect(screen.getByTestId("tour-card-jetski-unit-meta")).toHaveTextContent(
+        "Per Jet Ski · Up to 2 Riders"
+      );
+      expect(screen.getByTestId("tour-card-jetski-options-badge")).toHaveTextContent(
+        "2 Jet Ski options available"
+      );
+    });
+
+    it("uses singular grammar for 1 rider and 1 active model, and omits rider capacity when unavailable", () => {
+      const singleRiderTour: Tour = {
+        ...baseJetskiTour,
+        packages: [
+          {
+            id: "solo",
+            name: "Solo Jet Ski",
+            durationMinutes: 60,
+            minPax: 1,
+            maxCapacity: 1,
+            sellingPrice: 4500,
+            currency: "THB",
+            isActive: true,
+            sortOrder: 0,
+          },
+        ],
+      };
+      const { rerender } = render(<TourCard tour={singleRiderTour} />);
+      expect(screen.getByText(/THB\s*4,500/)).toBeInTheDocument();
+      expect(screen.getByTestId("tour-card-jetski-unit-meta")).toHaveTextContent(
+        "Per Jet Ski · Up to 1 Rider"
+      );
+      expect(screen.getByTestId("tour-card-jetski-options-badge")).toHaveTextContent(
+        "1 Jet Ski option available"
+      );
+
+      const noCapacityTour: Tour = {
+        ...baseJetskiTour,
+        packages: [
+          {
+            id: "nocap",
+            name: "Standard Jet Ski",
+            durationMinutes: 60,
+            minPax: 1,
+            maxCapacity: 0,
+            sellingPrice: 5500,
+            currency: "THB",
+            isActive: true,
+            sortOrder: 0,
+          },
+        ],
+      };
+      rerender(<TourCard tour={noCapacityTour} />);
+      expect(screen.getByTestId("tour-card-jetski-unit-meta")).toHaveTextContent("Per Jet Ski");
+      expect(screen.getByTestId("tour-card-jetski-unit-meta").textContent).not.toContain("Rider");
+    });
+
+    it("shows 'Price unavailable' instead of misleading zero/Free when all Jet Ski models are inactive or zero-priced", () => {
+      const unavailableJetski: Tour = {
+        ...baseJetskiTour,
+        price: { amount: 5000, currency: "THB", hasPrice: true },
+        packages: [
+          {
+            id: "inactive-1",
+            name: "Inactive Model",
+            durationMinutes: 180,
+            minPax: 1,
+            maxCapacity: 2,
+            sellingPrice: 5000,
+            currency: "THB",
+            isActive: false,
+            sortOrder: 0,
+          },
+          {
+            id: "zero-1",
+            name: "Incomplete Model",
+            durationMinutes: 180,
+            minPax: 1,
+            maxCapacity: 2,
+            sellingPrice: 0,
+            currency: "THB",
+            isActive: true,
+            sortOrder: 1,
+          },
+        ],
+      };
+
+      render(<TourCard tour={unavailableJetski} />);
+
+      expect(screen.getByText("Price unavailable")).toBeInTheDocument();
+      expect(screen.queryByText("Free")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("tour-card-jetski-unit-meta")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("tour-card-jetski-options-badge")).not.toBeInTheDocument();
+    });
+
+    it("keeps ATV cards strictly ATV-specific and never leaks Jet Ski metadata onto ATV or other package cards", () => {
+      const atvTour: Tour = {
+        ...curatedTour,
+        id: "atv-1",
+        title: "Phuket Jungle ATV",
+        editorType: "ATV",
+        price: { amount: 1200, currency: "THB", hasPrice: true },
+        metadata: {
+          editorType: "ATV",
+          atvPricingConfig: {
+            durationOptions: [
+              {
+                id: "d-30",
+                durationValue: 30,
+                durationUnit: "MINUTES",
+                label: "30 Minutes",
+                driverPrice: 1200,
+                passengerPrice: 900,
+                isActive: true,
+              },
+              {
+                id: "d-60",
+                durationValue: 60,
+                durationUnit: "MINUTES",
+                label: "60 Minutes",
+                driverPrice: 1800,
+                passengerPrice: 1300,
+                isActive: true,
+              },
+            ],
+          },
+        },
+      };
+
+      const { rerender } = render(<TourCard tour={atvTour} />);
+      expect(screen.getByText(/THB\s*1,200/)).toBeInTheDocument();
+      expect(screen.getByTestId("tour-card-atv-driver-meta")).toHaveTextContent(
+        "Driver · 30 Minutes"
+      );
+      expect(screen.getByTestId("tour-card-atv-passenger-meta")).toHaveTextContent(
+        /Passenger from THB\s*900/
+      );
+      expect(screen.getByTestId("tour-card-atv-durations-badge")).toHaveTextContent(
+        "2 duration options available"
+      );
+      expect(screen.queryByTestId("tour-card-jetski-unit-meta")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("tour-card-jetski-options-badge")).not.toBeInTheDocument();
+
+      // Non-Jet Ski, non-ATV (e.g. Aquathrill) shows neither ATV nor Jet Ski card metadata
+      const aquathrillTour: Tour = {
+        ...curatedTour,
+        id: "aq-1",
+        title: "Private Speedboat Charter",
+        editorType: "AQUATHRILL",
+        pricingType: "PER_PACKAGE",
+        price: { amount: 18000, currency: "THB", hasPrice: true },
+        metadata: { editorType: "AQUATHRILL" },
+        packages: baseJetskiTour.packages,
+      };
+      rerender(<TourCard tour={aquathrillTour} />);
+      expect(screen.getByText(/THB\s*18,000/)).toBeInTheDocument();
+      expect(screen.queryByTestId("tour-card-jetski-unit-meta")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("tour-card-jetski-options-badge")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("tour-card-atv-driver-meta")).not.toBeInTheDocument();
+    });
+  });
 });

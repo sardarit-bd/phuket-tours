@@ -66,6 +66,61 @@ function useDestinationFilterGroup(
 }
 
 /**
+ * Derives category filter options from backend facets or loaded tour data.
+ * Only includes categories that have at least one published tour.
+ */
+function useCategoryFilterGroup(
+  tours: import("../types/tour").Tour[],
+  facets?: FilterOption[]
+): FilterGroup | null {
+  return React.useMemo(() => {
+    if (facets && facets.length > 0) {
+      const nonEmpty = facets.filter((f) => f.count > 0);
+      if (nonEmpty.length === 0) return null;
+      return {
+        id: "category",
+        title: "Categories",
+        options: nonEmpty,
+      };
+    }
+
+    if (tours.length === 0) return null;
+
+    const catCounts: Record<string, { count: number; label: string }> = {};
+    tours.forEach((tour) => {
+      const key = tour.tourType || tour.categoryId;
+      if (!key || key === "all") return;
+      const label =
+        tour.categoryName ||
+        key
+          .split("-")
+          .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+          .join(" ");
+      if (!catCounts[key]) {
+        catCounts[key] = { count: 0, label };
+      }
+      catCounts[key].count += 1;
+    });
+
+    const options = Object.entries(catCounts)
+      .sort((a, b) => b[1].count - a[1].count || a[1].label.localeCompare(b[1].label))
+      .map(([id, info]) => ({
+        id,
+        label: info.label,
+        count: info.count,
+      }));
+
+    if (options.length === 0) return null;
+
+    return {
+      id: "category",
+      title: "Categories",
+      options,
+    };
+  }, [tours, facets]);
+}
+
+/**
  * Derives the maximum price from the backend priceRange or loaded tour data
  * so the price slider can adapt to real prices.
  */
@@ -125,8 +180,9 @@ export function ToursPageContent() {
   const limit = data?.limit ?? filters.limit;
   const totalPublishedCount = data?.totalPublishedCount ?? total;
 
-  // Dynamic destination filter group from backend facets or real data
+  // Dynamic destination & category filter groups from backend facets or real data
   const destinationGroup = useDestinationFilterGroup(tours, data?.destinationFacets);
+  const categoryGroup = useCategoryFilterGroup(tours, data?.categoryFacets);
 
   // Dynamic max price from backend price range or real data
   const dynamicMaxPrice = useMaxPriceFromData(tours, data?.priceRange);
@@ -149,6 +205,7 @@ export function ToursPageContent() {
                 setPriceRange={setPriceRange}
                 clearAllFilters={clearAllFilters}
                 destinationGroup={destinationGroup}
+                categoryGroup={categoryGroup}
                 dynamicMaxPrice={dynamicMaxPrice}
               />
             </div>
@@ -188,6 +245,7 @@ export function ToursPageContent() {
                     clearAllFilters={clearAllFilters}
                     totalFound={total}
                     destinationGroup={destinationGroup}
+                    categoryGroup={categoryGroup}
                     dynamicMaxPrice={dynamicMaxPrice}
                   />
                 }
