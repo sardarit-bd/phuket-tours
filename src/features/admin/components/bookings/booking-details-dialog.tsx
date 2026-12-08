@@ -8,6 +8,11 @@ import {
 
 import * as React from "react";
 import { TourPackageSnapshotCard } from "@/features/bookings/components/tour-package-snapshot-card";
+import {
+  TransferSnapshotCard,
+  extractBookingTransferSnapshot,
+  extractLastTransferAmendment,
+} from "@/components/TransferSnapshotCard";
 import type { TourPackagePricingSnapshot } from "@/features/tours/utils/tour-package-pricing";
 import { formatTourDuration } from "@/features/tours/utils/format-tour-duration";
 import {
@@ -664,6 +669,23 @@ export function BookingDetailsDialog({
                     </span>
                   </div>
                 </div>
+              );
+            })()}
+            {/* Transfer Arrangement Snapshot (No Transfer Required / Hotel Pickup / Private Transfer) */}
+            {(() => {
+              const transferSnap = extractBookingTransferSnapshot(
+                (booking as { metadata?: unknown }).metadata
+              );
+              if (!transferSnap) return null;
+              const lastTransferAmend = extractLastTransferAmendment(
+                (booking as { metadata?: unknown }).metadata
+              );
+              return (
+                <TransferSnapshotCard
+                  snapshot={transferSnap}
+                  lastAmendment={lastTransferAmend}
+                  compact
+                />
               );
             })()}
             {/* Historical TOUR_PACKAGE Pricing Snapshot (if present) */}

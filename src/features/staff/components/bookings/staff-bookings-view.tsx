@@ -382,6 +382,18 @@ export function StaffBookingsView({ scope = "my" }: StaffBookingsViewProps = {})
                         <p className="font-medium text-[#18282A] truncate">
                           {b.service?.name || "Tour Service"}
                         </p>
+                        {(
+                          b as {
+                            metadata?: { transferSnapshot?: { transferMode?: string } };
+                          }
+                        ).metadata?.transferSnapshot?.transferMode === "NO_TRANSFER" && (
+                          <span
+                            data-testid={`staff-booking-no-transfer-${b.id}`}
+                            className="mt-1 inline-flex items-center rounded-full bg-[#E8F6F8] px-2 py-0.5 text-[10px] font-semibold text-[#176779]"
+                          >
+                            No Transfer Required
+                          </span>
+                        )}
                       </td>
 
                       {/* 4. Travel Date */}

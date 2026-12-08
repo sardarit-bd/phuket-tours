@@ -254,4 +254,54 @@ describe("BookingSummaryCard", () => {
     expect(screen.getByTestId("atv-summary-option-atv-duration-60m")).toHaveAttribute("aria-pressed", "true");
     expect(decodeURIComponent(bookNow.getAttribute("href") || "")).toContain("durationOptionId=atv-duration-60m");
   });
+
+  it("renders options -> starting price -> Book Now -> availability in consistent order for Jet Ski and General Tour", () => {
+    const jetskiTour = makeTour({
+      editorType: "JETSKI",
+      pricingType: "PER_PACKAGE",
+      price: { amount: 5000, currency: "THB", hasPrice: true, perPersonLabel: "per Jet Ski" },
+      scheduleDetails: { isDaily: true, daysOfWeek: [] },
+      packages: [
+        {
+          id: "js-1",
+          name: "Yamaha VX 1100",
+          sellingPrice: 5000,
+          currency: "THB",
+          durationMinutes: 240,
+          maxCapacity: 2,
+          isActive: true,
+        },
+      ],
+    });
+    const { unmount } = renderWithStore(<BookingSummaryCard tour={jetskiTour} />);
+    const optionsEl = screen.getByTestId("charter-packages-list");
+    const priceEl = screen.getByTestId("booking-summary-price-block");
+    const ctaEl = screen.getByTestId("booking-summary-book-now");
+    const factsEl = screen.getByTestId("booking-summary-quick-facts");
+
+    expect(Boolean(optionsEl.compareDocumentPosition(priceEl) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(Boolean(priceEl.compareDocumentPosition(ctaEl) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(Boolean(ctaEl.compareDocumentPosition(factsEl) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    unmount();
+
+    const generalTour = makeTour({
+      editorType: "TOUR_PACKAGE",
+      pricingType: "PER_PERSON",
+      price: { amount: 1800, currency: "THB", hasPrice: true, perPersonLabel: "per person" },
+      scheduleDetails: { isDaily: true, daysOfWeek: [] },
+      pricingTiers: [
+        { tierName: "Adult", price: 1800 },
+        { tierName: "Child", price: 1200 },
+      ],
+    });
+    renderWithStore(<BookingSummaryCard tour={generalTour} />);
+    const tiersEl = screen.getByTestId("tour-package-pricing-tiers");
+    const gtPriceEl = screen.getByTestId("booking-summary-price-block");
+    const gtCtaEl = screen.getByTestId("booking-summary-book-now");
+    const gtFactsEl = screen.getByTestId("booking-summary-quick-facts");
+
+    expect(Boolean(tiersEl.compareDocumentPosition(gtPriceEl) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(Boolean(gtPriceEl.compareDocumentPosition(gtCtaEl) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(Boolean(gtCtaEl.compareDocumentPosition(gtFactsEl) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+  });
 });

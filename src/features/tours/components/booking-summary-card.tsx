@@ -121,41 +121,17 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
       : ""
   }`;
 
-  return (
-    <div className="rounded-2xl border border-[#E5EAED] bg-white p-5 shadow-2xs">
-      {/* Price block (hidden for duration-based ATV so ATV Duration Options is the single pricing display) */}
-      {!hasAtvDurationOptions && (
-        <div data-testid="booking-summary-price-block">
-          <div className="flex items-baseline gap-2">
-            {hasDiscount && (
-              <span className="text-sm text-[#8A9A9C] line-through">
-                {formatCurrency(price.originalAmount!)}
-              </span>
-            )}
-            {hasPrice ? (
-              <>
-                <span className="text-2xl font-bold text-primary leading-tight">
-                  {priceValue}
-                </span>
-                <span className="text-xs font-medium text-[#8A9A9C]">
-                  {priceUnitLabel}
-                </span>
-              </>
-            ) : (
-              <span className="text-sm font-medium text-[#8A9A9C]">
-                Contact for pricing
-              </span>
-            )}
-          </div>
-          {hasDiscount && (
-            <p className="mt-0.5 text-[11px] font-semibold text-[#0E7A67]">
-              Save {formatCurrency(price.originalAmount! - price.amount)}
-            </p>
-          )}
-        </div>
-      )}
+  const canonicalType = resolveCanonicalTourType(tour);
+  const showCharterPackages =
+    !hasAtvDurationOptions && packages.length > 0 && canonicalType !== "GENERAL";
+  const showPricingTiers = !hasAtvDurationOptions && !isPackageTour && tiers.length > 0;
+  const hasOptionsAbovePrice = showCharterPackages || showPricingTiers;
 
-      {/* Interactive ATV Duration Options (single pricing display for ATV) */}
+  return (
+    <div className="rounded-2xl border border-[#E5EAED] bg-white p-5 shadow-2xs" data-testid="booking-summary-card">
+      {/* 1. Package-Specific Pricing Options / Models (above starting price & Book Now) */}
+
+      {/* 1a. Interactive ATV Duration Options (preserves ATV reference layout) */}
       {hasAtvDurationOptions && (
         <div data-testid="atv-summary-duration-options">
           <div className="mb-2.5 flex items-center justify-between">
@@ -202,7 +178,109 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
         </div>
       )}
 
-      {/* CTA */}
+      {/* 1b. Speedboat / Charter / Jet Ski / Buggy / Sanctuary packages list */}
+      {showCharterPackages && (() => {
+        const isJetski = canonicalType === "JETSKI";
+        const isElephant = canonicalType === "SANCTUARY";
+        const isBuggy = editorTypeUpper === "BUGGY";
+
+        return (
+          <div data-testid="charter-packages-list">
+            <div className="mb-2.5 flex items-center justify-between">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#74818A] flex items-center gap-1.5">
+                {isElephant ? (
+                  <HeartHandshake className="h-3.5 w-3.5 text-primary" />
+                ) : isJetski ? (
+                  <Waves className="h-3.5 w-3.5 text-primary" />
+                ) : (
+                  <Ship className="h-3.5 w-3.5 text-primary" />
+                )}
+                <span>
+                  {isElephant
+                    ? "Sanctuary Programs"
+                    : isJetski
+                      ? "Available Jet Ski options"
+                      : isBuggy
+                        ? "Available Buggy options"
+                        : "Available boat tiers"}
+                </span>
+              </p>
+              <span className="text-[10px] text-[#74818A]">
+                {isElephant
+                  ? "Per Person"
+                  : isJetski
+                    ? "Per Jet Ski"
+                    : isBuggy
+                      ? "Per Buggy"
+                      : "Fixed charter"}
+              </span>
+            </div>
+            <ul className="space-y-2">
+              {packages.map((pkg) => (
+                <PackageOptionRow
+                  key={pkg.id}
+                  pkg={pkg}
+                  currency={pkg.currency || currency}
+                  tourId={tour.id}
+                  isElephant={isElephant}
+                  isJetski={isJetski}
+                />
+              ))}
+            </ul>
+          </div>
+        );
+      })()}
+
+      {/* 1c. Package pricing tiers (when present for General Tour / PER_PERSON) */}
+      {showPricingTiers && (
+        <div data-testid="tour-package-pricing-tiers">
+          <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-[#74818A]">
+            Package pricing
+          </p>
+          <ul className="space-y-2">
+            {tiers.map((tier, idx) => (
+              <PricingTierRow key={idx} tier={tier} currency={currency} />
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* 2. Main Starting Price (directly below options & directly above Book Now; hidden for duration-based ATV) */}
+      {!hasAtvDurationOptions && (
+        <div
+          data-testid="booking-summary-price-block"
+          className={hasOptionsAbovePrice ? "mt-4 border-t border-[#EEF2F3] pt-4" : undefined}
+        >
+          <div className="flex items-baseline gap-2">
+            {hasDiscount && (
+              <span className="text-sm text-[#8A9A9C] line-through">
+                {formatCurrency(price.originalAmount!)}
+              </span>
+            )}
+            {hasPrice ? (
+              <>
+                <span className="text-2xl font-bold text-primary leading-tight">
+                  {priceValue}
+                </span>
+                <span className="text-xs font-medium text-[#8A9A9C]">
+                  {priceUnitLabel}
+                </span>
+              </>
+            ) : (
+              <span className="text-sm font-medium text-[#8A9A9C]">
+                Contact for pricing
+              </span>
+            )}
+          </div>
+          {hasDiscount && (
+            <p className="mt-0.5 text-[11px] font-semibold text-[#0E7A67]">
+              Save {formatCurrency(price.originalAmount! - price.amount)}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* 3. Book Now CTA (directly below main starting price / ATV options) */}
       <Link
         href={
           isAuthenticated
@@ -220,9 +298,9 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
         <ArrowRight className="h-4 w-4" />
       </Link>
 
-      {/* Quick facts */}
+      {/* 4. Availability & Quick Facts (below Book Now button) */}
       {(() => {
-        const isJetskiTour = resolveCanonicalTourType(tour) === "JETSKI";
+        const isJetskiTour = canonicalType === "JETSKI";
         const durationLabel =
           isJetskiTour || hasAtvDurationOptions ? "" : resolveTourDuration(tour);
         const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -263,69 +341,6 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
           </div>
         );
       })()}
-
-      {/* Speedboat / Charter / Jet Ski / Elephant packages list */}
-      {!hasAtvDurationOptions && packages.length > 0 && (() => {
-        const canonicalType = resolveCanonicalTourType(tour);
-        if (canonicalType === "GENERAL") {
-          return null;
-        }
-
-        const isJetski = canonicalType === "JETSKI";
-        const isElephant = canonicalType === "SANCTUARY";
-
-        return (
-          <div className="mt-5 border-t border-[#EEF2F3] pt-4" data-testid="charter-packages-list">
-            <div className="mb-2 flex items-center justify-between">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#74818A] flex items-center gap-1.5">
-                {isElephant ? (
-                  <HeartHandshake className="h-3.5 w-3.5 text-primary" />
-                ) : isJetski ? (
-                  <Waves className="h-3.5 w-3.5 text-primary" />
-                ) : (
-                  <Ship className="h-3.5 w-3.5 text-primary" />
-                )}
-                <span>
-                  {isElephant
-                    ? "Sanctuary Programs"
-                    : isJetski
-                    ? "Available Jet Ski options"
-                    : "Available boat tiers"}
-                </span>
-              </p>
-              <span className="text-[10px] text-[#74818A]">
-                {isElephant ? "Per Person" : isJetski ? "Per Jet Ski" : "Fixed charter"}
-              </span>
-            </div>
-            <ul className="space-y-2">
-              {packages.map((pkg) => (
-                <PackageOptionRow
-                  key={pkg.id}
-                  pkg={pkg}
-                  currency={pkg.currency || currency}
-                  tourId={tour.id}
-                  isElephant={isElephant}
-                  isJetski={isJetski}
-                />
-              ))}
-            </ul>
-          </div>
-        );
-      })()}
-
-      {/* Package pricing tiers (when present for PER_PERSON) */}
-      {!isPackageTour && tiers.length > 0 && (
-        <div className="mt-5 border-t border-[#EEF2F3] pt-4">
-          <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-[#74818A]">
-            Package pricing
-          </p>
-          <ul className="space-y-2">
-            {tiers.map((tier, idx) => (
-              <PricingTierRow key={idx} tier={tier} currency={currency} />
-            ))}
-          </ul>
-        </div>
-      )}
     </div>
   );
 }

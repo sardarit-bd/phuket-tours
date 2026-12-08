@@ -222,12 +222,8 @@ export function PickupTransfersSection({
     });
   };
 
-  const renderNoTransferNeededCard = () => {
-    // Temporarily hidden from Package Builder UI until client confirms
-    // GPS/meeting-point booking confirmation requirements. Existing
-    // transferSettings metadata remains preserved on load and save.
-    const isBuilderNoTransferVisible = false;
-    return isBuilderNoTransferVisible && !isTourPackage && onChangeTransferSettings ? (
+  const renderNoTransferNeededCard = () =>
+    onChangeTransferSettings ? (
       <div
         data-testid="no-transfer-needed-card"
         className="rounded-2xl border border-[#E5EAED] bg-white p-5 sm:p-6"
@@ -236,10 +232,10 @@ export function PickupTransfersSection({
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <Navigation className="h-4 w-4 text-[#176779]" />
-              <h3 className="text-sm font-bold text-[#18282A]">No Transfer Needed</h3>
+              <h3 className="text-sm font-bold text-[#18282A]">No Transfer Required</h3>
             </div>
             <p className="text-xs text-[#74818A]">
-              Allow customers to select &ldquo;No Transfer Needed — I&apos;ll arrange my own transportation&rdquo; at checkout with THB 0 transfer fee.
+              Allow customers to select &ldquo;No Transfer Required — I&apos;ll arrange my own transportation&rdquo; at checkout with THB 0 transfer fee.
             </p>
           </div>
           <label className="inline-flex items-center gap-2 rounded-xl border border-[#E5EAED] bg-[#F8FAFB] px-3 py-2 text-xs font-semibold text-[#18282A] cursor-pointer">
@@ -252,12 +248,11 @@ export function PickupTransfersSection({
               data-testid="toggle-no-transfer-needed"
               className="h-4 w-4 rounded border-[#C9D6D8] accent-[#176779]"
             />
-            <span>Enable No Transfer Needed</span>
+            <span>Enable No Transfer Required</span>
           </label>
         </div>
       </div>
     ) : null;
-  };
 
   if (isTourPackage && onChangeTourPackagePickup) {
     const tpPickup = tourPackagePickup ?? DEFAULT_TOUR_PACKAGE_PICKUP_CONFIG;
@@ -314,6 +309,9 @@ export function PickupTransfersSection({
             Add Location
           </Button>
         </div>
+
+        {/* No Transfer Required Option */}
+        {renderNoTransferNeededCard()}
 
         {/* Transfer Pricing */}
         <div className="rounded-xl border border-[#E5EAED] bg-[#FAFCFD] p-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -1238,7 +1236,7 @@ export function PickupTransfersSection({
       <div className="space-y-1">
         <h2 className="text-xl font-bold text-[#18282A]">Pickup &amp; Transfers</h2>
         <p className="text-sm text-[#74818A]">
-          Manage standard pickup locations, customize names, times, and transfer pricing for this package, or add new locations.
+          Manage standard pickup locations, customize names, times, and transfer pricing for this package, add new locations, or enable No Transfer Required.
         </p>
       </div>
 

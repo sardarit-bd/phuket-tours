@@ -592,22 +592,19 @@ function CheckoutContent() {
   }, [tour?.pickupZones, selectedPickupZoneId]);
 
   const isNoTransferSupportedPackage = Boolean(
-    !isGeneralTour &&
-      !isTourPackageDynamicCheckout &&
-      (isAquaThrillTour ||
-        isJetskiTour ||
-        isAtvTour ||
-        isBuggyTour ||
-        isSireyDynamicCheckout ||
-        editorType === "SIREY_ELEPHANTS")
+    isAquaThrillTour ||
+      isJetskiTour ||
+      isAtvTour ||
+      isBuggyTour ||
+      isSireyDynamicCheckout ||
+      editorType === "SIREY_ELEPHANTS" ||
+      isGeneralTour ||
+      isTourPackageDynamicCheckout ||
+      editorType === "TOUR_PACKAGE"
   );
 
   const packageTransferSettings = useMemo(() => {
-    // Temporarily hidden from customer-facing checkout until client confirms
-    // GPS/meeting-point booking confirmation requirements. Underlying backend,
-    // metadata, portal, and Admin/Staff amendment flows remain preserved.
-    const isCustomerNoTransferCheckoutVisible = false;
-    if (!isCustomerNoTransferCheckoutVisible || !isNoTransferSupportedPackage) {
+    if (!isNoTransferSupportedPackage) {
       return { allowNoTransferNeeded: false };
     }
     const raw = (tour?.metadata as Record<string, any> | undefined)?.transferSettings;
@@ -748,7 +745,7 @@ function CheckoutContent() {
       children,
       infants,
       includeLanguageGuide,
-      isPrivateTransfer,
+      isPrivateTransfer: noTransferNeeded ? false : isPrivateTransfer,
       pickupConfig: tourPackagePickupConfig,
       taxRate,
       currency: tour?.price?.currency || "THB",
@@ -764,6 +761,7 @@ function CheckoutContent() {
     infants,
     includeLanguageGuide,
     isPrivateTransfer,
+    noTransferNeeded,
   ]);
 
   const totalCalculatedPrice = useMemo(() => {
@@ -1030,11 +1028,11 @@ function CheckoutContent() {
         ? `${hotelName.trim()}, Room ${roomNumber.trim()} (${trimmedPickupPoint})`
         : `${hotelName.trim()}, Room ${roomNumber.trim()}`;
       const pickupLocationCombined =
-        isTourPackageDynamicCheckout && selectedTourPackagePickupLocation
+        !noTransferNeeded && isTourPackageDynamicCheckout && selectedTourPackagePickupLocation
           ? `${selectedTourPackagePickupLocation} — ${basePickupLocation}`
           : basePickupLocation;
       const tourPackageDepartureTime =
-        isTourPackageDynamicCheckout && selectedTourPackagePickupTime
+        !noTransferNeeded && isTourPackageDynamicCheckout && selectedTourPackagePickupTime
           ? selectedTourPackagePickupTime
           : undefined;
       
@@ -1487,25 +1485,59 @@ function CheckoutContent() {
     );
   }
 
-  // Predefined pickup zone options for CustomSelect with search
-  const pickupZoneOptions = (tour.pickupZones || []).map((z) => {
-    let chargeLabel = "";
-    if (z.transferType === "PRIVATE") {
-      chargeLabel = `Private Transfer: THB ${Number(z.privateTransferCharge ?? 0).toLocaleString()}`;
-    } else if (z.transferType === "FREE" || z.surchargeAmount === 0) {
-      chargeLabel = "FREE Included";
-    } else if (z.surchargeUnit === "PER_PERSON") {
-      chargeLabel = `THB ${z.surchargeAmount.toLocaleString()} / Person`;
-    } else {
-      chargeLabel = `THB ${z.surchargeAmount.toLocaleString()} / Van`;
-    }
+  const NO_TRANSFER_DROPDOWN_VALUE = "__NO_TRANSFER__";
 
-    return {
-      value: z.id,
-      label: `${z.zoneName} (${chargeLabel})`,
-      disabled: !z.isActive,
-    };
-  });
+  const handleSelectNoTransfer = () => {
+    setNoTransferNeeded(true);
+    setSelectedPickupZoneId("");
+    setSelectedAtvPickupArea("");
+    setSelectedAtvPickupTime("");
+    setSelectedTourPackagePickupLocation("");
+    setSelectedTourPackagePickupTime("");
+    setSelectedAquaPickupArea("");
+    setIsPrivateTransfer(false);
+    setFormErrors((prev) => ({
+      ...prev,
+      hotelName: undefined,
+      roomNumber: undefined,
+      pickupPoint: undefined,
+    }));
+  };
+
+  // Predefined pickup zone options for CustomSelect with search (active zones only)
+  const activePickupZoneOptions = (tour.pickupZones || [])
+    .filter((z) => z.isActive !== false)
+    .map((z) => {
+      const zoneTime =
+        (isAfternoonSession ? z.afternoonPickupTime : z.morningPickupTime) ||
+        z.morningPickupTime ||
+        z.afternoonPickupTime ||
+        "";
+      const timePart = zoneTime ? ` · ${zoneTime}` : "";
+      let label = "";
+      if (z.transferType === "PRIVATE") {
+        const privPrice = Number(z.privateTransferCharge ?? 0);
+        label = `Private Transfer from ${z.zoneName}${timePart} (+THB ${privPrice.toLocaleString()})`;
+      } else if (z.transferType === "FREE" || z.surchargeAmount === 0) {
+        label = `Free Transfer from ${z.zoneName}${timePart}`;
+      } else if (z.surchargeUnit === "PER_PERSON") {
+        label = `Paid Transfer from ${z.zoneName}${timePart} (+THB ${z.surchargeAmount.toLocaleString()} / Person)`;
+      } else {
+        label = `Paid Transfer from ${z.zoneName}${timePart} (+THB ${z.surchargeAmount.toLocaleString()} / Van)`;
+      }
+
+      return {
+        value: z.id,
+        label,
+      };
+    });
+
+  const pickupZoneOptions = [
+    ...(packageTransferSettings.allowNoTransferNeeded
+      ? [{ value: NO_TRANSFER_DROPDOWN_VALUE, label: "No Transfer Required" }]
+      : []),
+    ...activePickupZoneOptions,
+  ];
 
   return (
     <div className="min-h-screen bg-[#F8FAFB] py-8 sm:py-12" data-testid="checkout-page">
@@ -2015,6 +2047,15 @@ function CheckoutContent() {
                 }}
                 isPrivateTransfer={isPrivateTransfer}
                 onPrivateTransferChange={setIsPrivateTransfer}
+                allowNoTransferNeeded={packageTransferSettings.allowNoTransferNeeded}
+                noTransferNeeded={noTransferNeeded}
+                onNoTransferNeededChange={(checked) => {
+                  if (checked) {
+                    handleSelectNoTransfer();
+                  } else {
+                    setNoTransferNeeded(false);
+                  }
+                }}
               />
             )}
 
@@ -2206,20 +2247,29 @@ function CheckoutContent() {
                         size="sm"
                         searchable
                         searchPlaceholder="Search pickup area..."
-                        value={selectedAquaPickupArea}
-                        onChange={(nextVal) => setSelectedAquaPickupArea(String(nextVal))}
+                        value={noTransferNeeded ? NO_TRANSFER_DROPDOWN_VALUE : selectedAquaPickupArea}
+                        onChange={(nextVal) => {
+                          const val = String(nextVal);
+                          if (val === NO_TRANSFER_DROPDOWN_VALUE) {
+                            handleSelectNoTransfer();
+                          } else {
+                            setNoTransferNeeded(false);
+                            setSelectedAquaPickupArea(val);
+                          }
+                        }}
                         options={[
-                          { value: "", label: "Self-transfer to the pier (THB 0)" },
+                          ...(packageTransferSettings.allowNoTransferNeeded
+                            ? [{ value: NO_TRANSFER_DROPDOWN_VALUE, label: "No Transfer Required" }]
+                            : [{ value: "", label: "Self-transfer to the pier (THB 0)" }]),
                           ...applicableRules.flatMap((rule) =>
                             rule.areas.map((area) => ({
                               value: area,
-                              label: `${area} — ${
+                              label:
                                 rule.chargeType === "COMPLIMENTARY"
-                                  ? "Complimentary"
+                                  ? `Free Transfer from ${area}`
                                   : rule.chargeType === "PER_PERSON"
-                                    ? `+${cur} ${rule.amount}/person`
-                                    : `+${cur} ${rule.amount}/vehicle`
-                              }`,
+                                    ? `Paid Transfer from ${area} (+${cur} ${rule.amount.toLocaleString()} / Person)`
+                                    : `Paid Transfer from ${area} (+${cur} ${rule.amount.toLocaleString()} / Vehicle)`,
                             }))
                           ),
                         ]}
@@ -2955,70 +3005,43 @@ function CheckoutContent() {
                   </h2>
                 </div>
 
-                {/* No Transfer Needed Option (ATV) */}
-                {packageTransferSettings.allowNoTransferNeeded && (
-                  <label
-                    data-testid="checkout-no-transfer-option"
-                    className={`flex items-start gap-3 rounded-xl border p-3.5 cursor-pointer transition-colors ${
-                      noTransferNeeded
-                        ? "border-[#176779] bg-[#E8F8F5]/40 ring-1 ring-[#176779]"
-                        : "border-[#E5EAED] bg-[#F8FAFB] hover:border-slate-300"
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={noTransferNeeded}
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        setNoTransferNeeded(checked);
-                        if (checked) {
-                          setIsPrivateTransfer(false);
-                          setFormErrors((prev) => ({
-                            ...prev,
-                            hotelName: undefined,
-                            roomNumber: undefined,
-                            pickupPoint: undefined,
-                          }));
-                        }
-                      }}
-                      data-testid="checkout-no-transfer-checkbox"
-                      className="mt-0.5 h-4 w-4 rounded border-[#C9D6D8] accent-[#176779]"
-                    />
-                    <div className="space-y-0.5 text-xs">
-                      <span className="font-bold text-[#18282A] block">
-                        No Transfer Needed — I&apos;ll arrange my own transportation.
-                      </span>
-                      <span className="text-[#74818A] block">
-                        No pickup location, pickup time, or transfer surcharge applies.
-                      </span>
-                    </div>
-                  </label>
-                )}
-
-                {/* Step 1: Select Pickup Area */}
-                {!noTransferNeeded && (
+                {/* Step 1: Select Pickup Area (with No Transfer Required as first option when enabled) */}
                 <div>
                   <label className="block text-xs font-semibold text-[#18282A] mb-1.5">
-                    Select Pickup Area *
+                    Hotel Pickup Area / Zone *
                   </label>
                   <CustomSelect<string>
-                    value={selectedAtvPickupArea}
+                    value={noTransferNeeded ? NO_TRANSFER_DROPDOWN_VALUE : selectedAtvPickupArea}
                     onChange={(nextArea) => {
+                      if (nextArea === NO_TRANSFER_DROPDOWN_VALUE) {
+                        handleSelectNoTransfer();
+                        return;
+                      }
+                      setNoTransferNeeded(false);
                       setSelectedAtvPickupArea(nextArea);
                       const nextTimes = getAtvPickupTimesForArea(atvPickupAreas, nextArea);
                       if (!nextTimes.includes(selectedAtvPickupTime)) {
                         setSelectedAtvPickupTime("");
                       }
                     }}
-                    options={atvPickupAreas.map((item) => ({
-                      value: item.area,
-                      label: item.area,
-                    }))}
-                    placeholder="-- Select Pickup Area --"
+                    options={[
+                      ...(packageTransferSettings.allowNoTransferNeeded
+                        ? [{ value: NO_TRANSFER_DROPDOWN_VALUE, label: "No Transfer Required" }]
+                        : []),
+                      ...atvPickupAreas.map((item) => ({
+                        value: item.area,
+                        label:
+                          item.times && item.times.length > 0
+                            ? `${item.area} · ${item.times.join(" / ")}`
+                            : item.area,
+                      })),
+                    ]}
+                    searchable={true}
+                    searchPlaceholder="Search pickup area..."
+                    placeholder="-- Select Pickup Area / Zone --"
                     data-testid="atv-pickup-area-select"
                   />
                 </div>
-                )}
 
                 {/* Step 2: Select Pickup Time (dynamic per area) */}
                 {!noTransferNeeded && selectedAtvPickupArea && availableAtvPickupTimes.length > 0 && (
@@ -3056,7 +3079,9 @@ function CheckoutContent() {
             {!hasAtvPickupSchedule &&
               ((tour?.timeSlots && tour.timeSlots.length > 0) ||
                 (tour?.pickupZones && tour.pickupZones.length > 0) ||
-                packageTransferSettings.allowNoTransferNeeded) && (
+                (!isTourPackageDynamicCheckout &&
+                  !isAquaThrillDynamicCheckout &&
+                  packageTransferSettings.allowNoTransferNeeded)) && (
               <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs" data-testid="session-pickup-card">
                 <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
                   <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
@@ -3100,58 +3125,27 @@ function CheckoutContent() {
                     </div>
                   )}
 
-                  {/* No Transfer Needed Option */}
-                  {packageTransferSettings.allowNoTransferNeeded && (
-                    <div className="pt-2 border-t border-[#EEF2F3] space-y-3">
-                      <label
-                        data-testid="checkout-no-transfer-option"
-                        className={`flex items-start gap-3 rounded-xl border p-3.5 cursor-pointer transition-colors ${
-                          noTransferNeeded
-                            ? "border-[#176779] bg-[#E8F8F5]/40 ring-1 ring-[#176779]"
-                            : "border-[#E5EAED] bg-[#F8FAFB] hover:border-slate-300"
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={noTransferNeeded}
-                          onChange={(e) => {
-                            const checked = e.target.checked;
-                            setNoTransferNeeded(checked);
-                            if (checked) {
-                              setIsPrivateTransfer(false);
-                              setFormErrors((prev) => ({
-                                ...prev,
-                                hotelName: undefined,
-                                roomNumber: undefined,
-                                pickupPoint: undefined,
-                              }));
-                            }
-                          }}
-                          data-testid="checkout-no-transfer-checkbox"
-                          className="mt-0.5 h-4 w-4 rounded border-[#C9D6D8] accent-[#176779]"
-                        />
-                        <div className="space-y-0.5 text-xs">
-                          <span className="font-bold text-[#18282A] block">
-                            No Transfer Needed — I&apos;ll arrange my own transportation.
-                          </span>
-                          <span className="text-[#74818A] block">
-                            No pickup location, pickup time, or transfer surcharge applies.
-                          </span>
-                        </div>
-                      </label>
-                    </div>
-                  )}
-
-                  {/* Pickup Area Dropdown (CustomSelect with Search) */}
-                  {!noTransferNeeded && tour?.pickupZones && tour.pickupZones.length > 0 && (
+                  {/* Pickup Area Dropdown (with No Transfer Required as first option when enabled) */}
+                  {pickupZoneOptions.length > 0 && !isTourPackageDynamicCheckout && (
                     <div className="pt-2 border-t border-[#EEF2F3] space-y-4">
                       <div>
                         <label className="block text-xs font-semibold text-[#18282A] mb-1.5">
                           Hotel Pickup Area / Zone *
                         </label>
                         <CustomSelect<string>
-                          value={selectedPickupZoneId}
-                          onChange={(val) => setSelectedPickupZoneId(val)}
+                          value={noTransferNeeded ? NO_TRANSFER_DROPDOWN_VALUE : selectedPickupZoneId}
+                          onChange={(val) => {
+                            if (val === NO_TRANSFER_DROPDOWN_VALUE) {
+                              handleSelectNoTransfer();
+                            } else {
+                              setNoTransferNeeded(false);
+                              setSelectedPickupZoneId(val);
+                              const nextZone = tour?.pickupZones?.find((z) => z.id === val);
+                              if (!nextZone?.hasPrivateTransfer && nextZone?.transferType !== "PRIVATE") {
+                                setIsPrivateTransfer(false);
+                              }
+                            }
+                          }}
                           options={pickupZoneOptions}
                           searchable={true}
                           searchPlaceholder="Search pickup area (e.g. Patong, Kata, Laguna, Maikhao)..."
@@ -3161,7 +3155,7 @@ function CheckoutContent() {
                       </div>
 
                       {/* Dynamic Pickup Schedule Details */}
-                      {selectedZone && (
+                      {!noTransferNeeded && selectedZone && (
                         <div className="rounded-xl bg-[#F8FAFB] border border-[#E5EAED] p-4 text-xs space-y-2 text-slate-700">
                           <div className="flex items-center justify-between pb-1.5 border-b border-[#EEF2F3]">
                             <span className="font-medium text-[#74818A]">Scheduled Pickup Time:</span>
@@ -3213,7 +3207,8 @@ function CheckoutContent() {
                         </div>
                       )}
 
-                      {/* Mandatory Hotel Information */}
+                      {/* Mandatory Hotel Information (hidden when No Transfer Required is selected) */}
+                      {!noTransferNeeded && (
                       <div className="pt-2 border-t border-[#EEF2F3] space-y-3">
                         <div className="flex items-center justify-between">
                           <label className="block text-xs font-bold uppercase tracking-wider text-[#176779]">
@@ -3270,6 +3265,7 @@ function CheckoutContent() {
                           </div>
                         </div>
                       </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -3855,7 +3851,7 @@ function CheckoutContent() {
                 {noTransferNeeded ? (
                   <div className="flex items-center justify-between" data-testid="summary-no-transfer">
                     <span className="text-[#74818A]">Transfer:</span>
-                    <span className="font-semibold text-[#176779]">No Transfer Needed</span>
+                    <span className="font-semibold text-[#176779]">No Transfer Required</span>
                   </div>
                 ) : (
                   <>

@@ -27,6 +27,9 @@ interface TourPackageCheckoutPanelProps {
   onSelectPickup: (location: string, time: string) => void;
   isPrivateTransfer: boolean;
   onPrivateTransferChange: (next: boolean) => void;
+  allowNoTransferNeeded?: boolean;
+  noTransferNeeded?: boolean;
+  onNoTransferNeededChange?: (next: boolean) => void;
 }
 
 function fmt(amount: number, currency: string): string {
@@ -54,6 +57,9 @@ export function TourPackageCheckoutPanel({
   onSelectPickup,
   isPrivateTransfer,
   onPrivateTransferChange,
+  allowNoTransferNeeded = false,
+  noTransferNeeded = false,
+  onNoTransferNeededChange,
 }: TourPackageCheckoutPanelProps) {
   const currency = preview.currency;
   const maxGuests = preview.maxGuests;
@@ -264,7 +270,7 @@ export function TourPackageCheckoutPanel({
       )}
 
       {/* ── Pickup & Transfer Selection ─────────────────────────────── */}
-      {pickup && (
+      {(pickup || allowNoTransferNeeded) && (
         <div data-testid="tp-pickup-section" className="space-y-3">
           <div className="flex items-center gap-2">
             <MapPin className="h-4.5 w-4.5 text-[#176779]" />
@@ -273,48 +279,59 @@ export function TourPackageCheckoutPanel({
             </h3>
           </div>
 
-          {/* Configured Pickup Locations & Free Transfer Piers */}
-          {(pickup.locations.length > 0 || pickup.freeTransferPiers.length > 0) && (
+          {/* Configured Pickup Locations & Free Transfer Piers (with No Transfer Required first when enabled) */}
+          {(allowNoTransferNeeded || (pickup && (pickup.locations.length > 0 || pickup.freeTransferPiers.length > 0))) && (
             <div className="space-y-2">
               <label
                 htmlFor="tp-pickup-select"
                 className="block text-xs font-semibold text-[#516268]"
               >
-                Select Pickup Area / Pier
+                Hotel Pickup Area / Zone
               </label>
               <CustomSelect
                 size="sm"
                 searchable
                 searchPlaceholder="Search pickup location..."
-                value={selectedPickupLocation}
+                value={noTransferNeeded ? "__NO_TRANSFER__" : selectedPickupLocation}
                 onChange={(nextVal) => {
                   const val = String(nextVal);
-                  const matched = pickup.locations.find((l) => l.location === val);
+                  if (val === "__NO_TRANSFER__") {
+                    onNoTransferNeededChange?.(true);
+                    onSelectPickup("", "");
+                    onPrivateTransferChange(false);
+                    return;
+                  }
+                  onNoTransferNeededChange?.(false);
+                  const matched = pickup?.locations.find((l) => l.location === val);
                   onSelectPickup(val, matched?.pickupTime || "");
                 }}
                 options={[
-                  { value: "", label: "Select pickup location..." },
-                  ...pickup.locations.map((loc) => ({
+                  ...(allowNoTransferNeeded
+                    ? [{ value: "__NO_TRANSFER__", label: "No Transfer Required" }]
+                    : [{ value: "", label: "Select pickup location..." }]),
+                  ...(pickup?.locations ?? []).map((loc) => ({
                     value: loc.location,
-                    label: `${loc.location} (${loc.pickupTime})`,
+                    label: loc.pickupTime
+                      ? `${loc.location} · ${loc.pickupTime}`
+                      : loc.location,
                   })),
-                  ...pickup.freeTransferPiers.map((pier) => ({
+                  ...(pickup?.freeTransferPiers ?? []).map((pier) => ({
                     value: pier,
-                    label: `${pier} — Free Transfer`,
+                    label: `Free Transfer from ${pier}`,
                   })),
                 ]}
                 triggerClassName="w-full rounded-xl border border-[#DCE5E7] bg-white text-sm text-[#18282A]"
                 data-testid="tp-pickup-select"
               />
 
-              {selectedPickupTime && (
+              {!noTransferNeeded && selectedPickupTime && (
                 <p className="flex items-center gap-1.5 text-xs text-[#176779] font-medium">
                   <Clock className="h-3.5 w-3.5" />
                   Estimated pickup time: {selectedPickupTime}
                 </p>
               )}
 
-              {pickup.freeTransferPiers.length > 0 && (
+              {!noTransferNeeded && pickup && pickup.freeTransferPiers.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
                   <ShieldCheck className="h-3.5 w-3.5 text-[#0E7A67]" />
                   <span className="text-[11px] font-medium text-[#0E7A67]">
@@ -326,7 +343,7 @@ export function TourPackageCheckoutPanel({
           )}
 
           {/* Private Transfer Toggle */}
-          {pickup.privateTransferPrice > 0 && (
+          {!noTransferNeeded && pickup && pickup.privateTransferPrice > 0 && (
             <div className="rounded-xl border border-[#E5EAED] bg-[#F8FAFB] p-3.5">
               <label className="flex items-center justify-between gap-3 cursor-pointer">
                 <div className="flex items-center gap-2.5">

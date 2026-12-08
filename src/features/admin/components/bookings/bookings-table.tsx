@@ -285,12 +285,26 @@ export function BookingsTable({
                     >
                       {booking.service?.name || "Unknown Service"}
                     </p>
-                    {booking.service?.type && (
-                      <span className="inline-flex items-center gap-1 text-[10px] uppercase font-semibold tracking-wider text-[#176779] bg-[#E8F8F5] px-1.5 py-0.2 rounded mt-0.5 shrink-0">
-                        <Compass className="h-2.5 w-2.5 shrink-0" />
-                        <span className="truncate">{booking.service.type}</span>
-                      </span>
-                    )}
+                    <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                      {booking.service?.type && (
+                        <span className="inline-flex items-center gap-1 text-[10px] uppercase font-semibold tracking-wider text-[#176779] bg-[#E8F8F5] px-1.5 py-0.2 rounded shrink-0">
+                          <Compass className="h-2.5 w-2.5 shrink-0" />
+                          <span className="truncate">{booking.service.type}</span>
+                        </span>
+                      )}
+                      {(
+                        booking as {
+                          metadata?: { transferSnapshot?: { transferMode?: string } };
+                        }
+                      ).metadata?.transferSnapshot?.transferMode === "NO_TRANSFER" && (
+                        <span
+                          data-testid={`admin-booking-no-transfer-${booking.id}`}
+                          className="inline-flex items-center rounded-full bg-[#E8F6F8] px-2 py-0.5 text-[10px] font-semibold text-[#176779] shrink-0"
+                        >
+                          No Transfer Required
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </td>
 

@@ -605,7 +605,7 @@ export function AmendBookingDialog({
       children,
       infants,
       includeLanguageGuide,
-      isPrivateTransfer,
+      isPrivateTransfer: noTransferNeeded ? false : isPrivateTransfer,
       pickupConfig: tourPackagePickupConfig,
       taxRate: Number.isFinite(rawTaxRate) ? rawTaxRate : 0,
       currency,
@@ -802,14 +802,21 @@ export function AmendBookingDialog({
                         ? ("PRIVATE_TRANSFER" as const)
                         : ("STANDARD_PICKUP" as const),
                   }
-                : {}),
+                : isTourPackageBooking
+                  ? {
+                      transferMode: isPrivateTransfer
+                        ? ("PRIVATE_TRANSFER" as const)
+                        : ("STANDARD_PICKUP" as const),
+                    }
+                  : {}),
             }),
         adults,
         children: isJetskiTour || isAquaThrill ? 0 : children,
         infants: isJetskiTour || isAquaThrill || isAtvBooking || isBuggyBooking ? 0 : infants,
         ...(departureTime.trim() ? { departureTime: departureTime.trim() } : {}),
-        pickupLocation:
-          isTourPackageBooking && tourPackagePickupArea
+        pickupLocation: noTransferNeeded
+          ? undefined
+          : isTourPackageBooking && tourPackagePickupArea
             ? tourPackagePickupArea
             : combinedPickupLocation || undefined,
         notes: specialNotes.trim() || undefined,
@@ -1662,10 +1669,8 @@ export function AmendBookingDialog({
             </div>
           )}
 
-          {!isTourPackageBooking &&
-            !isGeneralTour &&
-            (Boolean((fullService as any)?.metadata?.transferSettings?.allowNoTransferNeeded) ||
-              noTransferNeeded) && (
+          {(Boolean((fullService as any)?.metadata?.transferSettings?.allowNoTransferNeeded) ||
+            noTransferNeeded) && (
             <div className="flex items-center gap-2 p-2.5 rounded-lg bg-[#F4FBFC] border border-[#176779]/25">
               <input
                 type="checkbox"
@@ -1683,7 +1688,7 @@ export function AmendBookingDialog({
                 data-testid="edit-no-transfer-checkbox"
               />
               <label htmlFor="amend-no-transfer-toggle" className="text-xs font-semibold text-[#18282A] cursor-pointer">
-                No Transfer Needed — Guest arranges own transportation (THB 0 transfer)
+                No Transfer Required — Guest arranges own transportation (THB 0 transfer)
               </label>
             </div>
           )}
