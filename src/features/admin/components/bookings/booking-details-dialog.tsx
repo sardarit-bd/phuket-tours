@@ -7,8 +7,7 @@ import {
 } from "@/features/tours/components/atv-pricing-snapshot-card";
 
 import * as React from "react";
-import { TourPackageSnapshotCard } from "@/features/bookings/components/tour-package-snapshot-card";
-import type { TourPackagePricingSnapshot } from "@/features/tours/utils/tour-package-pricing";
+import { BookingDetailsRouter } from "@/features/bookings/components/booking-details/BookingDetailsRouter";
 import { formatTourDuration } from "@/features/tours/utils/format-tour-duration";
 import {
   resolveBookingPackageType,
@@ -36,7 +35,6 @@ import {
   Mail,
   Compass,
   FileText,
-  UserCheck,
   Clock,
   Users,
   CreditCard,
@@ -59,6 +57,7 @@ export interface BookingDetailsDialogProps {
   onClose: () => void;
   booking: OperationalBookingRecord | null;
   onEditBooking?: (booking: OperationalBookingRecord) => void;
+  layoutMode?: "modal" | "page";
 }
 
 interface ParsedNotes {
@@ -152,6 +151,7 @@ export function BookingDetailsDialog({
   onClose,
   booking,
   onEditBooking,
+  layoutMode = "modal",
 }: BookingDetailsDialogProps) {
   const { data: historyResponse } = useGetAdminBookingHistoryQuery(
     { bookingId: booking?.id || "" },
@@ -244,17 +244,10 @@ export function BookingDetailsDialog({
   const totalPaidAmount = isPaid ? Math.max(finalPriceVal, totalVerifiedPaid) : totalVerifiedPaid;
   const remainingBalance = isPaid ? 0 : Math.max(0, Math.round((finalPriceVal - totalPaidAmount) * 100) / 100);
 
-  return (
-    <Dialog
-      isOpen={isOpen}
-      onClose={onClose}
-      title="Unified Booking Details"
-      description={`Reference #${booking.id}`}
-      size="lg"
-    >
+  const detailsContent = (
       <div className="space-y-6" data-testid="booking-details-dialog">
         {/* SECTION 1: Booking Overview & Status Highlights */}
-        <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#E5EAED] bg-[#FAFCFC] p-4 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#E5EAED] bg-[#FAFCFC] p-4 sm:grid-cols-4">
           <div className="space-y-1">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-[#74818A]">
               Booking Status
@@ -292,246 +285,261 @@ export function BookingDetailsDialog({
           </div>
         </div>
 
-        {/* SECTION 2: Customer Information */}
-        <div className="space-y-2.5">
-          <h4 className="flex items-center gap-2 font-outfit text-xs font-bold uppercase tracking-wider text-[#18282A]">
-            <User className="h-4 w-4 text-[#176779]" />
-            1. Customer Information
-          </h4>
-          <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#E5EAED] bg-white p-3.5 sm:grid-cols-3 text-xs">
-            <div>
-              <span className="text-[#74818A] block">Lead Traveler:</span>
-              <p className="font-semibold text-[#18282A] mt-0.5">
-                {booking.customer?.name || parsedNotes.contact.name || "Unknown Customer"}
-              </p>
-            </div>
-            <div>
-              <span className="text-[#74818A] block">Email Address:</span>
-              <p className="font-medium text-[#18282A] mt-0.5 flex items-center gap-1.5 truncate">
-                <Mail className="h-3.5 w-3.5 text-[#74818A] shrink-0" />
-                <span>{booking.customer?.email || parsedNotes.contact.email || "Not provided"}</span>
-              </p>
-            </div>
-            <div>
-              <span className="text-[#74818A] block">Phone Number:</span>
-              <p className="font-medium text-[#18282A] mt-0.5 flex items-center gap-1.5">
-                <Phone className="h-3.5 w-3.5 text-[#74818A] shrink-0" />
-                <span>{booking.customer?.phone || parsedNotes.contact.phone || "Not provided"}</span>
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* SECTION 3: Tour & Schedule Details */}
-        <div className="space-y-2.5">
-          <h4 className="flex items-center gap-2 font-outfit text-xs font-bold uppercase tracking-wider text-[#18282A]">
-            <Compass className="h-4 w-4 text-[#176779]" />
-            2. Tour & Schedule
-          </h4>
-          <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#E5EAED] bg-white p-3.5 sm:grid-cols-2 text-xs">
-            <div>
-              <span className="text-[#74818A] block">Tour Service:</span>
-              <p className="font-semibold text-[#18282A] mt-0.5">
-                {booking.service?.name}
-              </p>
-              <span className="text-[10px] text-[#96A4AB] uppercase font-bold">
-                {booking.service?.type || "TOUR"}
-              </span>
-            </div>
-            <div>
-              <span className="text-[#74818A] block">Travel Date:</span>
-              <p className="font-semibold text-[#18282A] mt-0.5 flex items-center gap-1.5">
-                <Calendar className="h-3.5 w-3.5 text-[#176779]" />
-                {travelDateFormatted}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* SECTION 4: Guest Manifest */}
-        <div className="space-y-2.5">
-          <h4 className="flex items-center gap-2 font-outfit text-xs font-bold uppercase tracking-wider text-[#18282A]">
-            <Users className="h-4 w-4 text-[#176779]" />
-            3. Guest Manifest & Headcount
-          </h4>
-          <div className="rounded-xl border border-[#E5EAED] bg-white p-3.5 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <span className="text-[#74818A] block">Total Guests:</span>
-                <p className="font-bold text-sm text-[#18282A] mt-0.5">
-                  {totalGuests} Guest{totalGuests > 1 ? "s" : ""}
+        {/* RESPONSIVE TWO-COLUMN CORE INFORMATION GRID */}
+        <div
+          className="grid grid-cols-1 lg:grid-cols-2 gap-5"
+          data-testid="admin-details-two-col-grid"
+        >
+          {/* SECTION 2: Customer Information */}
+          <div className="flex flex-col space-y-2.5 min-w-0">
+            <h4 className="flex items-center gap-2 font-outfit text-xs font-bold uppercase tracking-wider text-[#18282A]">
+              <User className="h-4 w-4 text-[#176779] shrink-0" />
+              1. Customer Information
+            </h4>
+            <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3.5 rounded-xl border border-[#E5EAED] bg-white p-4 text-xs">
+              <div className="sm:col-span-2 min-w-0">
+                <span className="text-[#74818A] block text-[11px]">Lead Traveler</span>
+                <p className="font-semibold text-[#18282A] mt-0.5 break-words">
+                  {booking.customer?.name || parsedNotes.contact.name || "Unknown Customer"}
                 </p>
               </div>
-              <div className="flex items-center gap-3">
-                {((booking as { packageQuantity?: number }).packageQuantity ?? 1) > 1 && (
-                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#E8F8F5] border border-[#176779]/30 px-2.5 py-1 text-[#176779] font-semibold">
-                    {(booking as { packageQuantity?: number }).packageQuantity} Vehicles / Units
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1 text-slate-700">
-                  <span className="font-semibold">{parsedNotes.guests.adults}</span> Adults
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1 text-slate-700">
-                  <span className="font-semibold">{parsedNotes.guests.children}</span> Children
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1 text-slate-700">
-                  <span className="font-semibold">{parsedNotes.guests.infants}</span> Infants
+              <div className="min-w-0">
+                <span className="text-[#74818A] block text-[11px]">Email Address</span>
+                <p className="font-medium text-[#18282A] mt-0.5 flex items-center gap-1.5 min-w-0">
+                  <Mail className="h-3.5 w-3.5 text-[#74818A] shrink-0" />
+                  <span className="break-all">{booking.customer?.email || parsedNotes.contact.email || "Not provided"}</span>
+                </p>
+              </div>
+              <div className="min-w-0">
+                <span className="text-[#74818A] block text-[11px]">Phone Number</span>
+                <p className="font-medium text-[#18282A] mt-0.5 flex items-center gap-1.5 min-w-0">
+                  <Phone className="h-3.5 w-3.5 text-[#74818A] shrink-0" />
+                  <span className="break-words">{booking.customer?.phone || parsedNotes.contact.phone || "Not provided"}</span>
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* SECTION 3: Tour & Schedule Details */}
+          <div className="flex flex-col space-y-2.5 min-w-0">
+            <h4 className="flex items-center gap-2 font-outfit text-xs font-bold uppercase tracking-wider text-[#18282A]">
+              <Compass className="h-4 w-4 text-[#176779] shrink-0" />
+              2. Tour & Schedule
+            </h4>
+            <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3.5 rounded-xl border border-[#E5EAED] bg-white p-4 text-xs">
+              <div className="sm:col-span-2 min-w-0">
+                <span className="text-[#74818A] block text-[11px]">Tour Service</span>
+                <p className="font-semibold text-[#18282A] mt-0.5 break-words">
+                  {booking.service?.name}
+                </p>
+                <span className="inline-block mt-1 text-[10px] text-[#96A4AB] uppercase font-bold">
+                  {booking.service?.type || "TOUR"}
                 </span>
               </div>
+              <div className="min-w-0">
+                <span className="text-[#74818A] block text-[11px]">Travel Date</span>
+                <p className="font-semibold text-[#18282A] mt-0.5 flex items-center gap-1.5">
+                  <Calendar className="h-3.5 w-3.5 text-[#176779] shrink-0" />
+                  <span>{travelDateFormatted}</span>
+                </p>
+              </div>
+              <div className="min-w-0">
+                <span className="text-[#74818A] block text-[11px]">Booked On</span>
+                <p className="font-medium text-[#18282A] mt-0.5 flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5 text-[#74818A] shrink-0" />
+                  <span>{createdAtFormatted}</span>
+                </p>
+              </div>
             </div>
-            {parsedNotes.guests.rawText && (
-              <p className="text-[11px] text-[#74818A] mt-2 border-t border-[#E5EAED] pt-2">
-                Manifest text: {parsedNotes.guests.rawText}
-              </p>
-            )}
           </div>
-        </div>
 
-        {/* SECTION 5: Pricing, Discount & Approval Breakdown */}
-        <div className="space-y-2.5">
-          <h4 className="flex items-center gap-2 font-outfit text-xs font-bold uppercase tracking-wider text-[#18282A]">
-            <DollarSign className="h-4 w-4 text-[#176779]" />
-            4. Pricing & Discount Breakdown
-          </h4>
-          <div className="rounded-xl border border-[#E5EAED] bg-white p-3.5 text-xs space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-              <div>
-                <span className="text-[#74818A] block">Standard Base Price:</span>
-                <p className="font-semibold text-[#18282A] mt-0.5" data-testid="admin-detail-standard-price">
-                  {formattedBasePrice}
-                </p>
-              </div>
-
-              {/* Requested Discount */}
-              <div>
-                <span className="text-[#74818A] block">Requested Discount:</span>
-                {discountReq ? (
-                  <div className="mt-0.5">
-                    <p className="font-semibold text-amber-800" data-testid="admin-detail-requested-discount">
-                      {discountReq.discountType === "PERCENTAGE"
-                        ? `${discountReq.discountValue}% (${formatReportMoney(Number(discountReq.discountAmount), booking.currency)})`
-                        : formatReportMoney(Number(discountReq.discountAmount), booking.currency)}
-                    </p>
-                    <span className="text-[10px] text-[#74818A]">Status: {discountReq.status}</span>
-                  </div>
-                ) : (
-                  <p className="font-medium text-[#96A4AB] mt-0.5">None</p>
-                )}
-              </div>
-
-              {/* Approved Discount */}
-              <div>
-                <span className="text-[#74818A] block">Approved Discount:</span>
-                {discountReq && discountReq.status === "APPROVED" ? (
-                  <div className="mt-0.5">
-                    <p className="font-bold text-emerald-700" data-testid="admin-detail-approved-discount">
-                      {(() => {
-                        const approvedAmount =
-                          discountReq.approvedDiscountAmount !== null && discountReq.approvedDiscountAmount !== undefined
-                            ? Number(discountReq.approvedDiscountAmount)
-                            : Number(discountReq.discountAmount);
-                        const basePriceVal = Number(booking.basePrice) || 0;
-                        if (discountReq.discountType === "PERCENTAGE" && basePriceVal > 0) {
-                          const computedPct = Math.round((approvedAmount / basePriceVal) * 10000) / 100;
-                          return `${computedPct}% (${formatReportMoney(approvedAmount, booking.currency)})`;
-                        }
-                        return formatReportMoney(approvedAmount, booking.currency);
-                      })()}
-                    </p>
-                    <span className="text-[10px] font-semibold text-emerald-700">APPROVED</span>
-                  </div>
-                ) : discountReq && discountReq.status === "REJECTED" ? (
-                  <div className="mt-0.5">
-                    <p className="font-semibold text-rose-600">0.00 (Declined)</p>
-                    <span className="text-[10px] text-rose-600 font-medium">REJECTED</span>
-                  </div>
-                ) : discountReq ? (
-                  <div className="mt-0.5">
-                    <p className="font-medium text-amber-700 italic">Pending Review</p>
-                  </div>
-                ) : (
-                  <p className="font-medium text-[#96A4AB] mt-0.5">None (Standard Rate)</p>
-                )}
-              </div>
-
-              {/* Final Payable Amount */}
-              <div>
-                <span className="text-[#74818A] block font-semibold">Final Payable Amount:</span>
-                <p className="font-bold text-sm text-[#18282A] mt-0.5" data-testid="admin-detail-final-price">
-                  {formattedFinalPrice}
-                </p>
-              </div>
-            </div>
-
-            {discountReq?.reason && (
-              <div className="rounded-lg bg-amber-50/70 border border-amber-200 p-2.5 text-[11px]">
-                <span className="font-semibold text-amber-900 block">Staff Justification / Reason:</span>
-                <p className="text-amber-800 mt-0.5 whitespace-pre-wrap">{discountReq.reason}</p>
-                {discountReq.adminNotes && (
-                  <div className="mt-2 border-t border-amber-200/60 pt-1.5">
-                    <span className="font-semibold text-amber-900">Admin Review Notes:</span>
-                    <p className="text-amber-800 mt-0.5">{discountReq.adminNotes}</p>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* SECTION 6: Creator & Assignment Attribution */}
-        <div className="space-y-2.5">
-          <h4 className="flex items-center gap-2 font-outfit text-xs font-bold uppercase tracking-wider text-[#18282A]">
-            <Briefcase className="h-4 w-4 text-[#176779]" />
-            5. Creator & Assignment Attribution
-          </h4>
-          <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#E5EAED] bg-white p-3.5 sm:grid-cols-3 text-xs">
-            <div>
-              <span className="text-[#74818A] block">Booking Creator:</span>
-              <div className="mt-0.5">
-                <p className="font-semibold text-[#18282A]">
-                  {booking.createdBy?.name ||
-                    (booking.source === "CUSTOMER"
-                      ? booking.customer?.name || "Customer"
-                      : "System / Direct")}
-                </p>
-                {booking.createdBy?.role && (
-                  <span className="inline-block text-[10px] uppercase font-bold text-[#176779] bg-[#E8F8F5] px-1.5 py-0.2 rounded mt-0.5">
-                    {booking.createdBy.role}
-                  </span>
-                )}
-              </div>
-            </div>
-            <div>
-              <span className="text-[#74818A] block">Originating Agent:</span>
-              {booking.agent ? (
-                <div className="mt-0.5">
-                  <p className="font-semibold text-[#18282A]">{booking.agent.name}</p>
-                  <p className="text-[11px] text-purple-700 font-medium">
-                    {booking.agent.agentProfile?.agencyName || "Independent Agent"}
+          {/* SECTION 4: Guest Manifest */}
+          <div className="flex flex-col space-y-2.5 min-w-0">
+            <h4 className="flex items-center gap-2 font-outfit text-xs font-bold uppercase tracking-wider text-[#18282A]">
+              <Users className="h-4 w-4 text-[#176779] shrink-0" />
+              3. Guest Manifest & Headcount
+            </h4>
+            <div className="flex-1 flex flex-col justify-between rounded-xl border border-[#E5EAED] bg-white p-4 text-xs space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span className="text-[#74818A] block text-[11px]">Total Guests</span>
+                  <p className="font-bold text-sm text-[#18282A] mt-0.5">
+                    {totalGuests} Guest{totalGuests > 1 ? "s" : ""}
                   </p>
                 </div>
-              ) : (
-                <p className="font-medium text-[#96A4AB] italic mt-0.5">No Agent (Direct)</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {((booking as { packageQuantity?: number }).packageQuantity ?? 1) > 1 && (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#E8F8F5] border border-[#176779]/30 px-2.5 py-1 text-[#176779] font-semibold">
+                      {(booking as { packageQuantity?: number }).packageQuantity} Vehicles / Units
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1 text-slate-700">
+                    <span className="font-semibold">{parsedNotes.guests.adults}</span> Adults
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1 text-slate-700">
+                    <span className="font-semibold">{parsedNotes.guests.children}</span> Children
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1 text-slate-700">
+                    <span className="font-semibold">{parsedNotes.guests.infants}</span> Infants
+                  </span>
+                </div>
+              </div>
+              {parsedNotes.guests.rawText && (
+                <p className="text-[11px] text-[#74818A] border-t border-[#E5EAED] pt-2.5 break-words">
+                  Manifest text: {parsedNotes.guests.rawText}
+                </p>
               )}
             </div>
-            <div>
-              <span className="text-[#74818A] block">Assigned Operational Staff:</span>
-              <div className="mt-0.5 flex items-center gap-1.5">
-                <UserCheck className="h-3.5 w-3.5 text-[#176779]" />
-                <span className="font-semibold text-[#18282A]">
-                  {booking.assignedStaff?.name || "Unassigned"}
-                </span>
+          </div>
+
+          {/* SECTION 5: Pricing, Discount & Approval Breakdown */}
+          <div className="flex flex-col space-y-2.5 min-w-0">
+            <h4 className="flex items-center gap-2 font-outfit text-xs font-bold uppercase tracking-wider text-[#18282A]">
+              <DollarSign className="h-4 w-4 text-[#176779] shrink-0" />
+              4. Pricing & Discount Breakdown
+            </h4>
+            <div className="flex-1 rounded-xl border border-[#E5EAED] bg-white p-4 text-xs space-y-3">
+              <div className="grid grid-cols-2 gap-3.5">
+                <div className="min-w-0">
+                  <span className="text-[#74818A] block text-[11px]">Standard Base Price</span>
+                  <p className="font-semibold text-[#18282A] mt-0.5" data-testid="admin-detail-standard-price">
+                    {formattedBasePrice}
+                  </p>
+                </div>
+
+                {/* Final Payable Amount */}
+                <div className="min-w-0">
+                  <span className="text-[#74818A] block text-[11px] font-semibold">Final Payable Amount</span>
+                  <p className="font-bold text-sm text-[#18282A] mt-0.5" data-testid="admin-detail-final-price">
+                    {formattedFinalPrice}
+                  </p>
+                </div>
+
+                {/* Requested Discount */}
+                <div className="min-w-0">
+                  <span className="text-[#74818A] block text-[11px]">Requested Discount</span>
+                  {discountReq ? (
+                    <div className="mt-0.5">
+                      <p className="font-semibold text-amber-800 break-words" data-testid="admin-detail-requested-discount">
+                        {discountReq.discountType === "PERCENTAGE"
+                          ? `${discountReq.discountValue}% (${formatReportMoney(Number(discountReq.discountAmount), booking.currency)})`
+                          : formatReportMoney(Number(discountReq.discountAmount), booking.currency)}
+                      </p>
+                      <span className="text-[10px] text-[#74818A]">Status: {discountReq.status}</span>
+                    </div>
+                  ) : (
+                    <p className="font-medium text-[#96A4AB] mt-0.5">None</p>
+                  )}
+                </div>
+
+                {/* Approved Discount */}
+                <div className="min-w-0">
+                  <span className="text-[#74818A] block text-[11px]">Approved Discount</span>
+                  {discountReq && discountReq.status === "APPROVED" ? (
+                    <div className="mt-0.5">
+                      <p className="font-bold text-emerald-700 break-words" data-testid="admin-detail-approved-discount">
+                        {(() => {
+                          const approvedAmount =
+                            discountReq.approvedDiscountAmount !== null && discountReq.approvedDiscountAmount !== undefined
+                              ? Number(discountReq.approvedDiscountAmount)
+                              : Number(discountReq.discountAmount);
+                          const basePriceVal = Number(booking.basePrice) || 0;
+                          if (discountReq.discountType === "PERCENTAGE" && basePriceVal > 0) {
+                            const computedPct = Math.round((approvedAmount / basePriceVal) * 10000) / 100;
+                            return `${computedPct}% (${formatReportMoney(approvedAmount, booking.currency)})`;
+                          }
+                          return formatReportMoney(approvedAmount, booking.currency);
+                        })()}
+                      </p>
+                      <span className="text-[10px] font-semibold text-emerald-700">APPROVED</span>
+                    </div>
+                  ) : discountReq && discountReq.status === "REJECTED" ? (
+                    <div className="mt-0.5">
+                      <p className="font-semibold text-rose-600">0.00 (Declined)</p>
+                      <span className="text-[10px] text-rose-600 font-medium">REJECTED</span>
+                    </div>
+                  ) : discountReq ? (
+                    <div className="mt-0.5">
+                      <p className="font-medium text-amber-700 italic">Pending Review</p>
+                    </div>
+                  ) : (
+                    <p className="font-medium text-[#96A4AB] mt-0.5">None (Standard Rate)</p>
+                  )}
+                </div>
               </div>
+
+              {discountReq?.reason && (
+                <div className="rounded-lg bg-amber-50/70 border border-amber-200 p-2.5 text-[11px]">
+                  <span className="font-semibold text-amber-900 block">Staff Justification / Reason:</span>
+                  <p className="text-amber-800 mt-0.5 whitespace-pre-wrap break-words">{discountReq.reason}</p>
+                  {discountReq.adminNotes && (
+                    <div className="mt-2 border-t border-amber-200/60 pt-1.5">
+                      <span className="font-semibold text-amber-900">Admin Review Notes:</span>
+                      <p className="text-amber-800 mt-0.5 break-words">{discountReq.adminNotes}</p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* SECTION 6: Creator & Attribution */}
+          <div className="flex flex-col space-y-2.5 min-w-0">
+            <h4 className="flex items-center gap-2 font-outfit text-xs font-bold uppercase tracking-wider text-[#18282A]">
+              <Briefcase className="h-4 w-4 text-[#176779] shrink-0" />
+              5. Creator &amp; Attribution
+            </h4>
+            <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-xl border border-[#E5EAED] bg-white p-4 text-xs">
+              <div className="min-w-0">
+                <span className="text-[#74818A] block text-[11px]">Booking Creator</span>
+                <div className="mt-0.5">
+                  <p className="font-semibold text-[#18282A] break-words">
+                    {booking.createdBy?.name ||
+                      (booking.source === "CUSTOMER"
+                        ? booking.customer?.name || "Customer"
+                        : "System / Direct")}
+                  </p>
+                  {booking.createdBy?.role && (
+                    <span className="inline-block text-[10px] uppercase font-bold text-[#176779] bg-[#E8F8F5] px-1.5 py-0.5 rounded mt-1">
+                      {booking.createdBy.role}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="min-w-0">
+                <span className="text-[#74818A] block text-[11px]">Originating Agent</span>
+                {booking.agent ? (
+                  <div className="mt-0.5">
+                    <p className="font-semibold text-[#18282A] break-words">{booking.agent.name}</p>
+                    <p className="text-[11px] text-purple-700 font-medium break-words">
+                      {booking.agent.agentProfile?.agencyName || "Independent Agent"}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="font-medium text-[#96A4AB] italic mt-0.5">No Agent (Direct)</p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* SECTION 6B: Package & Transfer Details (Dedicated Package-Type Router) */}
+          <div className="flex flex-col space-y-2.5 min-w-0">
+            <h4 className="flex items-center gap-2 font-outfit text-xs font-bold uppercase tracking-wider text-[#18282A]">
+              <Compass className="h-4 w-4 text-[#176779] shrink-0" />
+              6. Package & Transfer Details
+            </h4>
+            <div className="flex-1 rounded-xl border border-[#E5EAED] bg-white p-4 text-xs space-y-3 min-w-0">
+              <BookingDetailsRouter booking={booking as any} />
             </div>
           </div>
         </div>
 
-        {/* SECTION 7: Payment & Invoice History */}
+        {/* SECTION 7: Payment & Invoice History (Full Width) */}
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <h4 className="flex items-center gap-2 font-outfit text-xs font-bold uppercase tracking-wider text-[#18282A]">
               <CreditCard className="h-4 w-4 text-[#176779]" />
-              6. Payment Records & Invoicing
+              7. Payment Records & Invoicing
             </h4>
             {remainingBalance > 0 && (
               <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full" data-testid="admin-detail-remaining-badge">
@@ -539,238 +547,7 @@ export function BookingDetailsDialog({
               </span>
             )}
           </div>
-          <div className="rounded-xl border border-[#E5EAED] bg-white p-3.5 text-xs space-y-3">
-            {/* Historical Sirey Elephants Pricing Snapshot (if present) */}
-            {(() => {
-              const snap = (
-                booking as {
-                  metadata?: {
-                    sireyElephantsSnapshot?: {
-                      currency?: string;
-                      programName: string;
-                      programDuration?: string;
-                      adultQuantity: number;
-                      adultPrice: number;
-                      adultSubtotal: number;
-                      childQuantity: number;
-                      childPrice: number;
-                      childSubtotal: number;
-                      infantQuantity: number;
-                      photographySelected: boolean;
-                      photographyPrice: number;
-                      subtotal: number;
-                    };
-                  };
-                }
-              )?.metadata?.sireyElephantsSnapshot;
-              if (!snap) return null;
-              const cur = snap.currency || booking.currency || "THB";
-              return (
-                <div
-                  data-testid="admin-sirey-pricing-snapshot"
-                  className="rounded-lg border border-[#E5EAED] bg-[#F8FAFC] p-3 space-y-1.5"
-                >
-                  <div className="font-bold text-[#176779]">
-                    {snap.programName}
-                    {snap.programDuration ? ` (${formatTourDuration(snap.programDuration)})` : ""}
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Adults ({snap.adultQuantity} × {formatReportMoney(snap.adultPrice, cur)})</span>
-                    <span className="font-semibold">{formatReportMoney(snap.adultSubtotal, cur)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Children ({snap.childQuantity} × {formatReportMoney(snap.childPrice, cur)})</span>
-                    <span className="font-semibold">{formatReportMoney(snap.childSubtotal, cur)}</span>
-                  </div>
-                  {snap.infantQuantity > 0 && (
-                    <div className="flex justify-between">
-                      <span>Infants ({snap.infantQuantity} · 0–3 yrs)</span>
-                      <span className="font-semibold text-emerald-700">Free</span>
-                    </div>
-                  )}
-                  {snap.photographySelected && (
-                    <div className="flex justify-between">
-                      <span>Optional Photography Service</span>
-                      <span className="font-semibold">{formatReportMoney(snap.photographyPrice, cur)}</span>
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-            {/* Historical AquaThrill Pricing Snapshot (if present) */}
-            {(() => {
-              const snap = (
-                booking as {
-                  metadata?: {
-                    aquaThrillSnapshot?: {
-                      currency?: string;
-                      durationLabel: string;
-                      boatModel: string;
-                      boatLengthFt: number;
-                      passengers: number;
-                      maxPassengers: number;
-                      maxWeightKg?: number;
-                      sellingPrice: number;
-                      discountedPrice?: number | null;
-                      discountAmount?: number;
-                      effectiveBoatPrice: number;
-                      transferType: string;
-                      transferRuleLabel?: string | null;
-                      pickupArea?: string | null;
-                      transferSurcharge: number;
-                      subtotal: number;
-                    };
-                  };
-                }
-              )?.metadata?.aquaThrillSnapshot;
-              if (!snap) return null;
-              const cur = snap.currency || booking.currency || "THB";
-              return (
-                <div
-                  data-testid="admin-aquathrill-pricing-snapshot"
-                  className="rounded-lg border border-[#E5EAED] bg-[#F8FAFC] p-3 space-y-1.5"
-                >
-                  <div className="font-bold text-[#176779]">
-                    {snap.boatModel} ({snap.boatLengthFt} FT) — {formatTourDuration(snap.durationLabel)}
-                  </div>
-                  <div className="flex justify-between">
-                    <span>
-                      Passengers ({snap.passengers} / {snap.maxPassengers} max
-                      {snap.maxWeightKg ? ` · ${snap.maxWeightKg} KG max` : ""})
-                    </span>
-                    <span className="font-semibold">
-                      {formatReportMoney(snap.sellingPrice, cur)}
-                    </span>
-                  </div>
-                  {snap.discountAmount && snap.discountAmount > 0 ? (
-                    <div className="flex justify-between text-emerald-700">
-                      <span>Discount</span>
-                      <span className="font-semibold">
-                        -{formatReportMoney(snap.discountAmount, cur)}
-                      </span>
-                    </div>
-                  ) : null}
-                  <div className="flex justify-between">
-                    <span>
-                      Transfer:{" "}
-                      {snap.transferType === "SELF_TRANSFER"
-                        ? "Self-transfer to the pier"
-                        : `${snap.pickupArea || "Hotel Transfer"}${snap.transferRuleLabel ? ` (${snap.transferRuleLabel})` : ""}`}
-                    </span>
-                    <span className="font-semibold">
-                      {snap.transferSurcharge > 0
-                        ? formatReportMoney(snap.transferSurcharge, cur)
-                        : "Complimentary / Included"}
-                    </span>
-                  </div>
-                </div>
-              );
-            })()}
-            {/* Historical TOUR_PACKAGE Pricing Snapshot (if present) */}
-            {(() => {
-              const snap = (
-                booking as {
-                  metadata?: {
-                    tourPackageSnapshot?: TourPackagePricingSnapshot;
-                  };
-                }
-              )?.metadata?.tourPackageSnapshot;
-              if (!snap) return null;
-              return (
-                <TourPackageSnapshotCard
-                  snapshot={snap}
-                  fallbackPackageName={booking.service?.name}
-                />
-              );
-            })()}
-            {/* Historical Jet Ski Multi-Model Breakdown (if present) */}
-            {(() => {
-              const items = (
-                booking as {
-                  metadata?: {
-                    packageItems?: Array<{
-                      packageId: string;
-                      name: string;
-                      unitPrice: number;
-                      quantity: number;
-                      riders: number;
-                      maxWeightKg?: number;
-                      subtotal: number;
-                    }>;
-                  };
-                }
-              )?.metadata?.packageItems;
-              if (!Array.isArray(items) || items.length === 0) return null;
-              const cur = booking.currency || "THB";
-              const totalUnits = items.reduce((s, i) => s + Number(i.quantity || 0), 0);
-              const totalRiders = items.reduce((s, i) => s + Number(i.riders || 0), 0);
-              return (
-                <div
-                  data-testid="admin-jetski-package-items"
-                  className="rounded-lg border border-[#E5EAED] bg-[#F8FAFC] p-3 space-y-1.5"
-                >
-                  <div className="font-bold text-[#176779]">
-                    Jet Ski Models ({totalUnits} unit{totalUnits > 1 ? "s" : ""} · {totalRiders} rider{totalRiders > 1 ? "s" : ""})
-                  </div>
-                  {items.map((item, idx) => (
-                    <div key={item.packageId || idx} className="flex justify-between gap-2">
-                      <span>
-                        {item.name} ({item.quantity} × {formatReportMoney(item.unitPrice, cur)} · {item.riders} rider{item.riders > 1 ? "s" : ""}{item.maxWeightKg ? ` · Max ${item.maxWeightKg} kg` : ""})
-                      </span>
-                      <span className="font-semibold shrink-0">
-                        {formatReportMoney(item.subtotal, cur)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              );
-            })()}
-            {/* Historical ATV Pricing Snapshot (if present) */}
-            {(() => {
-              const snap = (
-                booking as {
-                  metadata?: {
-                    atvPricingSnapshot?: {
-                      currency?: string;
-                      atvQuantity: number;
-                      atvCharterPrice: number;
-                      adultQuantity: number;
-                      adultPrice: number;
-                      childQuantity: number;
-                      childPrice: number;
-                      atvSubtotal: number;
-                      adultSubtotal: number;
-                      childSubtotal: number;
-                      subtotal: number;
-                    };
-                  };
-                }
-              )?.metadata?.atvPricingSnapshot;
-              if (!snap) return null;
-              const cur = snap.currency || booking.currency || "THB";
-              return (
-                <div
-                  data-testid="admin-atv-pricing-snapshot"
-                  className="rounded-lg border border-[#E5EAED] bg-[#F8FAFC] p-3 space-y-1.5"
-                >
-                  <div className="font-bold text-[#176779]">
-                    ATV Booking Breakdown ({snap.atvQuantity} ATV)
-                  </div>
-                  <div className="flex justify-between">
-                    <span>ATV Charter ({snap.atvQuantity} × {formatReportMoney(snap.atvCharterPrice, cur)})</span>
-                    <span className="font-semibold">{formatReportMoney(snap.atvSubtotal, cur)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Adults ({snap.adultQuantity} × {formatReportMoney(snap.adultPrice, cur)})</span>
-                    <span className="font-semibold">{formatReportMoney(snap.adultSubtotal, cur)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Children ({snap.childQuantity} × {formatReportMoney(snap.childPrice, cur)})</span>
-                    <span className="font-semibold">{formatReportMoney(snap.childSubtotal, cur)}</span>
-                  </div>
-                </div>
-              );
-            })()}
+          <div className="rounded-xl border border-[#E5EAED] bg-white p-4 text-xs space-y-3">
             {/* Historical Buggy Pricing Snapshot (if present) */}
             {(() => {
               const snap = (
@@ -980,7 +757,7 @@ export function BookingDetailsDialog({
           <div className="space-y-2.5">
             <h4 className="flex items-center gap-2 font-outfit text-xs font-bold uppercase tracking-wider text-[#18282A]">
               <FileText className="h-4 w-4 text-[#176779]" />
-              7. Special Requests & Notes
+              8. Special Requests & Notes
             </h4>
             <div className="space-y-2 rounded-xl border border-[#E5EAED] bg-[#FAFCFC] p-3.5 text-xs">
               {parsedNotes.specialRequests && (
@@ -1015,7 +792,7 @@ export function BookingDetailsDialog({
         <div className="space-y-2.5">
           <h4 className="flex items-center gap-2 font-outfit text-xs font-bold uppercase tracking-wider text-[#18282A]">
             <History className="h-4 w-4 text-[#176779]" />
-            8. Audit & Activity Timeline
+            9. Audit & Activity Timeline
           </h4>
           <div className="rounded-xl border border-[#E5EAED] bg-white p-3.5 text-xs max-h-48 overflow-y-auto">
             {auditTimeline.length > 0 ? (
@@ -1045,34 +822,55 @@ export function BookingDetailsDialog({
           </div>
         </div>
 
-        {/* Footer Actions */}
-        <div className="flex items-center justify-between border-t border-[#E5EAED] pt-4">
-          <div>
-            {onEditBooking && (
-              <Button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onEditBooking(booking);
-                }}
-                className="bg-[#176779] hover:bg-[#135564] text-white text-xs px-3.5"
-                data-testid="booking-details-edit-button"
-              >
-                <Pencil className="h-3.5 w-3.5 mr-1.5" />
-                Edit Booking
-              </Button>
-            )}
+        {/* Footer Actions (Modal mode only; full-page mode uses page header actions) */}
+        {layoutMode === "modal" && (
+          <div className="flex items-center justify-between border-t border-[#E5EAED] pt-4">
+            <div>
+              {onEditBooking && (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onEditBooking(booking);
+                  }}
+                  className="bg-[#176779] hover:bg-[#135564] text-white text-xs px-3.5"
+                  data-testid="booking-details-edit-button"
+                >
+                  <Pencil className="h-3.5 w-3.5 mr-1.5" />
+                  Edit Booking
+                </Button>
+              )}
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              className="text-xs px-4"
+            >
+              Close
+            </Button>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            className="text-xs px-4"
-          >
-            Close
-          </Button>
-        </div>
+        )}
       </div>
+  );
+
+  if (layoutMode === "page") {
+    return (
+      <div className="rounded-2xl border border-[#E5EAED] bg-white p-5 sm:p-6 shadow-2xs">
+        {detailsContent}
+      </div>
+    );
+  }
+
+  return (
+    <Dialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Unified Booking Details"
+      description={`Reference #${booking.id}`}
+      size="lg"
+    >
+      {detailsContent}
     </Dialog>
   );
 }

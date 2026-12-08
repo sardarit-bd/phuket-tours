@@ -9,10 +9,9 @@ import {
 import * as React from "react";
 import { TourPackageSnapshotCard } from "@/features/bookings/components/tour-package-snapshot-card";
 import {
-  TransferSnapshotCard,
   extractBookingTransferSnapshot,
-  extractLastTransferAmendment,
 } from "@/components/TransferSnapshotCard";
+import { BookingDetailsRouter } from "@/features/bookings/components/booking-details/BookingDetailsRouter";
 import type { TourPackagePricingSnapshot } from "@/features/tours/utils/tour-package-pricing";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -58,6 +57,7 @@ export interface StaffBookingDetailsDialogProps {
   booking: StaffBookingRecord | null;
   onEditBooking?: (booking: StaffBookingRecord) => void;
   onUpdateStatus?: (booking: StaffBookingRecord) => void;
+  layoutMode?: "modal" | "page";
 }
 
 interface ParsedNotes {
@@ -248,6 +248,7 @@ export function StaffBookingDetailsDialog({
   booking,
   onEditBooking,
   onUpdateStatus,
+  layoutMode = "modal",
 }: StaffBookingDetailsDialogProps) {
   const { data: historyResponse } = useGetStaffBookingHistoryQuery(
     { bookingId: booking?.id || "" },
@@ -345,14 +346,7 @@ export function StaffBookingDetailsDialog({
     }
   };
 
-  return (
-    <Dialog
-      isOpen={isOpen}
-      onClose={onClose}
-      title={`Booking Details #${booking.id.slice(0, 8)}`}
-      description="Tour fulfillment and operational summary."
-      size="lg"
-    >
+  const staffDetailsContent = (
       <div className="space-y-5 pt-1" data-testid="staff-booking-details-modal">
         {/* Section 1: Top Bar - Overview & Main Actions */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5EAED] bg-[#F8FAFB] p-3.5">
@@ -425,59 +419,30 @@ export function StaffBookingDetailsDialog({
           </div>
         )}
 
-        {/* Section 2: Tour & Travel Schedule */}
-        <div className="rounded-xl border border-[#E5EAED] p-3.5 space-y-2.5">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#18282A] uppercase tracking-wider">
-            <Compass className="h-4 w-4 text-[#176779]" />
-            <span>Tour &amp; Schedule</span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-0.5">
-            <div className="md:col-span-1">
-              <span className="text-[#74818A] block text-[11px]">Tour Name</span>
-              <p className="font-semibold text-[#18282A] text-sm mt-0.5">
-                {booking.service?.name || "Tour Service"}
-              </p>
-            </div>
-
-            <div>
-              <span className="text-[#74818A] flex items-center gap-1.5 text-[11px]">
-                <Calendar className="h-3.5 w-3.5 text-[#176779]" />
-                <span>Travel Date</span>
-              </span>
-              <p className="font-semibold text-[#18282A] mt-0.5">{travelDateFormatted}</p>
-            </div>
-
-            <div>
-              <span className="text-[#74818A] flex items-center gap-1.5 text-[11px]">
-                <Clock className="h-3.5 w-3.5 text-[#176779]" />
-                <span>Booked On</span>
-              </span>
-              <p className="font-medium text-[#18282A] mt-0.5">{createdAtFormatted}</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Section 3: Customer Information & Passengers */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          <div className="rounded-xl border border-[#E5EAED] p-3.5 space-y-2.5">
+        {/* Responsive Two-Column Core Information Grid */}
+        <div
+          className="grid grid-cols-1 lg:grid-cols-2 gap-5"
+          data-testid="staff-details-two-col-grid"
+        >
+          {/* Card 1: Customer Information */}
+          <div className="rounded-xl border border-[#E5EAED] bg-white p-4 space-y-3 flex flex-col h-full min-w-0">
             <div className="flex items-center gap-2 text-xs font-bold text-[#18282A] uppercase tracking-wider">
-              <User className="h-4 w-4 text-[#176779]" />
+              <User className="h-4 w-4 text-[#176779] shrink-0" />
               <span>Customer Information</span>
             </div>
 
-            <div className="space-y-2 text-xs pt-0.5">
-              <div>
-                <span className="text-[#74818A] text-[11px]">Customer Name</span>
-                <p className="font-semibold text-[#18282A] mt-0.5">{contactName}</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-0.5">
+              <div className="sm:col-span-2 min-w-0">
+                <span className="text-[#74818A] text-[11px] block">Customer Name</span>
+                <p className="font-semibold text-[#18282A] mt-0.5 break-words">{contactName}</p>
               </div>
 
-              <div>
-                <span className="text-[#74818A] text-[11px]">Phone</span>
+              <div className="min-w-0">
+                <span className="text-[#74818A] text-[11px] block">Phone</span>
                 {contactPhone ? (
-                  <p className="flex items-center gap-1.5 font-medium text-[#18282A] mt-0.5">
-                    <Phone className="h-3.5 w-3.5 text-[#176779]" />
-                    <a href={`tel:${contactPhone}`} className="hover:underline text-[#176779]">
+                  <p className="flex items-center gap-1.5 font-medium text-[#18282A] mt-0.5 min-w-0">
+                    <Phone className="h-3.5 w-3.5 text-[#176779] shrink-0" />
+                    <a href={`tel:${contactPhone}`} className="hover:underline text-[#176779] break-words">
                       {contactPhone}
                     </a>
                   </p>
@@ -487,20 +452,54 @@ export function StaffBookingDetailsDialog({
               </div>
 
               {contactEmail && (
-                <div>
-                  <span className="text-[#74818A] text-[11px]">Email</span>
-                  <p className="flex items-center gap-1.5 text-[#18282A] mt-0.5 truncate">
-                    <Mail className="h-3.5 w-3.5 text-[#74818A]" />
-                    <span>{contactEmail}</span>
+                <div className="min-w-0">
+                  <span className="text-[#74818A] text-[11px] block">Email</span>
+                  <p className="flex items-center gap-1.5 text-[#18282A] mt-0.5 min-w-0">
+                    <Mail className="h-3.5 w-3.5 text-[#74818A] shrink-0" />
+                    <span className="break-all">{contactEmail}</span>
                   </p>
                 </div>
               )}
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#E5EAED] p-3.5 space-y-2.5">
+          {/* Card 2: Tour & Travel Schedule */}
+          <div className="rounded-xl border border-[#E5EAED] bg-white p-4 space-y-3 flex flex-col h-full min-w-0">
             <div className="flex items-center gap-2 text-xs font-bold text-[#18282A] uppercase tracking-wider">
-              <Users className="h-4 w-4 text-[#176779]" />
+              <Compass className="h-4 w-4 text-[#176779] shrink-0" />
+              <span>Tour &amp; Schedule</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-0.5">
+              <div className="sm:col-span-2 min-w-0">
+                <span className="text-[#74818A] block text-[11px]">Tour Name</span>
+                <p className="font-semibold text-[#18282A] text-sm mt-0.5 break-words">
+                  {booking.service?.name || "Tour Service"}
+                </p>
+              </div>
+
+              <div className="min-w-0">
+                <span className="text-[#74818A] flex items-center gap-1.5 text-[11px]">
+                  <Calendar className="h-3.5 w-3.5 text-[#176779] shrink-0" />
+                  <span>Travel Date</span>
+                </span>
+                <p className="font-semibold text-[#18282A] mt-0.5">{travelDateFormatted}</p>
+              </div>
+
+              <div className="min-w-0">
+                <span className="text-[#74818A] flex items-center gap-1.5 text-[11px]">
+                  <Clock className="h-3.5 w-3.5 text-[#176779] shrink-0" />
+                  <span>Booked On</span>
+                </span>
+                <p className="font-medium text-[#18282A] mt-0.5">{createdAtFormatted}</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Card 3: Passengers */}
+          <div className="rounded-xl border border-[#E5EAED] bg-white p-4 space-y-3 flex flex-col h-full min-w-0">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#18282A] uppercase tracking-wider">
+              <Users className="h-4 w-4 text-[#176779] shrink-0" />
               <span>Passengers</span>
             </div>
 
@@ -513,7 +512,7 @@ export function StaffBookingDetailsDialog({
               </div>
             )}
 
-            <div className="grid grid-cols-3 gap-2.5 pt-1 text-center">
+            <div className="grid grid-cols-3 gap-2.5 pt-0.5 text-center">
               <div className="bg-[#F8FAFB] p-2.5 rounded-lg border border-[#E5EAED]">
                 <p className="text-[10px] text-[#74818A] uppercase font-semibold">Adults</p>
                 <p className="text-base font-bold text-[#18282A] mt-0.5">{parsedNotes.guests.adults}</p>
@@ -526,6 +525,48 @@ export function StaffBookingDetailsDialog({
                 <p className="text-[10px] text-[#74818A] uppercase font-semibold">Infants</p>
                 <p className="text-base font-bold text-[#18282A] mt-0.5">{parsedNotes.guests.infants}</p>
               </div>
+            </div>
+          </div>
+
+          {/* Card 4: Package, Transfer & Special Instructions */}
+          <div className="rounded-xl border border-[#E5EAED] bg-white p-4 space-y-3 flex flex-col h-full min-w-0">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#18282A] uppercase tracking-wider">
+              <MapPin className="h-4 w-4 text-[#176779] shrink-0" />
+              <span>Pickup &amp; Special Instructions</span>
+            </div>
+
+            <div className="space-y-2.5 text-xs pt-0.5 min-w-0">
+              <BookingDetailsRouter booking={booking as any} />
+              {(() => {
+                const transferSnap = extractBookingTransferSnapshot((booking as any).metadata);
+                if (transferSnap) {
+                  return transferSnap.transferMode !== "NO_TRANSFER" && parsedNotes.pickupLocation ? (
+                    <div className="bg-[#E8F8F5]/60 border border-[#176779]/20 rounded-lg p-2.5">
+                      <span className="font-semibold text-[#176779] block mb-0.5">Hotel / Room:</span>
+                      <p className="text-[#18282A] font-medium break-words">{parsedNotes.pickupLocation}</p>
+                    </div>
+                  ) : null;
+                }
+                return parsedNotes.pickupLocation ? (
+                  <div className="bg-[#E8F8F5]/60 border border-[#176779]/20 rounded-lg p-2.5">
+                    <span className="font-semibold text-[#176779] block mb-0.5">Pickup Location:</span>
+                    <p className="text-[#18282A] font-medium break-words">{parsedNotes.pickupLocation}</p>
+                  </div>
+                ) : (
+                  <div className="bg-[#F8FAFB] border border-[#E5EAED] rounded-lg p-2.5 text-[#74818A]">
+                    No pickup location specified.
+                  </div>
+                );
+              })()}
+
+              {parsedNotes.specialRequests ? (
+                <div className="bg-[#F8FAFB] border border-[#E5EAED] rounded-lg p-2.5">
+                  <span className="font-semibold text-[#18282A] block mb-0.5">Special Notes &amp; Dietary:</span>
+                  <p className="text-[#74818A] leading-relaxed break-words">{parsedNotes.specialRequests}</p>
+                </div>
+              ) : (
+                <p className="text-[#96A4AB] italic text-xs">No special instructions or dietary requests specified.</p>
+              )}
             </div>
           </div>
         </div>
@@ -1145,58 +1186,7 @@ export function StaffBookingDetailsDialog({
           </div>
         </div>
 
-        {/* Section 5: Pickup Location & Special Instructions */}
-        <div className="rounded-xl border border-[#E5EAED] p-3.5 space-y-2.5">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#18282A] uppercase tracking-wider">
-            <MapPin className="h-4 w-4 text-[#176779]" />
-            <span>Pickup &amp; Special Instructions</span>
-          </div>
-
-          <div className="space-y-2.5 text-xs pt-0.5">
-            {(() => {
-              const transferSnap = extractBookingTransferSnapshot((booking as any).metadata);
-              const lastTransferAmend = extractLastTransferAmendment((booking as any).metadata);
-              if (transferSnap) {
-                return (
-                  <>
-                    <TransferSnapshotCard
-                      snapshot={transferSnap}
-                      lastAmendment={lastTransferAmend}
-                      compact
-                    />
-                    {transferSnap.transferMode !== "NO_TRANSFER" && parsedNotes.pickupLocation && (
-                      <div className="bg-[#E8F8F5]/60 border border-[#176779]/20 rounded-lg p-2.5">
-                        <span className="font-semibold text-[#176779] block mb-0.5">Hotel / Room:</span>
-                        <p className="text-[#18282A] font-medium">{parsedNotes.pickupLocation}</p>
-                      </div>
-                    )}
-                  </>
-                );
-              }
-              return parsedNotes.pickupLocation ? (
-                <div className="bg-[#E8F8F5]/60 border border-[#176779]/20 rounded-lg p-2.5">
-                  <span className="font-semibold text-[#176779] block mb-0.5">Pickup Location:</span>
-                  <p className="text-[#18282A] font-medium">{parsedNotes.pickupLocation}</p>
-                </div>
-              ) : (
-                <div className="bg-[#F8FAFB] border border-[#E5EAED] rounded-lg p-2.5 text-[#74818A]">
-                  No pickup location specified.
-                </div>
-              );
-            })()}
-
-            {parsedNotes.specialRequests ? (
-              <div className="bg-[#F8FAFB] border border-[#E5EAED] rounded-lg p-2.5">
-                <span className="font-semibold text-[#18282A] block mb-0.5">Special Notes &amp; Dietary:</span>
-                <p className="text-[#74818A] leading-relaxed">{parsedNotes.specialRequests}</p>
-              </div>
-            ) : (
-              <p className="text-[#96A4AB] italic text-xs">No special instructions or dietary requests specified.</p>
-            )}
-          </div>
-        </div>
-
-        {/* Section 6: Activity History */}
+        {/* Section 6: Activity History (Full Width) */}
         {auditTimeline.length > 0 && (
           <div className="rounded-xl border border-[#E5EAED] p-3.5 space-y-2.5">
             <div className="flex items-center gap-2 text-xs font-bold text-[#18282A] uppercase tracking-wider">
@@ -1221,21 +1211,42 @@ export function StaffBookingDetailsDialog({
         )}
 
         {/* Modal Footer */}
-        <div className="flex items-center justify-between border-t border-[#E5EAED] pt-3">
-          <span className="text-[11px] text-[#74818A]">
-            Staff Operations View • Direct Portal
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onClose}
-            className="text-xs cursor-pointer"
-          >
-            Close
-          </Button>
-        </div>
+        {layoutMode === "modal" && (
+          <div className="flex items-center justify-between border-t border-[#E5EAED] pt-3">
+            <span className="text-[11px] text-[#74818A]">
+              Staff Operations View • Direct Portal
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onClose}
+              className="text-xs cursor-pointer"
+            >
+              Close
+            </Button>
+          </div>
+        )}
       </div>
+  );
+
+  if (layoutMode === "page") {
+    return (
+      <div className="rounded-2xl border border-[#E5EAED] bg-white p-5 sm:p-6 shadow-2xs">
+        {staffDetailsContent}
+      </div>
+    );
+  }
+
+  return (
+    <Dialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title={`Booking Details #${booking.id.slice(0, 8)}`}
+      description="Tour fulfillment and operational summary."
+      size="lg"
+    >
+      {staffDetailsContent}
     </Dialog>
   );
 }

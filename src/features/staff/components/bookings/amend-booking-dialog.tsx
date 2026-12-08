@@ -43,8 +43,12 @@ import {
 } from "lucide-react";
 import { parseStaffNotes } from "./staff-booking-details-dialog";
 import { formatReportMoney } from "@/features/admin/utils/format";
-import { AtvBookingEditor } from "./booking-editor/packages/AtvBookingEditor";
-import { extractActiveAtvDurations } from "./booking-editor/mappers";
+import {
+  BookingEditorRouter,
+  extractActiveAtvDurations,
+  resolveStrictBookingPackageType,
+  type PackageEditorState,
+} from "./booking-editor";
 import { extractAtvPickupAreas } from "@/lib/atv-pickup";
 
 export interface AmendBookingDialogProps {
@@ -52,6 +56,9 @@ export interface AmendBookingDialogProps {
   onClose: () => void;
   booking: StaffBookingRecord | OperationalBookingRecord | null;
   onSuccess?: () => void;
+  layoutMode?: "modal" | "page";
+  formId?: string;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 interface PassengerCounterProps {
@@ -150,6 +157,9 @@ export function AmendBookingDialog({
   onClose,
   booking,
   onSuccess,
+  layoutMode = "modal",
+  formId,
+  onDirtyChange,
 }: AmendBookingDialogProps) {
   const [amendBooking, { isLoading }] = useAmendStaffBookingMutation();
   const [generatePaymentLink, { isLoading: isGeneratingLink }] = useGenerateStaffPaymentLinkMutation();
@@ -194,10 +204,12 @@ export function AmendBookingDialog({
   const [includeLanguageGuide, setIncludeLanguageGuide] = React.useState<boolean>(false);
   const [tourPackagePickupArea, setTourPackagePickupArea] = React.useState<string>("");
 
-  const resolvedPackageType = resolveBookingPackageType({
+  const strictPackageType = resolveStrictBookingPackageType({
     service: (fullService as any) ?? (booking as any)?.service,
     metadata: (booking as any)?.metadata,
   });
+  const resolvedPackageType =
+    strictPackageType === "UNKNOWN" ? "TOUR_PACKAGE" : strictPackageType;
   const isAtvBooking = resolvedPackageType === "ATV";
   const isBuggyBooking = resolvedPackageType === "BUGGY";
   const isJetskiBooking = resolvedPackageType === "JETSKI";
@@ -605,7 +617,7 @@ export function AmendBookingDialog({
       children,
       infants,
       includeLanguageGuide,
-      isPrivateTransfer,
+      isPrivateTransfer: noTransferNeeded ? false : isPrivateTransfer,
       pickupConfig: tourPackagePickupConfig,
       taxRate: Number.isFinite(rawTaxRate) ? rawTaxRate : 0,
       currency,
@@ -802,14 +814,21 @@ export function AmendBookingDialog({
                         ? ("PRIVATE_TRANSFER" as const)
                         : ("STANDARD_PICKUP" as const),
                   }
-                : {}),
+                : isTourPackageBooking
+                  ? {
+                      transferMode: isPrivateTransfer
+                        ? ("PRIVATE_TRANSFER" as const)
+                        : ("STANDARD_PICKUP" as const),
+                    }
+                  : {}),
             }),
         adults,
         children: isJetskiTour || isAquaThrill ? 0 : children,
         infants: isJetskiTour || isAquaThrill || isAtvBooking || isBuggyBooking ? 0 : infants,
         ...(departureTime.trim() ? { departureTime: departureTime.trim() } : {}),
-        pickupLocation:
-          isTourPackageBooking && tourPackagePickupArea
+        pickupLocation: noTransferNeeded
+          ? undefined
+          : isTourPackageBooking && tourPackagePickupArea
             ? tourPackagePickupArea
             : combinedPickupLocation || undefined,
         notes: specialNotes.trim() || undefined,
@@ -818,9 +837,14 @@ export function AmendBookingDialog({
 
       const amendedBooking = (res as any)?.data || res;
       const newTotal = Number(amendedBooking?.finalPrice ?? projectedFinal);
+      const previousTotal = Number((booking as any)?.finalPrice ?? (booking as any)?.basePrice ?? 0);
+      const priceIncreased = newTotal > previousTotal + 0.001;
       const addDue = Math.max(0, Math.round((newTotal - previouslyPaid) * 100) / 100);
 
-      if (addDue > 0) {
+      // Mark form clean strictly after save succeeds
+      onDirtyChange?.(false);
+
+      if (addDue > 0 && (layoutMode === "modal" || priceIncreased)) {
         setAmendSuccessData({
           bookingId: booking.id,
           newTotal,
@@ -828,10 +852,14 @@ export function AmendBookingDialog({
           additionalDue: addDue,
           currency: amendedBooking?.currency || currency,
         });
-        onSuccess?.();
+        if (layoutMode === "modal") {
+          onSuccess?.();
+        }
       } else {
         onSuccess?.();
-        onClose();
+        if (layoutMode === "modal") {
+          onClose();
+        }
       }
     } catch (err: any) {
       setGeneralError(err?.data?.message || err?.message || "Failed to update booking");
@@ -862,14 +890,7 @@ export function AmendBookingDialog({
   };
 
   if (amendSuccessData) {
-    return (
-      <Dialog
-        isOpen={isOpen}
-        onClose={onClose}
-        title="Booking Amended — Additional Payment Required"
-        description={`Booking #${amendSuccessData.bookingId.slice(0, 8)} price updated`}
-        size="md"
-      >
+    const successContent = (
         <div className="space-y-4 pt-1" data-testid="amend-success-payment-view">
           {/* Success Banner */}
           <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 flex items-start gap-3">
@@ -1020,23 +1041,50 @@ export function AmendBookingDialog({
               className="text-xs font-medium cursor-pointer"
               data-testid="amend-success-close-btn"
             >
-              Done
+              {layoutMode === "page" ? "Back to Bookings" : "Done"}
             </Button>
           </div>
         </div>
+    );
+
+    if (layoutMode === "page") {
+      return (
+        <div className="rounded-2xl border border-[#E5EAED] bg-white p-5 sm:p-6 shadow-2xs space-y-3">
+          <div>
+            <h2 className="text-base font-bold text-[#18282A]">
+              Booking Amended — Additional Payment Required
+            </h2>
+            <p className="text-xs text-[#74818A] mt-0.5">
+              Booking #{amendSuccessData.bookingId.slice(0, 8)} price updated
+            </p>
+          </div>
+          {successContent}
+        </div>
+      );
+    }
+
+    return (
+      <Dialog
+        isOpen={isOpen}
+        onClose={onClose}
+        title="Booking Amended — Additional Payment Required"
+        description={`Booking #${amendSuccessData.bookingId.slice(0, 8)} price updated`}
+        size="md"
+      >
+        {successContent}
       </Dialog>
     );
   }
 
-  return (
-    <Dialog
-      isOpen={isOpen}
-      onClose={onClose}
-      title="Edit Booking"
-      description={`Universal booking editor for #${booking.id.slice(0, 8)} (${booking.service?.name || "Tour"})`}
-      size="lg"
-    >
-      <form onSubmit={handleSubmit} className="space-y-5 pt-2" data-testid="universal-booking-edit-form">
+  const editFormContent = (
+      <form
+        id={formId}
+        onSubmit={handleSubmit}
+        onInput={() => onDirtyChange?.(true)}
+        onChange={() => onDirtyChange?.(true)}
+        className="space-y-5 pt-2"
+        data-testid="universal-booking-edit-form"
+      >
         {generalError && (
           <div className="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800 flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
@@ -1087,8 +1135,8 @@ export function AmendBookingDialog({
           </div>
         </div>
 
-        {/* 2. Service Specific Packages & Time Slots (never rendered for ATV; strictly typed per package type) */}
-        {packages.length > 0 && !isAtvBooking && (
+        {/* 2. Jet Ski Multi-Model Selector (all other 5 types render exclusively inside their dedicated BookingEditorRouter component) */}
+        {packages.length > 0 && isJetskiBooking && (
           <div className="space-y-3 border-t border-[#E5EAED] pt-4">
             <div className="flex items-center gap-1.5 text-xs font-bold text-[#18282A] uppercase tracking-wider">
               <Ship className="h-3.5 w-3.5 text-[#176779]" />
@@ -1388,161 +1436,197 @@ export function AmendBookingDialog({
             )}
           </div>
 
-          {/* Tour-Type-Specific Passenger / Quantity Controls (All 6 Package Types) */}
-          {isAtvBooking ? (
-            <div data-testid="amend-atv-controls">
-              <AtvBookingEditor
-                state={{
-                  type: "ATV",
-                  durationOptionId: atvDurationOptionId,
-                  riderQuantity: packageQuantity,
-                  passengerQuantity: adults,
-                  legacyChildQuantity: children,
-                  pickupArea: atvPickupArea,
-                  pickupTime: atvPickupTime,
-                }}
-                durationOptions={atvDurationOptions}
-                pickupAreas={atvPickupAreas}
-                onChange={(patch) => {
-                  if (patch.durationOptionId !== undefined) {
-                    setAtvDurationOptionId(patch.durationOptionId);
-                  }
-                  if (patch.riderQuantity !== undefined) {
-                    setPackageQuantity(patch.riderQuantity);
-                  }
-                  if (patch.passengerQuantity !== undefined) {
-                    setAdults(patch.passengerQuantity);
-                  }
-                  if (patch.legacyChildQuantity !== undefined) {
-                    setChildren(patch.legacyChildQuantity);
-                  }
-                  if (patch.pickupArea !== undefined) {
-                    setAtvPickupArea(patch.pickupArea);
-                  }
-                  if (patch.pickupTime !== undefined) {
-                    setAtvPickupTime(patch.pickupTime);
-                  }
-                }}
-              />
-              {adults + children > packageQuantity * 2 && (
-                <p className="text-[10px] text-rose-600 mt-1.5 font-medium">
-                  Total guests ({adults + children}) exceed maximum {packageQuantity * 2} passengers for {packageQuantity} ATV(s).
-                </p>
-              )}
-            </div>
-          ) : isBuggyBooking ? (
-            <div data-testid="amend-buggy-controls">
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-[11px] font-semibold text-[#74818A] uppercase tracking-wider block">
-                  Buggy Quantity &amp; Occupants (Max {maxCapacity} occupants across {packageQuantity} Buggy
-                  {packageQuantity > 1 ? "s" : ""})
-                </label>
+          {/* Dedicated Package-Type Booking Editor (All 6 Package Types + Safe UNKNOWN Fallback) */}
+          {(() => {
+            if (strictPackageType === "UNKNOWN") {
+              return (
+                <BookingEditorRouter
+                  packageType="UNKNOWN"
+                  state={null}
+                  packages={packages}
+                  atvDurationOptions={atvDurationOptions}
+                  atvPickupAreas={atvPickupAreas}
+                  currency={currency}
+                  onChange={() => {}}
+                />
+              );
+            }
+            if (isAtvBooking) {
+              return (
+                <div data-testid="amend-atv-controls">
+                  <BookingEditorRouter
+                    packageType="ATV"
+                    state={{
+                      type: "ATV",
+                      durationOptionId: atvDurationOptionId,
+                      riderQuantity: packageQuantity,
+                      passengerQuantity: adults,
+                      legacyChildQuantity: children,
+                      pickupArea: atvPickupArea,
+                      pickupTime: atvPickupTime,
+                    }}
+                    packages={packages}
+                    atvDurationOptions={atvDurationOptions}
+                    atvPickupAreas={atvPickupAreas}
+                    currency={currency}
+                    onChange={(next: PackageEditorState) => {
+                      if (next.type !== "ATV") return;
+                      setAtvDurationOptionId(next.durationOptionId);
+                      setPackageQuantity(next.riderQuantity);
+                      setAdults(next.passengerQuantity);
+                      setChildren(next.legacyChildQuantity);
+                      if (next.pickupArea !== undefined) setAtvPickupArea(next.pickupArea);
+                      if (next.pickupTime !== undefined) setAtvPickupTime(next.pickupTime);
+                    }}
+                  />
+                  {adults + children > packageQuantity * 2 && (
+                    <p className="text-[10px] text-rose-600 mt-1.5 font-medium">
+                      Total guests ({adults + children}) exceed maximum {packageQuantity * 2} passengers for {packageQuantity} ATV(s).
+                    </p>
+                  )}
+                </div>
+              );
+            }
+            if (isBuggyBooking) {
+              return (
+                <div data-testid="amend-buggy-controls">
+                  <BookingEditorRouter
+                    packageType="BUGGY"
+                    state={{
+                      type: "BUGGY",
+                      packageId: selectedPackageId,
+                      buggyQuantity: packageQuantity,
+                      riderQuantity: buggyRiders,
+                      adultPassengerQuantity: adults,
+                      childPassengerQuantity: children,
+                    }}
+                    packages={packages}
+                    atvDurationOptions={[]}
+                    currency={currency}
+                    onChange={(next: PackageEditorState) => {
+                      if (next.type !== "BUGGY") return;
+                      setSelectedPackageId(next.packageId);
+                      setPackageQuantity(next.buggyQuantity);
+                      setBuggyRiders(next.riderQuantity);
+                      setAdults(next.adultPassengerQuantity);
+                      setChildren(next.childPassengerQuantity);
+                    }}
+                  />
+                </div>
+              );
+            }
+            if (isAquaThrillBooking) {
+              return (
+                <div data-testid="amend-aquathrill-controls">
+                  <BookingEditorRouter
+                    packageType="AQUATHRILL"
+                    state={{
+                      type: "AQUATHRILL",
+                      packageId: selectedPackageId,
+                      passengers: adults,
+                    }}
+                    packages={packages}
+                    atvDurationOptions={[]}
+                    currency={currency}
+                    onChange={(next: PackageEditorState) => {
+                      if (next.type !== "AQUATHRILL") return;
+                      setSelectedPackageId(next.packageId);
+                      setAdults(next.passengers);
+                    }}
+                  />
+                  {errors.passengers && (
+                    <p className="text-[10px] text-rose-600 mt-1.5 font-medium">{errors.passengers}</p>
+                  )}
+                </div>
+              );
+            }
+            if (isJetskiBooking) {
+              return packages.length > 0 ? null : (
+                <div data-testid="amend-jetski-controls">
+                  <BookingEditorRouter
+                    packageType="JETSKI"
+                    state={{
+                      type: "JETSKI",
+                      packageId: selectedPackageId,
+                      packageQuantity,
+                      riders: adults,
+                      selectedModels: selectedJetskiModels,
+                    }}
+                    packages={packages}
+                    atvDurationOptions={[]}
+                    currency={currency}
+                    onChange={(next: PackageEditorState) => {
+                      if (next.type !== "JETSKI") return;
+                      setSelectedPackageId(next.packageId);
+                      setPackageQuantity(next.packageQuantity);
+                      setAdults(next.riders);
+                      setSelectedJetskiModels(next.selectedModels);
+                    }}
+                  />
+                </div>
+              );
+            }
+            if (isSireyElephantsBooking) {
+              return (
+                <div data-testid="amend-standard-passenger-controls">
+                  <BookingEditorRouter
+                    packageType="SIREY_ELEPHANTS"
+                    state={{
+                      type: "SIREY_ELEPHANTS",
+                      packageId: selectedPackageId,
+                      adults,
+                      children,
+                      infants,
+                      includePhotography,
+                    }}
+                    packages={packages}
+                    atvDurationOptions={[]}
+                    currency={currency}
+                    onChange={(next: PackageEditorState) => {
+                      if (next.type !== "SIREY_ELEPHANTS") return;
+                      setSelectedPackageId(next.packageId);
+                      setAdults(next.adults);
+                      setChildren(next.children);
+                      setInfants(next.infants);
+                      setIncludePhotography(next.includePhotography);
+                    }}
+                  />
+                </div>
+              );
+            }
+            return (
+              <div data-testid="amend-standard-passenger-controls">
+                <BookingEditorRouter
+                  packageType="TOUR_PACKAGE"
+                  state={{
+                    type: "TOUR_PACKAGE",
+                    adults,
+                    children,
+                    infants,
+                    includeLanguageGuide,
+                    isPrivateTransfer,
+                  }}
+                  packages={packages}
+                  atvDurationOptions={[]}
+                  currency={currency}
+                  onChange={(next: PackageEditorState) => {
+                    if (next.type !== "TOUR_PACKAGE") return;
+                    setAdults(next.adults);
+                    setChildren(next.children);
+                    setInfants(next.infants);
+                    setIncludeLanguageGuide(next.includeLanguageGuide);
+                    setIsPrivateTransfer(next.isPrivateTransfer);
+                  }}
+                />
+                {errors.passengers && (
+                  <p className="text-[10px] text-rose-600 mt-1.5 font-medium">{errors.passengers}</p>
+                )}
+                {errors.adults && (
+                  <p className="text-[10px] text-rose-600 mt-1.5 font-medium">{errors.adults}</p>
+                )}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <PassengerCounter
-                  label="Buggy Quantity"
-                  sublabel="1 – 20 units"
-                  value={packageQuantity}
-                  min={1}
-                  max={20}
-                  onChange={setPackageQuantity}
-                  testIdPrefix="amend-buggy-quantity"
-                />
-                <PassengerCounter
-                  label="Rider Quantity"
-                  sublabel="Optional (can be 0)"
-                  value={buggyRiders}
-                  min={0}
-                  max={Math.max(0, maxCapacity - adults - children)}
-                  onChange={setBuggyRiders}
-                  testIdPrefix="amend-buggy-riders"
-                />
-                <PassengerCounter
-                  label="Adult Passenger Quantity"
-                  sublabel="0 or more"
-                  value={adults}
-                  min={0}
-                  max={Math.max(0, maxCapacity - buggyRiders - children)}
-                  onChange={setAdults}
-                  testIdPrefix="amend-buggy-adult-passengers"
-                />
-                <PassengerCounter
-                  label="Child Passenger Quantity"
-                  sublabel="0 or more"
-                  value={children}
-                  min={0}
-                  max={Math.max(0, maxCapacity - buggyRiders - adults)}
-                  onChange={setChildren}
-                  testIdPrefix="amend-buggy-child-passengers"
-                />
-              </div>
-            </div>
-          ) : isJetskiTour ? null : isAquaThrill ? (
-            <div data-testid="amend-aquathrill-controls">
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-[11px] font-semibold text-[#74818A] uppercase tracking-wider block">
-                  Number of Passengers (Selected Boat Capacity: {maxCapacity} pax)
-                </label>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <PassengerCounter
-                  label="Number of Passengers"
-                  sublabel={`Min ${minPax} · Max ${maxCapacity} pax`}
-                  value={adults}
-                  min={minPax}
-                  max={maxCapacity}
-                  onChange={setAdults}
-                  testIdPrefix="amend-passengers"
-                />
-              </div>
-              {errors.passengers && (
-                <p className="text-[10px] text-rose-600 mt-1.5 font-medium">{errors.passengers}</p>
-              )}
-            </div>
-          ) : (
-            <div data-testid="amend-standard-passenger-controls">
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-[11px] font-semibold text-[#74818A] uppercase tracking-wider block">
-                  Passengers (Total: {totalPassengers} / Max: {maxCapacity})
-                </label>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <PassengerCounter
-                  label="Adults"
-                  sublabel={`Min ${minPax}`}
-                  value={adults}
-                  min={minPax}
-                  max={maxCapacity}
-                  onChange={setAdults}
-                  testIdPrefix="amend-adults"
-                />
-                <PassengerCounter
-                  label="Children"
-                  sublabel="Ages 4-11"
-                  value={children}
-                  min={0}
-                  max={Math.max(0, maxCapacity - adults)}
-                  onChange={setChildren}
-                  testIdPrefix="amend-children"
-                />
-                <PassengerCounter
-                  label="Infants"
-                  sublabel="Under 4"
-                  value={infants}
-                  min={0}
-                  max={Math.max(0, maxCapacity - adults - children)}
-                  onChange={setInfants}
-                  testIdPrefix="amend-infants"
-                />
-              </div>
-              {errors.passengers && (
-                <p className="text-[10px] text-rose-600 mt-1.5 font-medium">{errors.passengers}</p>
-              )}
-              {errors.adults && (
-                <p className="text-[10px] text-rose-600 mt-1.5 font-medium">{errors.adults}</p>
-              )}
-            </div>
-          )}
+            );
+          })()}
         </div>
 
         {/* 5. Pickup Location & Transfers */}
@@ -1662,10 +1746,8 @@ export function AmendBookingDialog({
             </div>
           )}
 
-          {!isTourPackageBooking &&
-            !isGeneralTour &&
-            (Boolean((fullService as any)?.metadata?.transferSettings?.allowNoTransferNeeded) ||
-              noTransferNeeded) && (
+          {(Boolean((fullService as any)?.metadata?.transferSettings?.allowNoTransferNeeded) ||
+            noTransferNeeded) && (
             <div className="flex items-center gap-2 p-2.5 rounded-lg bg-[#F4FBFC] border border-[#176779]/25">
               <input
                 type="checkbox"
@@ -1683,7 +1765,7 @@ export function AmendBookingDialog({
                 data-testid="edit-no-transfer-checkbox"
               />
               <label htmlFor="amend-no-transfer-toggle" className="text-xs font-semibold text-[#18282A] cursor-pointer">
-                No Transfer Needed — Guest arranges own transportation (THB 0 transfer)
+                No Transfer Required — Guest arranges own transportation (THB 0 transfer)
               </label>
             </div>
           )}
@@ -2017,6 +2099,25 @@ export function AmendBookingDialog({
           </Button>
         </div>
       </form>
+  );
+
+  if (layoutMode === "page") {
+    return (
+      <div className="rounded-2xl border border-[#E5EAED] bg-white p-5 sm:p-6 shadow-2xs">
+        {editFormContent}
+      </div>
+    );
+  }
+
+  return (
+    <Dialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Edit Booking"
+      description={`Universal booking editor for #${booking.id.slice(0, 8)} (${booking.service?.name || "Tour"})`}
+      size="lg"
+    >
+      {editFormContent}
     </Dialog>
   );
 }

@@ -477,7 +477,7 @@ function serializeDraftForApi(
       ...(draft.removedGlobalZoneIds && draft.removedGlobalZoneIds.length > 0
         ? { removedGlobalZoneIds: draft.removedGlobalZoneIds }
         : { removedGlobalZoneIds: [] }),
-      ...(packageType !== "TOUR_PACKAGE" && draft.transferSettings
+      ...(draft.transferSettings
         ? { transferSettings: draft.transferSettings }
         : {}),
     },

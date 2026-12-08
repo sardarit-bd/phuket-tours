@@ -291,4 +291,61 @@ describe("BookingsTable component", () => {
       expect(row).not.toHaveTextContent("$0.00");
     });
   });
+
+  describe("No Transfer Required badge highlighting", () => {
+    it("displays amber No Transfer Required badge ONLY for persisted NO_TRANSFER bookings and never for Free, Paid, Private, or legacy bookings", () => {
+      const noTransferBooking = {
+        ...MOCK_BOOKING_1,
+        id: "bkg-no-transfer",
+        metadata: { transferSnapshot: { transferMode: "NO_TRANSFER", appliedTransferPrice: 0 } },
+      } as OperationalBookingRecord;
+      const freeTransferBooking = {
+        ...MOCK_BOOKING_1,
+        id: "bkg-free-transfer",
+        metadata: { transferSnapshot: { transferMode: "STANDARD_PICKUP", pickupZoneName: "Patong", appliedTransferPrice: 0 } },
+      } as OperationalBookingRecord;
+      const paidTransferBooking = {
+        ...MOCK_BOOKING_1,
+        id: "bkg-paid-transfer",
+        metadata: { transferSnapshot: { transferMode: "STANDARD_PICKUP", pickupZoneName: "Mai Khao", appliedTransferPrice: 1600 } },
+      } as OperationalBookingRecord;
+      const privateTransferBooking = {
+        ...MOCK_BOOKING_1,
+        id: "bkg-private-transfer",
+        metadata: { transferSnapshot: { transferMode: "PRIVATE_TRANSFER", pickupZoneName: "Marina", appliedTransferPrice: 1900 } },
+      } as OperationalBookingRecord;
+      const legacyEmptyBooking = {
+        ...MOCK_BOOKING_1,
+        id: "bkg-legacy-empty",
+        pickupLocation: null,
+        pickupSurcharge: 0,
+        metadata: {},
+      } as unknown as OperationalBookingRecord;
+
+      render(
+        <BookingsTable
+          bookings={[
+            noTransferBooking,
+            freeTransferBooking,
+            paidTransferBooking,
+            privateTransferBooking,
+            legacyEmptyBooking,
+          ]}
+          onViewDetails={mockViewDetails}
+          onAssignStaff={mockAssignStaff}
+          onUpdateFulfillment={mockUpdateFulfillment}
+        />
+      );
+
+      const badge = screen.getByTestId("admin-booking-no-transfer-bkg-no-transfer");
+      expect(badge).toHaveTextContent("No Transfer Required");
+      expect(badge.className).toContain("bg-amber-50");
+      expect(badge.className).toContain("text-amber-800");
+
+      expect(screen.queryByTestId("admin-booking-no-transfer-bkg-free-transfer")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("admin-booking-no-transfer-bkg-paid-transfer")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("admin-booking-no-transfer-bkg-private-transfer")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("admin-booking-no-transfer-bkg-legacy-empty")).not.toBeInTheDocument();
+    });
+  });
 });

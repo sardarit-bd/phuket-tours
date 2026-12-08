@@ -19,6 +19,7 @@ import {
   BookingSourceBadge,
 } from "./booking-status-badges";
 import { BookingActionsMenu } from "./booking-actions-menu";
+import { isNoTransferBooking, NoTransferRequiredBadge } from "@/components/TransferSnapshotCard";
 
 export interface BookingsTableProps {
   bookings: OperationalBookingRecord[];
@@ -285,12 +286,19 @@ export function BookingsTable({
                     >
                       {booking.service?.name || "Unknown Service"}
                     </p>
-                    {booking.service?.type && (
-                      <span className="inline-flex items-center gap-1 text-[10px] uppercase font-semibold tracking-wider text-[#176779] bg-[#E8F8F5] px-1.5 py-0.2 rounded mt-0.5 shrink-0">
-                        <Compass className="h-2.5 w-2.5 shrink-0" />
-                        <span className="truncate">{booking.service.type}</span>
-                      </span>
-                    )}
+                    <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                      {booking.service?.type && (
+                        <span className="inline-flex items-center gap-1 text-[10px] uppercase font-semibold tracking-wider text-[#176779] bg-[#E8F8F5] px-1.5 py-0.2 rounded shrink-0">
+                          <Compass className="h-2.5 w-2.5 shrink-0" />
+                          <span className="truncate">{booking.service.type}</span>
+                        </span>
+                      )}
+                      {isNoTransferBooking((booking as { metadata?: unknown }).metadata) && (
+                        <NoTransferRequiredBadge
+                          data-testid={`admin-booking-no-transfer-${booking.id}`}
+                        />
+                      )}
+                    </div>
                   </div>
                 </td>
 

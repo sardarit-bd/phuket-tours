@@ -152,13 +152,19 @@ export function CreatableSelect({
   const totalItemsCount = filteredOptions.length + (showCreateOption ? 1 : 0);
   const createOptionIndex = showCreateOption ? filteredOptions.length : -1;
 
-  // Auto-detect opening direction based on available space
+  // Auto-detect opening direction based on available space below sticky header
   const updateDirection = React.useCallback(() => {
     if (triggerRef.current && typeof window !== "undefined") {
+      const SAFE_TOP_OFFSET = 88;
       const rect = triggerRef.current.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - rect.bottom;
+      const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - 8);
+      const spaceAbove = Math.max(0, rect.top - SAFE_TOP_OFFSET);
       const estimatedMenuHeight = Math.min(totalItemsCount * 40 + 70, 280);
-      setOpenUpwards(spaceBelow < estimatedMenuHeight && rect.top > spaceBelow);
+      setOpenUpwards(
+        spaceBelow < estimatedMenuHeight &&
+          spaceAbove >= Math.min(estimatedMenuHeight, 140) &&
+          spaceAbove > spaceBelow
+      );
     }
   }, [totalItemsCount]);
 
@@ -201,15 +207,19 @@ export function CreatableSelect({
     };
   }, [isOpen]);
 
-  // Handle window resize/scroll
+  // Handle window resize/external scroll (ignore internal menu list scroll)
   React.useEffect(() => {
     if (!isOpen) return;
-    const handleEvents = () => updateDirection();
-    window.addEventListener("resize", handleEvents);
-    window.addEventListener("scroll", handleEvents, true);
+    const handleResize = () => updateDirection();
+    const handleScroll = (e: Event) => {
+      if (e.target instanceof Node && menuRef.current?.contains(e.target)) return;
+      updateDirection();
+    };
+    window.addEventListener("resize", handleResize);
+    window.addEventListener("scroll", handleScroll, true);
     return () => {
-      window.removeEventListener("resize", handleEvents);
-      window.removeEventListener("scroll", handleEvents, true);
+      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("scroll", handleScroll, true);
     };
   }, [isOpen, updateDirection]);
 
@@ -385,7 +395,7 @@ export function CreatableSelect({
       {isOpen && (
         <div
           className={cn(
-            "absolute z-50 min-w-full w-full max-w-sm rounded-xl border border-[#E5EAED] bg-white p-2 shadow-lg shadow-slate-900/10 focus:outline-none",
+            "absolute z-40 min-w-full w-full max-w-sm rounded-xl border border-[#E5EAED] bg-white p-2 shadow-lg shadow-slate-900/10 focus:outline-none",
             openUpwards ? "bottom-full mb-1.5" : "top-full mt-1.5",
             align === "right" ? "right-0" : "left-0",
             menuClassName
@@ -429,7 +439,7 @@ export function CreatableSelect({
             role="listbox"
             tabIndex={-1}
             aria-labelledby={ariaLabelledBy || id}
-            className="max-h-52 overflow-y-auto space-y-0.5 scrollbar-thin"
+            className="max-h-52 overflow-y-auto overscroll-contain space-y-0.5 scrollbar-thin"
           >
             {filteredOptions.length === 0 && !showCreateOption ? (
               <li className="px-3 py-3 text-center text-xs text-[#74818A]">

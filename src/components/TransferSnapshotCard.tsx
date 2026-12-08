@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MapPin, Navigation, ExternalLink, Clock, Car } from "lucide-react";
+import { MapPin, Navigation, Clock, Car } from "lucide-react";
 
 export interface TransferMeetingPointSnapshot {
   name?: string | null;
@@ -49,9 +49,37 @@ export function extractLastTransferAmendment(
   return raw as TransferAmendmentRecord;
 }
 
+/**
+ * Authoritative check for persisted NO_TRANSFER bookings.
+ * Strictly reads booking.metadata.transferSnapshot.transferMode === "NO_TRANSFER"
+ * and never infers from missing pickup location or zero transfer price.
+ */
+export function isNoTransferBooking(metadata: unknown): boolean {
+  const snap = extractBookingTransferSnapshot(metadata);
+  return snap?.transferMode === "NO_TRANSFER";
+}
+
+export function NoTransferRequiredBadge({
+  className = "",
+  "data-testid": testId,
+}: {
+  className?: string;
+  "data-testid"?: string;
+}) {
+  return (
+    <span
+      data-testid={testId}
+      className={`inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 whitespace-nowrap shrink-0 ${className}`.trim()}
+    >
+      <Navigation className="h-2.5 w-2.5 shrink-0 text-amber-700" aria-hidden="true" />
+      <span>No Transfer Required</span>
+    </span>
+  );
+}
+
 function summarizeTransferMode(snap: BookingTransferSnapshotData | null | undefined): string {
   if (!snap) return "None";
-  if (snap.transferMode === "NO_TRANSFER") return "No Transfer Needed";
+  if (snap.transferMode === "NO_TRANSFER") return "No Transfer Required";
   const label =
     snap.transferMode === "PRIVATE_TRANSFER" ? "Private Transfer" : "Hotel Pickup";
   const area = snap.pickupZoneName ? ` — ${snap.pickupZoneName}` : "";
@@ -77,65 +105,22 @@ export function TransferSnapshotCard({
   const appliedPrice = Number(snapshot.appliedTransferPrice ?? 0);
 
   if (mode === "NO_TRANSFER") {
-    const mp = snapshot.meetingPoint;
-    const hasCoords = mp?.latitude != null && mp?.longitude != null;
-    const safeUrl =
-      mp?.googleMapsUrl && /^https?:\/\//i.test(mp.googleMapsUrl.trim())
-        ? mp.googleMapsUrl.trim()
-        : null;
-
     return (
       <div
         data-testid="transfer-snapshot-no-transfer"
-        className={`rounded-xl border border-[#176779]/25 bg-[#F4FBFC] ${
+        className={`rounded-xl border border-amber-200 bg-amber-50/70 ${
           compact ? "p-3" : "p-4"
         } space-y-2 text-xs text-[#18282A]`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 font-bold text-[#176779]">
-            <Navigation className="h-3.5 w-3.5" />
-            <span>No Transfer Needed (Own Transportation)</span>
+          <span className="inline-flex items-center gap-1.5 font-bold text-amber-900">
+            <Navigation className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+            <span>No Transfer Required — Customer arranging own transportation</span>
           </span>
-          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+          <span className="rounded-full border border-amber-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-amber-800">
             Transfer: {currency} 0
           </span>
         </div>
-
-        {mp && (
-          <div className="space-y-1.5 border-t border-[#D7EAEE] pt-2">
-            {mp.name && (
-              <p>
-                <span className="font-semibold text-[#526069]">Meeting Point: </span>
-                <span className="font-semibold text-[#18282A]">{mp.name}</span>
-              </p>
-            )}
-            {mp.address && (
-              <p>
-                <span className="font-semibold text-[#526069]">Address: </span>
-                <span>{mp.address}</span>
-              </p>
-            )}
-            {hasCoords && (
-              <p className="font-mono text-[11px] text-[#526069]">
-                GPS: {mp.latitude}, {mp.longitude}
-              </p>
-            )}
-            {safeUrl && (
-              <div className="pt-1">
-                <a
-                  href={safeUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-testid="meeting-point-maps-link"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#176779] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#125261]"
-                >
-                  <ExternalLink className="h-3 w-3" />
-                  <span>Open Meeting Point in Google Maps</span>
-                </a>
-              </div>
-            )}
-          </div>
-        )}
 
         {lastAmendment && (
           <div

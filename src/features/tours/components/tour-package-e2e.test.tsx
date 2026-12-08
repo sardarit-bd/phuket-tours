@@ -155,7 +155,7 @@ describe("TOUR_PACKAGE Public Details, Checkout, Snapshot & Isolation", () => {
     expect(onPrivateChange).toHaveBeenCalledWith(true);
 
     fireEvent.click(screen.getByText(/Select pickup location/i));
-    fireEvent.click(screen.getByText(/Patong \(07:30 - 07:45\)/i));
+    fireEvent.click(screen.getByText(/Patong · 07:30 - 07:45/i));
     expect(onSelectPickup).toHaveBeenCalledWith("Patong", "07:30 - 07:45");
 
     // Hide language guide when not configured

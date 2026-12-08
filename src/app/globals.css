@@ -31,16 +31,18 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  --font-sans: var(--font-google-sans-flex), sans-serif;
-  --font-heading: var(--font-google-sans-flex), sans-serif;
-  --font-outfit: var(--font-google-sans-flex), sans-serif;
+  --font-sans: var(--font-roboto), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-heading: var(--font-roboto), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-outfit: var(--font-roboto), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: var(--font-roboto), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: var(--font-roboto), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
   --radius-card: var(--radius-card);
   --radius-button: var(--radius-button);
 }
 
 @utility font-outfit {
-  font-family: var(--font-google-sans-flex), sans-serif;
+  font-family: var(--font-family-primary);
 }
 
 @utility scrollbar-none {
@@ -117,9 +119,34 @@
   --radius-button: 999px;
   --radius: 0.75rem;
 
-  /* Centralized Typography Letter-Spacing System */
-  --tracking-default: 1px;
-  --tracking-prose: 0.4px;
+  /* Centralized Typography Design Tokens (Google Font: Roboto) */
+  --font-family-primary: var(--font-roboto), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Responsive Typography Scale */
+  --text-display: clamp(2rem, 1.5rem + 1.8vw, 2.5rem);
+  --text-h1: clamp(1.625rem, 1.35rem + 0.9vw, 2rem);
+  --text-h2: clamp(1.375rem, 1.2rem + 0.6vw, 1.625rem);
+  --text-h3: clamp(1.1875rem, 1.08rem + 0.4vw, 1.375rem);
+  --text-h4: clamp(1.0625rem, 1rem + 0.2vw, 1.125rem);
+  --text-body-lg: 1rem;
+  --text-body: 0.875rem;
+  --text-small: 0.75rem;
+  --text-label: 0.8125rem;
+  --text-button: 0.875rem;
+
+  /* Professional Letter-Spacing Tokens */
+  --tracking-display: -0.02em;
+  --tracking-heading: -0.015em;
+  --tracking-body: 0em;
+  --tracking-small: 0.01em;
+  --tracking-uppercase: 0.04em;
+  --tracking-button: 0.01em;
+
+  /* Line-Height Tokens */
+  --leading-display: 1.2;
+  --leading-heading: 1.3;
+  --leading-body: 1.6;
+  --leading-ui: 1.4;
 }
 
 .dark {
@@ -156,23 +183,36 @@
   }
   html,
   body {
-    font-family: var(--font-google-sans-flex), sans-serif;
+    font-family: var(--font-family-primary);
   }
   body {
     @apply bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary;
     font-feature-settings: "rlig" 1, "calt" 1;
-    letter-spacing: var(--tracking-default);
+    letter-spacing: var(--tracking-body);
+    line-height: var(--leading-body);
   }
-  h1, h2, h3, h4, h5, h6 {
-    @apply font-semibold text-foreground;
-    font-family: var(--font-google-sans-flex), sans-serif;
-    letter-spacing: var(--tracking-default);
+  h1 {
+    @apply font-bold text-foreground;
+    font-family: var(--font-family-primary);
+    letter-spacing: var(--tracking-display);
+    line-height: var(--leading-display);
   }
-  a, button, input, select, textarea, label, nav, footer {
-    font-family: inherit;
-    letter-spacing: var(--tracking-default);
+  h2, h3, h4, h5, h6 {
+    @apply font-bold text-foreground;
+    font-family: var(--font-family-primary);
+    letter-spacing: var(--tracking-heading);
+    line-height: var(--leading-heading);
   }
   p, li {
-    letter-spacing: var(--tracking-prose);
+    letter-spacing: var(--tracking-body);
+    line-height: var(--leading-body);
+  }
+  button, [role="button"] {
+    font-family: inherit;
+    letter-spacing: var(--tracking-button);
+    line-height: var(--leading-ui);
+  }
+  a, input, select, textarea, label, nav, footer, table, th, td {
+    font-family: inherit;
   }
 }

@@ -22,6 +22,7 @@ import {
 } from "../../api/admin-api";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
+import { isNoTransferBooking, NoTransferRequiredBadge } from "@/components/TransferSnapshotCard";
 import { formatErrorMessage } from "@/features/auth/utils/error-mapper";
 import { Dialog } from "@/components/ui/dialog";
 import { CustomSelect, type SelectOption } from "@/components/ui/custom-select";
@@ -288,6 +289,12 @@ export function AdminPendingReservationsTab() {
                       {/* Service / Tour */}
                       <td className="py-3 px-4">
                         <div className="font-medium text-[#18282A] line-clamp-1">{booking.service.name}</div>
+                        {isNoTransferBooking((booking as { metadata?: unknown }).metadata) && (
+                          <NoTransferRequiredBadge
+                            className="mt-1"
+                            data-testid={`pending-booking-no-transfer-${booking.id}`}
+                          />
+                        )}
                         <div className="text-[10px] text-[#74818A]">
                           {booking.availability?.date
                             ? `Date: ${new Date(booking.availability.date).toLocaleDateString()}`
