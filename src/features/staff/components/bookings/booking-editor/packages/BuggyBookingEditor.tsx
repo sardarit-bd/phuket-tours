@@ -22,7 +22,7 @@ export function BuggyBookingEditor({
   return (
     <div data-testid="buggy-booking-editor" className="space-y-3 border-t border-[#E5EAED] pt-4">
       <div className="text-xs font-bold text-[#18282A] uppercase tracking-wider">
-        Buggy Option &amp; Configuration
+        Buggy Model &amp; Package
       </div>
       {packages.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
