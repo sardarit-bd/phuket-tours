@@ -417,5 +417,122 @@ describe("TourCard component", () => {
       expect(screen.queryByTestId("tour-card-jetski-options-badge")).not.toBeInTheDocument();
       expect(screen.queryByTestId("tour-card-atv-driver-meta")).not.toBeInTheDocument();
     });
+
+    it("omits the separate clock icon and static duration label on ATV cards while keeping pricing and duration options indicator", () => {
+      const atvTour: Tour = {
+        ...curatedTour,
+        id: "atv-no-clock",
+        title: "Phuket ATV Adventure",
+        duration: "1 Hour",
+        durationCategory: "half-day",
+        editorType: "ATV",
+        price: { amount: 1200, currency: "THB", hasPrice: true },
+        packages: [
+          {
+            id: "legacy-atv-pkg",
+            name: "ATV",
+            durationMinutes: 60,
+            minPax: 1,
+            maxCapacity: 2,
+            sellingPrice: 1200,
+            currency: "THB",
+            isActive: true,
+            sortOrder: 0,
+          },
+        ],
+        metadata: {
+          editorType: "ATV",
+          atvPricingConfig: {
+            durationOptions: [
+              { id: "d-30", durationValue: 30, durationUnit: "MINUTES", label: "30 Minutes", driverPrice: 1200, passengerPrice: 900, isActive: true },
+              { id: "d-60", durationValue: 60, durationUnit: "MINUTES", label: "60 Minutes", driverPrice: 1800, passengerPrice: 1300, isActive: true },
+              { id: "d-90", durationValue: 1.5, durationUnit: "HOURS", label: "1.5 Hours", driverPrice: 2200, passengerPrice: 1600, isActive: true },
+              { id: "d-120", durationValue: 2, durationUnit: "HOURS", label: "2 Hours", driverPrice: 2500, passengerPrice: 2200, isActive: true },
+            ],
+          },
+        },
+      };
+
+      const { container } = render(<TourCard tour={atvTour} />);
+
+      expect(screen.queryByText("1 Hour")).not.toBeInTheDocument();
+      expect(screen.queryByText("30 Min – 2 Hours")).not.toBeInTheDocument();
+      expect(container.querySelector(".lucide-clock")).not.toBeInTheDocument();
+      expect(screen.getByText("Phuket ATV Adventure")).toBeInTheDocument();
+      expect(screen.getByText(/THB\s*1,200/)).toBeInTheDocument();
+      expect(screen.getByTestId("tour-card-atv-driver-meta")).toHaveTextContent("Driver · 30 Minutes");
+      expect(screen.getByTestId("tour-card-atv-passenger-meta")).toHaveTextContent(/Passenger from THB\s*900/);
+      expect(screen.getByTestId("tour-card-atv-durations-badge")).toHaveTextContent("4 duration options available");
+    });
+
+    it("displays authoritative Step 3 Buggy option pricing without 'Free' fallback or legacy passenger override", () => {
+      const buggyTour: Tour = {
+        ...curatedTour,
+        id: "buggy-opt-card",
+        title: "Phuket Jungle Buggy",
+        duration: "",
+        editorType: "BUGGY",
+        price: { amount: 0, currency: "THB", hasPrice: true },
+        packages: [
+          {
+            id: "b-1",
+            name: "Test",
+            boatSize: "600cc",
+            durationMinutes: 60,
+            minPax: 1,
+            maxCapacity: 2,
+            sellingPrice: 1500,
+            currency: "THB",
+            isActive: true,
+            sortOrder: 0,
+          },
+          {
+            id: "b-2",
+            name: "2 Hour Adventure",
+            boatSize: "600cc",
+            durationMinutes: 120,
+            minPax: 1,
+            maxCapacity: 2,
+            sellingPrice: 2500,
+            currency: "THB",
+            isActive: true,
+            sortOrder: 1,
+          },
+          {
+            id: "b-3-inactive",
+            name: "Inactive Option",
+            durationMinutes: 30,
+            minPax: 1,
+            maxCapacity: 4,
+            sellingPrice: 900,
+            currency: "THB",
+            isActive: false,
+            sortOrder: 2,
+          },
+        ],
+        metadata: {
+          editorType: "BUGGY",
+          buggyPricingConfig: {
+            riderPrice: 1497,
+            adultPassengerPrice: 300,
+            childPassengerPrice: 0,
+          },
+        },
+      };
+
+      render(<TourCard tour={buggyTour} />);
+
+      expect(screen.queryByText("Free")).not.toBeInTheDocument();
+      expect(screen.getByText(/THB\s*1,500/)).toBeInTheDocument();
+      expect(screen.queryByText(/900/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/1,497/)).not.toBeInTheDocument();
+      expect(screen.getByText(/1 Hour/)).toBeInTheDocument();
+      expect(screen.getByTestId("tour-card-buggy-unit-meta")).toHaveTextContent(
+        "Per Buggy · Up to 2 Guests"
+      );
+      expect(screen.getByTestId("tour-card-buggy-options-badge")).toHaveTextContent(
+        "2 Buggy options available"
+      );
+    });
   });
 });

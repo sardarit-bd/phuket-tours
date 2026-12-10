@@ -1,11 +1,12 @@
 "use client";
 
 import * as React from "react";
-import type { BookingPackageOption, BuggyEditorState } from "../types";
+import type { AtvDurationOptionItem, BookingPackageOption, BuggyEditorState } from "../types";
 
 export interface BuggyBookingEditorProps {
   state: BuggyEditorState;
   packages: BookingPackageOption[];
+  durationOptions?: AtvDurationOptionItem[];
   currency: string;
   onChange: (patch: Partial<Omit<BuggyEditorState, "type">>) => void;
 }
@@ -16,10 +17,12 @@ export function BuggyBookingEditor({
   currency,
   onChange,
 }: BuggyBookingEditorProps) {
+  const selectedPkg = packages.find((p) => p.id === state.packageId) ?? packages[0];
+  const maxPerBuggy = Math.max(1, Number(selectedPkg?.maxCapacity ?? 2));
   return (
     <div data-testid="buggy-booking-editor" className="space-y-3 border-t border-[#E5EAED] pt-4">
       <div className="text-xs font-bold text-[#18282A] uppercase tracking-wider">
-        Buggy Model &amp; Package
+        Buggy Option &amp; Configuration
       </div>
       {packages.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -60,7 +63,7 @@ export function BuggyBookingEditor({
           <input
             type="number"
             min={0}
-            max={state.buggyQuantity * 2}
+            max={state.buggyQuantity * maxPerBuggy}
             data-testid="buggy-editor-riders"
             value={state.riderQuantity}
             onChange={(e) => onChange({ riderQuantity: Math.max(0, Number(e.target.value) || 0) })}

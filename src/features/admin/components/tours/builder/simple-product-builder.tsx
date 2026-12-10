@@ -1291,17 +1291,38 @@ export function SimpleProductBuilder({
                           : {}),
                       });
                     }}
-                    onChangeBuggyPricing={(patch) =>
+                    onChangeBuggyPricing={(patch) => {
+                      const nextBuggy = {
+                        riderPrice: 0,
+                        adultPassengerPrice: 0,
+                        childPassengerPrice: 0,
+                        ...(draft.buggyPricingConfig ?? {}),
+                        ...patch,
+                      };
+                      const activeDriverPrices = (nextBuggy.durationOptions || [])
+                        .filter((o) => o.isActive)
+                        .map((o) => Number(o.driverPrice))
+                        .filter((p) => Number.isFinite(p) && p > 0);
+                      const fallbackLegacyPrice =
+                        activeDriverPrices.length === 0 && Number(nextBuggy.riderPrice) > 0
+                          ? Number(nextBuggy.riderPrice)
+                          : null;
+                      const syncedBasePrice =
+                        activeDriverPrices.length > 0
+                          ? Math.min(...activeDriverPrices)
+                          : fallbackLegacyPrice;
                       updateDraft({
-                        buggyPricingConfig: {
-                          riderPrice: 0,
-                          adultPassengerPrice: 0,
-                          childPassengerPrice: 0,
-                          ...(draft.buggyPricingConfig ?? {}),
-                          ...patch,
-                        },
-                      })
-                    }
+                        buggyPricingConfig: nextBuggy,
+                        ...(syncedBasePrice !== null
+                          ? {
+                              pricing: {
+                                ...draft.pricing,
+                                basePrice: syncedBasePrice,
+                              },
+                            }
+                          : {}),
+                      });
+                    }}
                     onChangeSireyConfig={(sireyElephantsConfig) =>
                       updateDraft({ sireyElephantsConfig })
                     }

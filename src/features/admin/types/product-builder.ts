@@ -138,10 +138,22 @@ export interface AtvPricingConfig {
   durationOptions?: AtvDurationOption[];
 }
 
+export interface BuggyDurationOption {
+  id: string;
+  durationValue: number;
+  durationUnit: "MINUTES" | "HOURS";
+  label?: string;
+  driverPrice: number;
+  passengerPrice: number;
+  routeDescription?: string;
+  isActive: boolean;
+}
+
 export interface BuggyPricingConfig {
   riderPrice: number;
   adultPassengerPrice: number;
   childPassengerPrice: number;
+  durationOptions?: BuggyDurationOption[];
 }
 
 export interface AtvPickupSessionItem {

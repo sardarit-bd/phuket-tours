@@ -61,6 +61,7 @@ export function TourCard({
 
   const canonicalType = React.useMemo(() => resolveCanonicalTourType(tour), [tour]);
   const isJetskiCard = canonicalType === "JETSKI";
+  const isBuggyCard = canonicalType === "BUGGY";
 
   // ATV-only duration pricing metadata (strictly excluded from Jet Ski cards)
   const activeAtvDurations = React.useMemo(() => {
@@ -121,6 +122,35 @@ export function TourCard({
     return prices.length > 0 ? Math.min(...prices) : null;
   }, [isAtvCard, activeAtvDurations]);
 
+  // Buggy-only authoritative Step 3 option pricing (strictly isolated to BUGGY cards)
+  const activeBuggyPackages = React.useMemo(() => {
+    if (!isBuggyCard || !Array.isArray(tour.packages)) return [];
+    return tour.packages.filter(
+      (pkg) => pkg && pkg.isActive !== false && Number.isFinite(Number(pkg.sellingPrice)) && Number(pkg.sellingPrice) > 0
+    );
+  }, [isBuggyCard, tour.packages]);
+
+  const lowestBuggyOptionPrice = React.useMemo(() => {
+    if (activeBuggyPackages.length === 0) return null;
+    return Math.min(...activeBuggyPackages.map((p) => Number(p.sellingPrice)));
+  }, [activeBuggyPackages]);
+
+  const maxBuggyGuests = React.useMemo(() => {
+    if (!isBuggyCard) return null;
+    const caps = activeBuggyPackages
+      .map((p) => Number(p.maxCapacity))
+      .filter((c) => Number.isFinite(c) && c > 0);
+    return caps.length > 0 ? Math.max(...caps) : null;
+  }, [isBuggyCard, activeBuggyPackages]);
+
+  const buggyCurrency = React.useMemo(() => {
+    if (!isBuggyCard) return tour.price.currency;
+    return activeBuggyPackages.find((p) => p.currency)?.currency || tour.price.currency || "THB";
+  }, [isBuggyCard, activeBuggyPackages, tour.price.currency]);
+
+  const hasConfiguredBuggyPackages =
+    isBuggyCard && Array.isArray(tour.packages) && tour.packages.length > 0;
+
   // Jet Ski-only model pricing, rider capacity, and active option count
   const activeJetskiModels = React.useMemo(() => {
     if (!isJetskiCard || !Array.isArray(tour.packages)) return [];
@@ -168,10 +198,16 @@ export function TourCard({
       (hasConfiguredJetskiModels ||
         tour.price.hasPrice === false ||
         !(Number(tour.price.amount) > 0))
-    : lowestAtvDriverPrice === null && tour.price.hasPrice === false;
+    : isBuggyCard
+      ? lowestBuggyOptionPrice === null &&
+        (hasConfiguredBuggyPackages ||
+          tour.price.hasPrice === false ||
+          !(Number(tour.price.amount) > 0))
+      : lowestAtvDriverPrice === null && tour.price.hasPrice === false;
 
   const hasDiscount =
     !isJetskiCard &&
+    !isBuggyCard &&
     !isPriceUnavailable &&
     tour.price.hasPrice !== false &&
     tour.price.originalAmount !== undefined &&
@@ -180,17 +216,21 @@ export function TourCard({
 
   const effectiveAmount = isJetskiCard
     ? (lowestJetskiModelPrice ?? tour.price.amount)
-    : (lowestAtvDriverPrice ?? tour.price.amount);
+    : isBuggyCard
+      ? (lowestBuggyOptionPrice ?? tour.price.amount)
+      : (lowestAtvDriverPrice ?? tour.price.amount);
 
   const priceDisplay = isPriceUnavailable
     ? "Price unavailable"
     : isJetskiCard
       ? formatCurrencyAmount(effectiveAmount, jetskiCurrency)
-      : lowestAtvDriverPrice !== null
-        ? formatCurrencyAmount(lowestAtvDriverPrice)
-        : effectiveAmount === 0
-          ? "Free"
-          : formatCurrencyAmount(effectiveAmount);
+      : isBuggyCard
+        ? formatCurrencyAmount(effectiveAmount, buggyCurrency)
+        : lowestAtvDriverPrice !== null
+          ? formatCurrencyAmount(lowestAtvDriverPrice)
+          : effectiveAmount === 0
+            ? "Free"
+            : formatCurrencyAmount(effectiveAmount);
 
   const originalPriceDisplay = hasDiscount
     ? formatCurrencyAmount(tour.price.originalAmount!)
@@ -259,9 +299,9 @@ export function TourCard({
       {/* Main Body */}
       <div className="flex flex-1 flex-col justify-between p-4">
         <div>
-          {/* Metadata Row: Duration & Destination (only render non-empty values) */}
+          {/* Metadata Row: Duration & Destination (only render non-empty values; omit separate duration on ATV cards) */}
           {(() => {
-            const durationLabel = resolveTourDuration(tour);
+            const durationLabel = isAtvCard ? "" : resolveTourDuration(tour);
             const destinationLabel = (tour.destination || "").trim();
             if (!durationLabel && !destinationLabel) return null;
             return (
@@ -346,6 +386,29 @@ export function TourCard({
                     className="inline-flex w-fit items-center rounded-full bg-[#E8F6F8] px-2 py-0.5 text-[10px] font-semibold text-[#176779]"
                   >
                     {activeAtvDurations.length} duration options available
+                  </span>
+                )}
+                {isBuggyCard && (
+                  <span
+                    data-testid="tour-card-buggy-unit-meta"
+                    className="block text-[11px] font-medium text-[#484848] break-words"
+                  >
+                    {maxBuggyGuests !== null
+                      ? `Per Buggy · Up to ${maxBuggyGuests} ${
+                          maxBuggyGuests === 1 ? "Guest" : "Guests"
+                        }`
+                      : "Per Buggy"}
+                  </span>
+                )}
+                {isBuggyCard && activeBuggyPackages.length > 0 && (
+                  <span
+                    data-testid="tour-card-buggy-options-badge"
+                    className="inline-flex w-fit items-center rounded-full bg-[#E8F6F8] px-2 py-0.5 text-[10px] font-semibold text-[#176779]"
+                  >
+                    {activeBuggyPackages.length}{" "}
+                    {activeBuggyPackages.length === 1
+                      ? "Buggy option available"
+                      : "Buggy options available"}
                   </span>
                 )}
                 {isJetskiCard && (

@@ -145,7 +145,7 @@ export function JetskiModelsSection({
                     {pkg.name.trim() ||
                       (isTourPackage ? `Tour Option ${idx + 1}` : `Model Option ${idx + 1}`)}
                   </span>
-                  {pkg.id && !isJetski && (
+                  {pkg.id && !isJetski && !isBuggy && (
                     <span
                       data-testid={`option-id-badge-${idx}`}
                       className="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-mono text-[#74818A] shrink-0"
@@ -277,7 +277,7 @@ export function JetskiModelsSection({
                     value={pkg.durationMinutes ?? (isTourPackage ? 480 : 180)}
                     allowedUnits={isTourPackage || isJetski ? ["Hours", "Days"] : ["Minutes", "Hours"]}
                     defaultUnit={isTourPackage ? "Hours" : "Hours"}
-                    showPreviewBadge={!isJetski}
+                    showPreviewBadge={!isJetski && !isBuggy}
                     onChange={({ minutes }) => handleUpdate(idx, { durationMinutes: minutes })}
                   />
                 </div>

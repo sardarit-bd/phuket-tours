@@ -76,6 +76,7 @@ export function BookingEditorRouter({
         <BuggyBookingEditor
           state={state}
           packages={packages}
+          durationOptions={atvDurationOptions}
           currency={currency}
           onChange={(patch) => onChange({ ...state, ...patch })}
         />

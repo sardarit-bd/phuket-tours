@@ -62,6 +62,7 @@ export interface AtvEditorState {
 export interface BuggyEditorState {
   type: "BUGGY";
   packageId: string;
+  durationOptionId?: string;
   buggyQuantity: number;
   riderQuantity: number;
   adultPassengerQuantity: number;
