@@ -3466,8 +3466,8 @@ function CheckoutContent() {
               </div>
             )}
 
-            {/* Hotel Pickup Information for Standard / General Tours without configured pickup zones */}
-            {!noTransferNeeded && !(tour?.pickupZones && tour.pickupZones.length > 0) && (
+            {/* Hotel Pickup Information for Standard / General Tours without Departure Session & Hotel Transfer pickup section */}
+            {!noTransferNeeded && !(pickupZoneOptions.length > 0 && !isTourPackageDynamicCheckout) && (
               <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs" data-testid="standard-hotel-pickup-card">
                 <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
                   <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
