@@ -262,18 +262,53 @@ function CheckoutContent() {
   );
   const isBuggyTour = Boolean(!isGeneralTour && isPackageTour && (editorType === "BUGGY" || /\bbuggy\b/i.test(tour?.title || "")));
   const buggyPricingConfig = (
-    (tour as { metadata?: { buggyPricingConfig?: { riderPrice?: number; adultPassengerPrice?: number; childPassengerPrice?: number } } } | undefined)?.metadata?.buggyPricingConfig ?? null
+    (tour as {
+      metadata?: {
+        buggyPricingConfig?: {
+          riderPrice?: number;
+          adultPassengerPrice?: number;
+          childPassengerPrice?: number;
+          durationOptions?: Array<{
+            id: string;
+            durationValue: number;
+            durationUnit: "MINUTES" | "HOURS";
+            label?: string;
+            driverPrice: number;
+            passengerPrice: number;
+            routeDescription?: string;
+            isActive: boolean;
+          }>;
+        };
+      };
+    } | undefined)?.metadata?.buggyPricingConfig ?? null
+  );
+  const activeBuggyDurations = (buggyPricingConfig?.durationOptions || []).filter((o) => o.isActive);
+  const [selectedBuggyDurationId, setSelectedBuggyDurationId] = useState<string>(
+    () => searchParams.get("durationOptionId") || ""
+  );
+  const selectedBuggyDuration =
+    activeBuggyDurations.find((o) => o.id === selectedBuggyDurationId) ||
+    activeBuggyDurations[0] ||
+    null;
+  const hasActivePricedBuggyPackages = Boolean(
+    isBuggyTour &&
+      Array.isArray(tour?.packages) &&
+      tour.packages.some(
+        (p) => p && p.isActive !== false && Number.isFinite(Number(p.sellingPrice)) && Number(p.sellingPrice) > 0
+      )
   );
   const isBuggyWithPricing = Boolean(
     isBuggyTour &&
+      !hasActivePricedBuggyPackages &&
       buggyPricingConfig &&
-      ((buggyPricingConfig.riderPrice ?? 0) > 0 ||
+      (activeBuggyDurations.length > 0 ||
+        (buggyPricingConfig.riderPrice ?? 0) > 0 ||
         (buggyPricingConfig.adultPassengerPrice ?? 0) > 0 ||
         (buggyPricingConfig.childPassengerPrice ?? 0) > 0)
   );
   const [buggyQuantity, setBuggyQuantity] = useState<number>(1);
-  const [buggyRiders, setBuggyRiders] = useState<number>(1);
-  const [buggyAdultPassengers, setBuggyAdultPassengers] = useState<number>(0);
+  const [buggyRiders, setBuggyRiders] = useState<number>(0);
+  const [buggyAdultPassengers, setBuggyAdultPassengers] = useState<number>(1);
   const [buggyChildPassengers, setBuggyChildPassengers] = useState<number>(0);
 
   const sireyElephantsConfig = (
@@ -768,11 +803,28 @@ function CheckoutContent() {
     if (isTourPackageDynamicCheckout && tourPackagePreview) {
       return tourPackagePreview.finalTotal;
     }
-    if (isBuggyWithPricing && buggyPricingConfig) {
+    if (hasActivePricedBuggyPackages && tour?.packages) {
       const activePkg =
-        tour?.packages?.find((p) => p.id === selectedPackageId) ||
-        tour?.packages?.find((p) => p.isActive) ||
-        tour?.packages?.[0];
+        tour.packages.find((p) => p.id === selectedPackageId && p.isActive !== false) ||
+        tour.packages.find((p) => p.isActive !== false && Number(p.sellingPrice) > 0);
+      const unitPrice = Number(activePkg?.sellingPrice ?? 0);
+      const rPrice = Math.max(0, Number(buggyPricingConfig?.riderPrice ?? 0) || 0);
+      const aPrice = Math.max(0, Number(buggyPricingConfig?.adultPassengerPrice ?? 0) || 0);
+      const cPrice = Math.max(0, Number(buggyPricingConfig?.childPassengerPrice ?? 0) || 0);
+      const buggyCombined =
+        buggyQuantity * unitPrice +
+        buggyRiders * rPrice +
+        buggyAdultPassengers * aPrice +
+        buggyChildPassengers * cPrice;
+      return Math.round((buggyCombined + pickupSurcharge) * 100) / 100;
+    }
+    if (isBuggyWithPricing && buggyPricingConfig) {
+      if (selectedBuggyDuration) {
+        const riderPrice = Number(selectedBuggyDuration.driverPrice ?? 0);
+        const passengerPrice = Number(selectedBuggyDuration.passengerPrice ?? 0);
+        const buggyTotal = buggyRiders * riderPrice + buggyAdultPassengers * passengerPrice;
+        return Math.round((buggyTotal + pickupSurcharge) * 100) / 100;
+      }
       const riderPrice = Number(buggyPricingConfig.riderPrice ?? 0);
       const adultPassengerPrice = Number(buggyPricingConfig.adultPassengerPrice ?? 0);
       const childPassengerPrice = Number(buggyPricingConfig.childPassengerPrice ?? 0);
@@ -1106,6 +1158,13 @@ function CheckoutContent() {
           infants,
           riders: isBuggyTour ? buggyRiders : undefined,
           passengers: isBuggyTour ? buggyAdultPassengers : undefined,
+          ...(isBuggyWithPricing && selectedBuggyDuration
+            ? {
+                durationOptionId: selectedBuggyDuration.id,
+                riderQuantity: buggyRiders,
+                passengerQuantity: buggyAdultPassengers,
+              }
+            : {}),
           proposedPrice: effectiveAgentPrice,
           notes: combinedNotes,
         }).unwrap();
@@ -1232,6 +1291,13 @@ function CheckoutContent() {
           infants,
           riders: isBuggyTour ? buggyRiders : undefined,
           passengers: isBuggyTour ? buggyAdultPassengers : undefined,
+          ...(isBuggyWithPricing && selectedBuggyDuration
+            ? {
+                durationOptionId: selectedBuggyDuration.id,
+                riderQuantity: buggyRiders,
+                passengerQuantity: buggyAdultPassengers,
+              }
+            : {}),
           notes: combinedNotes,
           referralCode,
         }).unwrap();
@@ -1332,6 +1398,13 @@ function CheckoutContent() {
           infants,
           riders: isBuggyTour ? buggyRiders : undefined,
           passengers: isBuggyTour ? buggyAdultPassengers : undefined,
+          ...(isBuggyWithPricing && selectedBuggyDuration
+            ? {
+                durationOptionId: selectedBuggyDuration.id,
+                riderQuantity: buggyRiders,
+                passengerQuantity: buggyAdultPassengers,
+              }
+            : {}),
           notes: combinedNotes,
           referralCode,
         }).unwrap();
@@ -2828,19 +2901,44 @@ function CheckoutContent() {
               );
             })()}
 
-            {/* Buggy Separate Pricing & Occupancy Checkout Card */}
-            {isBuggyWithPricing && buggyPricingConfig && (() => {
+            {/* Buggy Configuration & Occupants Checkout Card */}
+            {(hasActivePricedBuggyPackages || (isBuggyWithPricing && buggyPricingConfig)) && (() => {
               const activePkg =
-                tour?.packages?.find((p) => p.id === selectedPackageId) ||
-                tour?.packages?.find((p) => p.isActive) ||
+                tour?.packages?.find((p) => p.id === selectedPackageId && p.isActive !== false) ||
+                tour?.packages?.find((p) => p.isActive !== false && Number(p.sellingPrice) > 0) ||
                 tour?.packages?.[0];
               const maxPerBuggy = Math.max(1, Number(activePkg?.maxCapacity ?? 2));
+              const maxPassengersPerBuggy = Math.max(1, maxPerBuggy - 1);
+              const maxPassengers = buggyQuantity * maxPassengersPerBuggy;
               const maxOccupants = buggyQuantity * maxPerBuggy;
               const totalOccupants = buggyRiders + buggyAdultPassengers + buggyChildPassengers;
-              const riderPrice = Number(buggyPricingConfig.riderPrice ?? 0);
-              const adultPassengerPrice = Number(buggyPricingConfig.adultPassengerPrice ?? 0);
-              const childPassengerPrice = Number(buggyPricingConfig.childPassengerPrice ?? 0);
+              const buggyUnitPrice = Number(activePkg?.sellingPrice ?? 0);
+              const riderPrice = Math.max(
+                0,
+                Number(
+                  !hasActivePricedBuggyPackages && selectedBuggyDuration
+                    ? selectedBuggyDuration.driverPrice
+                    : (buggyPricingConfig?.riderPrice ?? 0)
+                ) || 0
+              );
+              const adultPassengerPrice = Math.max(
+                0,
+                Number(
+                  !hasActivePricedBuggyPackages && selectedBuggyDuration
+                    ? selectedBuggyDuration.passengerPrice
+                    : (buggyPricingConfig?.adultPassengerPrice ?? 0)
+                ) || 0
+              );
+              const childPassengerPrice = Math.max(
+                0,
+                Number(
+                  !hasActivePricedBuggyPackages && selectedBuggyDuration
+                    ? 0
+                    : (buggyPricingConfig?.childPassengerPrice ?? 0)
+                ) || 0
+              );
               const buggyTotal =
+                (hasActivePricedBuggyPackages ? buggyQuantity * buggyUnitPrice : 0) +
                 buggyRiders * riderPrice +
                 buggyAdultPassengers * adultPassengerPrice +
                 buggyChildPassengers * childPassengerPrice;
@@ -2857,7 +2955,7 @@ function CheckoutContent() {
                       </h2>
                       {activePkg && (
                         <p className="text-xs text-[#74818A] mt-0.5">
-                          {activePkg.name} • {formatDurationFromMinutes(activePkg.durationMinutes)} • Max {maxPerBuggy} per Buggy
+                          {activePkg.name} • Max {maxPerBuggy} per Buggy
                         </p>
                       )}
                     </div>
@@ -2866,11 +2964,64 @@ function CheckoutContent() {
                     </span>
                   </div>
 
+                  {!hasActivePricedBuggyPackages && activeBuggyDurations.length > 0 && (
+                    <div className="space-y-2" data-testid="buggy-checkout-duration-options">
+                      <label className="block text-xs font-semibold text-[#18282A]">
+                        Select Duration
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {activeBuggyDurations.map((opt) => {
+                          const isSelected = selectedBuggyDuration?.id === opt.id;
+                          const label =
+                            opt.label ||
+                            `${opt.durationValue} ${
+                              opt.durationUnit === "HOURS"
+                                ? opt.durationValue === 1
+                                  ? "Hour"
+                                  : "Hours"
+                                : "Minutes"
+                            }`;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              data-testid={`buggy-checkout-duration-${opt.id}`}
+                              aria-pressed={isSelected}
+                              onClick={() => setSelectedBuggyDurationId(opt.id)}
+                              className={`text-left rounded-xl border px-3 py-2.5 transition-all cursor-pointer ${
+                                isSelected
+                                  ? "border-[#176779] bg-[#F2F9FA] ring-1 ring-[#176779]/25"
+                                  : "border-[#E5EAED] bg-[#F8FAFB] hover:border-[#176779] hover:bg-white"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-bold text-[#18282A]">{label}</span>
+                                <span className="text-xs font-bold text-[#176779]">
+                                  {formatPrice(opt.driverPrice, currency)}
+                                </span>
+                              </div>
+                              <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-[#74818A]">
+                                <span className="truncate">
+                                  {opt.routeDescription || "Buggy Experience"}
+                                </span>
+                                <span className="shrink-0">
+                                  Pass: {formatPrice(opt.passengerPrice, currency)}
+                                </span>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {[
                       {
                         label: "Number of Buggies",
-                        sub: `Max ${maxPerBuggy} occupants per Buggy`,
+                        sub: hasActivePricedBuggyPackages
+                          ? `${formatPrice(buggyUnitPrice, currency)} / Buggy · Max ${maxPerBuggy} per Buggy`
+                          : `Max ${maxPerBuggy} occupants per Buggy`,
                         value: buggyQuantity,
                         min: 1,
                         max: 20,
@@ -2878,20 +3029,44 @@ function CheckoutContent() {
                         onChange: (next: number) => {
                           setBuggyQuantity(next);
                           setPackageQuantity(next);
+                          const nextMaxOcc = next * maxPerBuggy;
+                          const clampedRiders = Math.min(buggyRiders, next, nextMaxOcc);
+                          const remAfterRiders = Math.max(0, nextMaxOcc - clampedRiders);
+                          const clampedAdults = Math.min(buggyAdultPassengers, remAfterRiders);
+                          const remAfterAdults = Math.max(0, remAfterRiders - clampedAdults);
+                          const clampedChildren = Math.min(buggyChildPassengers, remAfterAdults);
+                          if (clampedRiders !== buggyRiders) setBuggyRiders(clampedRiders);
+                          if (clampedAdults !== buggyAdultPassengers) {
+                            setBuggyAdultPassengers(clampedAdults);
+                            setAdults(Math.max(1, clampedAdults));
+                          }
+                          if (clampedChildren !== buggyChildPassengers) {
+                            setBuggyChildPassengers(clampedChildren);
+                            setChildren(clampedChildren);
+                          }
                         },
                       },
                       {
                         label: "Number of Riders",
-                        sub: `${formatPrice(riderPrice, currency)} / Rider (optional — can be 0)`,
+                        sub:
+                          riderPrice > 0
+                            ? `${formatPrice(riderPrice, currency)} / Rider (max ${buggyQuantity})`
+                            : `Max ${buggyQuantity} Rider${buggyQuantity === 1 ? "" : "s"} (optional)`,
                         value: buggyRiders,
                         min: 0,
-                        max: Math.max(0, maxOccupants - buggyAdultPassengers - buggyChildPassengers),
+                        max: Math.min(
+                          buggyQuantity,
+                          Math.max(0, maxOccupants - buggyAdultPassengers - buggyChildPassengers)
+                        ),
                         testId: "buggy-riders",
                         onChange: setBuggyRiders,
                       },
                       {
                         label: "Number of Adult Passengers",
-                        sub: `${formatPrice(adultPassengerPrice, currency)} / Adult Passenger`,
+                        sub:
+                          adultPassengerPrice > 0
+                            ? `${formatPrice(adultPassengerPrice, currency)} / Adult Passenger`
+                            : `Max ${maxOccupants} total occupants`,
                         value: buggyAdultPassengers,
                         min: 0,
                         max: Math.max(0, maxOccupants - buggyRiders - buggyChildPassengers),
@@ -2903,7 +3078,10 @@ function CheckoutContent() {
                       },
                       {
                         label: "Number of Child Passengers",
-                        sub: `${formatPrice(childPassengerPrice, currency)} / Child Passenger`,
+                        sub:
+                          childPassengerPrice > 0
+                            ? `${formatPrice(childPassengerPrice, currency)} / Child Passenger`
+                            : `Max ${maxOccupants} total occupants`,
                         value: buggyChildPassengers,
                         min: 0,
                         max: Math.max(0, maxOccupants - buggyRiders - buggyAdultPassengers),
@@ -3129,9 +3307,25 @@ function CheckoutContent() {
                   {pickupZoneOptions.length > 0 && !isTourPackageDynamicCheckout && (
                     <div className="pt-2 border-t border-[#EEF2F3] space-y-4">
                       <div>
-                        <label className="block text-xs font-semibold text-[#18282A] mb-1.5">
-                          Hotel Pickup Area / Zone *
-                        </label>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <label className="block text-xs font-semibold text-[#18282A]">
+                            Hotel Pickup Area / Zone *
+                          </label>
+                          {(noTransferNeeded || selectedPickupZoneId) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setNoTransferNeeded(false);
+                                setSelectedPickupZoneId("");
+                                setIsPrivateTransfer(false);
+                              }}
+                              data-testid="clear-pickup-zone-btn"
+                              className="text-[11px] font-medium text-[#176779] underline underline-offset-2 hover:text-[#114F5D] cursor-pointer"
+                            >
+                              Clear selection
+                            </button>
+                          )}
+                        </div>
                         <CustomSelect<string>
                           value={noTransferNeeded ? NO_TRANSFER_DROPDOWN_VALUE : selectedPickupZoneId}
                           onChange={(val) => {
@@ -3272,8 +3466,8 @@ function CheckoutContent() {
               </div>
             )}
 
-            {/* Hotel Pickup Information for Standard / General Tours without configured pickup zones */}
-            {!noTransferNeeded && !(tour?.pickupZones && tour.pickupZones.length > 0) && (
+            {/* Hotel Pickup Information for Standard / General Tours without Departure Session & Hotel Transfer pickup section */}
+            {!noTransferNeeded && !(pickupZoneOptions.length > 0 && !isTourPackageDynamicCheckout) && (
               <div className="rounded-2xl border border-[#E5EAED] bg-white p-6 shadow-2xs" data-testid="standard-hotel-pickup-card">
                 <div className="flex items-center justify-between border-b border-[#EEF2F3] pb-3">
                   <h2 className="font-outfit text-base font-bold text-[#18282A] flex items-center gap-2">
@@ -3908,44 +4102,50 @@ function CheckoutContent() {
                       </div>
                     )}
                   </>
-                ) : isBuggyWithPricing && buggyPricingConfig ? (
+                ) : (hasActivePricedBuggyPackages || (isBuggyWithPricing && buggyPricingConfig)) ? (
                   <>
                     <div className="space-y-1.5" data-testid="buggy-price-breakdown">
                       <div className="flex items-center justify-between text-[#74818A]">
                         <span>
-                          {selectedPackage?.name || "Buggy Model"} ({buggyQuantity} {buggyQuantity > 1 ? "Buggies" : "Buggy"})
+                          {selectedPackage?.name || "Buggy Model"} ({buggyQuantity} {buggyQuantity > 1 ? "Buggies" : "Buggy"}
+                          {hasActivePricedBuggyPackages && selectedPackage
+                            ? ` × ${formatPrice(Number(selectedPackage.sellingPrice ?? 0), currency)}`
+                            : ""}
+                          )
                         </span>
                         <span className="font-medium text-[#18282A]">
-                          {buggyQuantity} unit{buggyQuantity > 1 ? "s" : ""}
+                          {hasActivePricedBuggyPackages && selectedPackage
+                            ? formatPrice(buggyQuantity * Number(selectedPackage.sellingPrice ?? 0), currency)
+                            : `${buggyQuantity} unit${buggyQuantity > 1 ? "s" : ""}`}
                         </span>
                       </div>
                       {buggyRiders > 0 && (
                         <div className="flex items-center justify-between text-[#74818A]">
                           <span>
-                            Riders ({buggyRiders} × {formatPrice(Number(buggyPricingConfig.riderPrice ?? 0), currency)})
+                            Riders ({buggyRiders} × {formatPrice(Number(buggyPricingConfig?.riderPrice ?? 0), currency)})
                           </span>
                           <span className="font-medium text-[#18282A]">
-                            {formatPrice(buggyRiders * Number(buggyPricingConfig.riderPrice ?? 0), currency)}
+                            {formatPrice(buggyRiders * Number(buggyPricingConfig?.riderPrice ?? 0), currency)}
                           </span>
                         </div>
                       )}
                       {buggyAdultPassengers > 0 && (
                         <div className="flex items-center justify-between text-[#74818A]">
                           <span>
-                            Adult Passengers ({buggyAdultPassengers} × {formatPrice(Number(buggyPricingConfig.adultPassengerPrice ?? 0), currency)})
+                            Adult Passengers ({buggyAdultPassengers} × {formatPrice(Number(buggyPricingConfig?.adultPassengerPrice ?? 0), currency)})
                           </span>
                           <span className="font-medium text-[#18282A]">
-                            {formatPrice(buggyAdultPassengers * Number(buggyPricingConfig.adultPassengerPrice ?? 0), currency)}
+                            {formatPrice(buggyAdultPassengers * Number(buggyPricingConfig?.adultPassengerPrice ?? 0), currency)}
                           </span>
                         </div>
                       )}
                       {buggyChildPassengers > 0 && (
                         <div className="flex items-center justify-between text-[#74818A]">
                           <span>
-                            Child Passengers ({buggyChildPassengers} × {formatPrice(Number(buggyPricingConfig.childPassengerPrice ?? 0), currency)})
+                            Child Passengers ({buggyChildPassengers} × {formatPrice(Number(buggyPricingConfig?.childPassengerPrice ?? 0), currency)})
                           </span>
                           <span className="font-medium text-[#18282A]">
-                            {formatPrice(buggyChildPassengers * Number(buggyPricingConfig.childPassengerPrice ?? 0), currency)}
+                            {formatPrice(buggyChildPassengers * Number(buggyPricingConfig?.childPassengerPrice ?? 0), currency)}
                           </span>
                         </div>
                       )}

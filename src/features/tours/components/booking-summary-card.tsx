@@ -45,44 +45,95 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
     price.originalAmount > price.amount &&
     price.amount > 0;
 
+  const canonicalType = resolveCanonicalTourType(tour);
   const activeAtvDurationOptions = React.useMemo(
     () =>
-      (
-        (
-          tour.metadata as
-            | {
-                atvPricingConfig?: {
-                  durationOptions?: Array<{
-                    id: string;
-                    durationValue: number;
-                    durationUnit: "MINUTES" | "HOURS";
-                    label?: string;
-                    driverPrice: number;
-                    passengerPrice: number;
-                    routeDescription?: string;
-                    isActive: boolean;
-                  }>;
-                };
-              }
-            | undefined
-        )?.atvPricingConfig?.durationOptions || []
-      ).filter((o) => o.isActive),
-    [tour.metadata]
+      canonicalType === "ATV"
+        ? (
+            (
+              tour.metadata as
+                | {
+                    atvPricingConfig?: {
+                      durationOptions?: Array<{
+                        id: string;
+                        durationValue: number;
+                        durationUnit: "MINUTES" | "HOURS";
+                        label?: string;
+                        driverPrice: number;
+                        passengerPrice: number;
+                        routeDescription?: string;
+                        isActive: boolean;
+                      }>;
+                    };
+                  }
+                | undefined
+            )?.atvPricingConfig?.durationOptions || []
+          ).filter((o) => o.isActive)
+        : [],
+    [canonicalType, tour.metadata]
   );
   const hasAtvDurationOptions = activeAtvDurationOptions.length > 0;
+
+  const activeBuggyDurationOptions = React.useMemo(
+    () =>
+      canonicalType === "BUGGY"
+        ? (
+            (
+              tour.metadata as
+                | {
+                    buggyPricingConfig?: {
+                      durationOptions?: Array<{
+                        id: string;
+                        durationValue: number;
+                        durationUnit: "MINUTES" | "HOURS";
+                        label?: string;
+                        driverPrice: number;
+                        passengerPrice: number;
+                        routeDescription?: string;
+                        isActive: boolean;
+                      }>;
+                    };
+                  }
+                | undefined
+            )?.buggyPricingConfig?.durationOptions || []
+          ).filter((o) => o.isActive)
+        : [],
+    [canonicalType, tour.metadata]
+  );
+  const hasBuggyDurationOptions = activeBuggyDurationOptions.length > 0;
+  const activeVehicleDurationOptions = hasBuggyDurationOptions
+    ? activeBuggyDurationOptions
+    : activeAtvDurationOptions;
+  const hasVehicleDurationOptions = hasAtvDurationOptions || hasBuggyDurationOptions;
+
   const [selectedAtvDurationId, setSelectedAtvDurationId] = React.useState<string>(
-    () => activeAtvDurationOptions[0]?.id || ""
+    () => activeVehicleDurationOptions[0]?.id || ""
   );
   const effectiveAtvDurationId = React.useMemo(() => {
-    if (!hasAtvDurationOptions) return "";
-    return activeAtvDurationOptions.some((o) => o.id === selectedAtvDurationId)
+    if (!hasVehicleDurationOptions) return "";
+    return activeVehicleDurationOptions.some((o) => o.id === selectedAtvDurationId)
       ? selectedAtvDurationId
-      : activeAtvDurationOptions[0].id;
-  }, [hasAtvDurationOptions, activeAtvDurationOptions, selectedAtvDurationId]);
+      : activeVehicleDurationOptions[0].id;
+  }, [hasVehicleDurationOptions, activeVehicleDurationOptions, selectedAtvDurationId]);
+
+  const lowestBuggyOptionPrice = React.useMemo(() => {
+    if (canonicalType !== "BUGGY") return null;
+    const pkgPrices = (tour.packages ?? [])
+      .filter((p) => p && p.isActive !== false && Number.isFinite(Number(p.sellingPrice)) && Number(p.sellingPrice) > 0)
+      .map((p) => Number(p.sellingPrice));
+    if (pkgPrices.length > 0) return Math.min(...pkgPrices);
+    if (!hasBuggyDurationOptions) return null;
+    const prices = activeBuggyDurationOptions
+      .map((o) => Number(o.driverPrice))
+      .filter((p) => Number.isFinite(p) && p > 0);
+    return prices.length > 0 ? Math.min(...prices) : null;
+  }, [canonicalType, tour.packages, hasBuggyDurationOptions, activeBuggyDurationOptions]);
 
   // Starting price display.
   let priceValue: string;
-  if (!hasPrice) {
+  if (lowestBuggyOptionPrice !== null) {
+    priceValue = formatCurrency(lowestBuggyOptionPrice);
+  } else if (!hasPrice) {
     priceValue = "";
   } else if (isFree) {
     priceValue = "Free";
@@ -93,7 +144,14 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
     priceValue = formatCurrency(price.amount);
   }
 
-  const primaryLabel = hasPrice ? (isFree ? "Free" : priceValue) : "";
+  const primaryLabel =
+    lowestBuggyOptionPrice !== null
+      ? priceValue
+      : hasPrice
+        ? isFree
+          ? "Free"
+          : priceValue
+        : "";
 
   // Check if tour is package/charter pricing
   const isPackageTour = tour.pricingType === "PER_PACKAGE" || (tour.packages && tour.packages.length > 0);
@@ -116,33 +174,36 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
   const packages = tour.packages ?? [];
 
   const checkoutBasePath = `/checkout?tourId=${encodeURIComponent(tour.id)}${
-    hasAtvDurationOptions && effectiveAtvDurationId
+    hasVehicleDurationOptions && effectiveAtvDurationId
       ? `&durationOptionId=${encodeURIComponent(effectiveAtvDurationId)}`
       : ""
   }`;
 
-  const canonicalType = resolveCanonicalTourType(tour);
   const showCharterPackages =
-    !hasAtvDurationOptions && packages.length > 0 && canonicalType !== "GENERAL";
-  const showPricingTiers = !hasAtvDurationOptions && !isPackageTour && tiers.length > 0;
+    !hasVehicleDurationOptions && packages.length > 0 && canonicalType !== "GENERAL";
+  const showPricingTiers = !hasVehicleDurationOptions && !isPackageTour && tiers.length > 0;
   const hasOptionsAbovePrice = showCharterPackages || showPricingTiers;
 
   return (
     <div className="rounded-2xl border border-[#E5EAED] bg-white p-5 shadow-2xs" data-testid="booking-summary-card">
       {/* 1. Package-Specific Pricing Options / Models (above starting price & Book Now) */}
 
-      {/* 1a. Interactive ATV Duration Options (preserves ATV reference layout) */}
-      {hasAtvDurationOptions && (
-        <div data-testid="atv-summary-duration-options">
+      {/* 1a. Interactive ATV / Buggy Duration Options */}
+      {hasVehicleDurationOptions && (
+        <div
+          data-testid={
+            hasBuggyDurationOptions ? "buggy-summary-duration-options" : "atv-summary-duration-options"
+          }
+        >
           <div className="mb-2.5 flex items-center justify-between">
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#74818A] flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5 text-primary" />
-              <span>ATV Duration Options</span>
+              <span>{hasBuggyDurationOptions ? "Buggy Duration Options" : "ATV Duration Options"}</span>
             </p>
             <span className="text-[10px] text-[#74818A]">Driver / Passenger</span>
           </div>
           <ul className="space-y-2">
-            {activeAtvDurationOptions.map((opt) => {
+            {activeVehicleDurationOptions.map((opt) => {
               const isSelected = effectiveAtvDurationId === opt.id;
               const label =
                 opt.label ||
@@ -151,7 +212,11 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
                 <li key={opt.id}>
                   <button
                     type="button"
-                    data-testid={`atv-summary-option-${opt.id}`}
+                    data-testid={
+                      hasBuggyDurationOptions
+                        ? `buggy-summary-option-${opt.id}`
+                        : `atv-summary-option-${opt.id}`
+                    }
                     aria-pressed={isSelected}
                     onClick={() => setSelectedAtvDurationId(opt.id)}
                     className={`w-full text-left rounded-xl border px-3 py-2.5 transition-all cursor-pointer ${
@@ -167,7 +232,10 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
                       </span>
                     </div>
                     <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-[#74818A]">
-                      <span className="truncate">{opt.routeDescription || "ATV Experience"}</span>
+                      <span className="truncate">
+                        {opt.routeDescription ||
+                          (hasBuggyDurationOptions ? "Buggy Experience" : "ATV Experience")}
+                      </span>
                       <span className="shrink-0">Pass: {formatCurrency(opt.passengerPrice)}</span>
                     </div>
                   </button>

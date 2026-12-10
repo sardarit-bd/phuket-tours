@@ -129,9 +129,22 @@ export function mapAtvBooking(booking?: RawBookingLike | null): AtvEditorState {
   };
 }
 
+export function extractBuggyDurationOptions(
+  serviceMetadata?: Record<string, unknown> | null
+): AtvDurationOptionItem[] {
+  const raw = (
+    serviceMetadata as
+      | { buggyPricingConfig?: { durationOptions?: AtvDurationOptionItem[] } }
+      | null
+      | undefined
+  )?.buggyPricingConfig?.durationOptions;
+  return Array.isArray(raw) ? raw.filter((o) => o && o.isActive) : [];
+}
+
 export function mapBuggyBooking(booking?: RawBookingLike | null): BuggyEditorState {
   const snap = ((booking?.metadata || {}) as Record<string, unknown>).buggyPricingSnapshot as
     | {
+        durationOptionId?: string;
         buggyQuantity?: number;
         riderQuantity?: number;
         adultPassengerQuantity?: number;
@@ -141,6 +154,7 @@ export function mapBuggyBooking(booking?: RawBookingLike | null): BuggyEditorSta
   return {
     type: "BUGGY",
     packageId: String(booking?.packageId ?? ""),
+    durationOptionId: String(snap?.durationOptionId ?? ""),
     buggyQuantity: Math.max(1, Number(snap?.buggyQuantity ?? booking?.packageQuantity ?? 1)),
     riderQuantity: Math.max(0, Number(snap?.riderQuantity ?? 0)),
     adultPassengerQuantity: Math.max(0, Number(snap?.adultPassengerQuantity ?? booking?.adults ?? 0)),
