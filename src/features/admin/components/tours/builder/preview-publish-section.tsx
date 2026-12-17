@@ -5,6 +5,7 @@ import { RichTextContent } from "@/components/RichTextContent";
 import { CheckCircle2, AlertTriangle, Clock, MapPin, Users, Info, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { deriveJetskiDisplayPrice } from "@/lib/pricing";
+import { getCatamaranStartingPrice } from "@/features/tours/utils/catamaran-pricing";
 import { formatDurationFromMinutes } from "@/features/tours/utils/duration-converter";
 import type { BuilderDraftData, BuilderPackageType } from "../../../types/product-builder";
 
@@ -48,10 +49,12 @@ export function getPublishValidation(
   const isSirey = packageType === "SIREY_ELEPHANTS";
   const isAquaThrill = packageType === "AQUATHRILL";
   const isTourPackage = packageType === "TOUR_PACKAGE";
+  const isCatamaran = packageType === "CATAMARAN";
   const atvCfg = draft.atvPricingConfig;
   const buggyCfg = draft.buggyPricingConfig;
   const sireyCfg = draft.sireyElephantsConfig;
   const aquaCfg = draft.aquaThrillConfig;
+  const catamaranCfg = draft.catamaranConfig;
   const plainDescription = draft.description.replace(/<[^>]*>/g, "").trim();
   const activePackages = draft.packages.filter((p) => p.isActive);
   const hasValidSireyPrograms =
@@ -76,13 +79,40 @@ export function getPublishValidation(
         Number.isFinite(b.sellingPrice) &&
         b.sellingPrice > 0
     );
+  const hasValidCatamaranPrograms =
+    isCatamaran &&
+    Array.isArray(catamaranCfg?.programs) &&
+    catamaranCfg.programs.some((p) => p.isActive !== false) &&
+    catamaranCfg.programs
+      .filter((p) => p.isActive !== false)
+      .every(
+        (p) =>
+          p.name.trim().length > 0 &&
+          p.durationLabel.trim().length > 0 &&
+          p.includedGuests >= 1 &&
+          p.maxGuests >= p.includedGuests
+      );
+  const hasConfirmedCatamaranPriceBasis =
+    isCatamaran &&
+    catamaranCfg?.customerFacingPriceBasis !== undefined &&
+    catamaranCfg.customerFacingPriceBasis !== "UNCONFIRMED";
+  const hasValidCatamaranPrice =
+    hasValidCatamaranPrograms &&
+    hasConfirmedCatamaranPriceBasis &&
+    (catamaranCfg?.programs ?? []).some(
+      (p) =>
+        p.isActive !== false &&
+        ((p.recommendedSellingPrice ?? 0) > 0 || (p.netSellingPrice ?? 0) > 0)
+    );
   const hasValidActivePackage = isSirey
     ? hasValidSireyPrograms
     : isAquaThrill
       ? hasValidAquaThrillOptions
-      : isTourPackage
-        ? true
-        : activePackages.length > 0 &&
+      : isCatamaran
+        ? hasValidCatamaranPrograms
+        : isTourPackage
+          ? true
+          : activePackages.length > 0 &&
       activePackages.every(
         (p) =>
           p.name.trim().length > 0 &&
@@ -115,7 +145,9 @@ export function getPublishValidation(
         ? hasValidSireyPrice
         : isAquaThrill
           ? hasValidAquaThrillOptions
-          : isTourPackage
+          : isCatamaran
+            ? hasValidCatamaranPrice
+            : isTourPackage
             ? (draft.tourPackagePricing?.adultPrice ?? 0) > 0 ||
               draft.pricing.basePrice > 0 ||
               activePackages.some((p) => p.sellingPrice > 0)
@@ -129,7 +161,101 @@ export function getPublishValidation(
     (isBuggy && (draft.buggyPickupSchedule?.sessions?.length ?? 0) > 0) ||
     (isSirey && (draft.atvPickupSchedule?.sessions?.length ?? 0) > 0) ||
     (isAquaThrill && (draft.aquaThrillConfig?.transferRules?.length ?? 0) > 0) ||
+    (isCatamaran && Boolean(catamaranCfg?.departurePier)) ||
     (isTourPackage && (draft.tourPackagePickup?.locations?.length ?? 0) > 0);
+
+  if (isCatamaran) {
+    const activeCatPrograms = (catamaranCfg?.programs ?? []).filter((p) => p.isActive !== false);
+    const activeCatDestinations = (catamaranCfg?.destinations ?? []).filter(
+      (d) => d.isActive !== false && d.name.trim().length > 0
+    );
+    const hasDeparturePier = Boolean(catamaranCfg?.departurePier?.trim());
+    const hasSchedules = activeCatPrograms.some(
+      (p) => Array.isArray(p.departureSchedules) && p.departureSchedules.length > 0
+    );
+    const hasProgramPrices = activeCatPrograms.some(
+      (p) => (p.recommendedSellingPrice ?? 0) > 0 || (p.netSellingPrice ?? 0) > 0
+    );
+    const configMissingReasons: string[] = [];
+    if (!hasValidCatamaranPrograms) configMissingReasons.push("valid program, duration & capacity");
+    if (!hasProgramPrices) configMissingReasons.push("program pricing");
+    if (!hasDeparturePier) configMissingReasons.push("departure pier");
+    if (activeCatDestinations.length === 0) configMissingReasons.push("destinations");
+    if (!hasSchedules) configMissingReasons.push("departure schedules");
+    if (!hasConfirmedCatamaranPriceBasis) {
+      configMissingReasons.push("confirm customer-facing price basis (currently UNCONFIRMED)");
+    }
+
+    const isCatConfigComplete = configMissingReasons.length === 0;
+    const catAllItems: PublishValidationItem[] = [
+      {
+        label: "Package Name",
+        status:
+          draft.name.trim().length >= 3
+            ? "Complete"
+            : "Missing (at least 3 characters required)",
+        isMissing: draft.name.trim().length < 3,
+        isRequired: true,
+        step: "basic",
+      },
+      {
+        label: "Description",
+        status: plainDescription ? "Complete" : "Missing package description",
+        isMissing: !plainDescription,
+        isRequired: true,
+        step: "basic",
+      },
+      {
+        label: "Catamaran Configuration",
+        status: isCatConfigComplete
+          ? `${activeCatPrograms.length} programs · ${activeCatDestinations.length} destinations · ${catamaranCfg?.departurePier}`
+          : `Incomplete: ${configMissingReasons.join("; ")}`,
+        isMissing: !isCatConfigComplete,
+        isRequired: true,
+        step: "models",
+      },
+      {
+        label: "Itinerary",
+        status:
+          draft.itineraryContent.replace(/<[^>]*>/g, "").trim().length > 0
+            ? "Added"
+            : draft.itinerary.length > 0
+              ? `${draft.itinerary.length} stops`
+              : "Not added (recommended)",
+        isMissing:
+          draft.itineraryContent.replace(/<[^>]*>/g, "").trim().length === 0 &&
+          draft.itinerary.length === 0,
+        isRequired: false,
+        step: "itinerary",
+      },
+      {
+        label: "Cover & Gallery Photos",
+        status:
+          draft.images.length > 0
+            ? `${draft.images.length} photos`
+            : "Not added (recommended)",
+        isMissing: draft.images.length === 0,
+        isRequired: false,
+        step: "photos",
+      },
+      {
+        label: "Availability",
+        status:
+          (catamaranCfg?.seasonPeriods?.length ?? 0) > 0 || draft.availability.length > 0
+            ? `${catamaranCfg?.seasonPeriods?.length ?? 0} seasonal rules configured`
+            : "Not added (optional)",
+        isMissing:
+          (catamaranCfg?.seasonPeriods?.length ?? 0) === 0 && draft.availability.length === 0,
+        isRequired: false,
+        step: "availability",
+      },
+    ];
+
+    const requiredErrors = catAllItems.filter((i) => i.isRequired && i.isMissing);
+    const recommendedWarnings = catAllItems.filter((i) => !i.isRequired && i.isMissing);
+    const invalidSteps = new Set<PreviewTargetStep>(requiredErrors.map((e) => e.step));
+    return { requiredErrors, recommendedWarnings, allItems: catAllItems, invalidSteps };
+  }
 
   const allItems: PublishValidationItem[] = [
     {
@@ -158,9 +284,11 @@ export function getPublishValidation(
             ? "Elephant Programs"
             : isAquaThrill
               ? "Boat & Duration Options"
-              : isTourPackage
-                ? "Tour Options"
-                : "Jet Ski Models",
+              : isCatamaran
+                ? "Catamaran Configuration"
+                : isTourPackage
+                  ? "Tour Options"
+                  : "Jet Ski Models",
       status: hasValidActivePackage
         ? isSirey
           ? `${sireyCfg?.programs?.length ?? 0} active program${(sireyCfg?.programs?.length ?? 0) > 1 ? "s" : ""}`
@@ -273,6 +401,20 @@ export function PreviewPublishSection({
   const isAtv = packageType === "ATV";
   const isBuggy = packageType === "BUGGY";
   const isAquaThrill = packageType === "AQUATHRILL";
+  const isCatamaran = packageType === "CATAMARAN";
+  const catamaranCfg = draft.catamaranConfig;
+  const catamaranPrograms = (catamaranCfg?.programs ?? []).filter((p) => p.isActive !== false);
+  const catamaranDestinations = (catamaranCfg?.destinations ?? []).filter(
+    (d) => d.isActive !== false && d.name.trim().length > 0
+  );
+  const catamaranSchedules = Array.from(
+    new Set(catamaranPrograms.flatMap((p) => p.departureSchedules ?? []))
+  );
+  const catamaranStartingPrice = isCatamaran ? (getCatamaranStartingPrice(catamaranCfg) ?? 0) : 0;
+  const isCatamaranPriceUnconfirmed =
+    isCatamaran &&
+    (!catamaranCfg?.customerFacingPriceBasis ||
+      catamaranCfg.customerFacingPriceBasis === "UNCONFIRMED");
   const sireyPrograms = draft.sireyElephantsConfig?.programs ?? [];
   const aquaCfg = draft.aquaThrillConfig;
   const activeAquaDurations = (aquaCfg?.durations ?? []).filter((d) => d.isActive);
@@ -313,7 +455,9 @@ export function PreviewPublishSection({
             )
             .filter((n) => Number.isFinite(n) && n > 0)
         )
-      : packageType === "JETSKI"
+      : isCatamaran
+        ? catamaranStartingPrice
+        : packageType === "JETSKI"
         ? (deriveJetskiDisplayPrice(draft.packages) ?? 0)
         : draft.packages.length > 0
           ? Math.min(...draft.packages.map((p) => p.sellingPrice))
@@ -444,30 +588,62 @@ export function PreviewPublishSection({
                 {draft.name.trim() || "Untitled Package"}
               </h3>
               <div className="flex flex-wrap items-center gap-4 text-xs text-[#74818A]">
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="h-3.5 w-3.5 text-[#176779]" />
-                  {pickupCount} {isSirey || isAtv || isBuggy || isAquaThrill ? "Pickup Areas" : "Pickup Zones"}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Clock className="h-3.5 w-3.5 text-[#176779]" />
-                  {sessionCount} {isSirey ? "Operating Schedules" : "Departure Sessions"}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Users className="h-3.5 w-3.5 text-[#176779]" />
-                  {isSirey
-                    ? `${sireyPrograms.length} Elephant Programs`
-                    : isAquaThrill
-                      ? `${activeAquaBoats.length} Boat Options`
-                      : `${draft.packages.length} Model Options`}
-                </span>
+                {isCatamaran ? (
+                  <>
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin className="h-3.5 w-3.5 text-[#176779]" />
+                      {catamaranCfg?.departurePier || "Chalong Pier, Phuket"}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Users className="h-3.5 w-3.5 text-[#176779]" />
+                      {catamaranPrograms.length} Programs ({catamaranPrograms.map((p) => p.name).join(", ")})
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="h-3.5 w-3.5 text-[#176779]" />
+                      {catamaranDestinations.length} Destinations · {catamaranSchedules.length} Schedules
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin className="h-3.5 w-3.5 text-[#176779]" />
+                      {pickupCount} {isSirey || isAtv || isBuggy || isAquaThrill ? "Pickup Areas" : "Pickup Zones"}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="h-3.5 w-3.5 text-[#176779]" />
+                      {sessionCount} {isSirey ? "Operating Schedules" : "Departure Sessions"}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Users className="h-3.5 w-3.5 text-[#176779]" />
+                      {isSirey
+                        ? `${sireyPrograms.length} Elephant Programs`
+                        : isAquaThrill
+                          ? `${activeAquaBoats.length} Boat Options`
+                          : `${draft.packages.length} Model Options`}
+                    </span>
+                  </>
+                )}
               </div>
             </div>
 
             <div className="rounded-xl bg-[#E8F6F8] px-4 py-2.5 text-right">
-              <p className="text-[11px] font-medium text-[#125261]">Starting from</p>
-              <p className="text-xl font-bold text-[#176779]">
-                {lowestPrice.toLocaleString()} {draft.pricing.currency || "THB"}
-              </p>
+              {isCatamaran && isCatamaranPriceUnconfirmed ? (
+                <>
+                  <p className="text-[11px] font-semibold text-amber-800">
+                    Price Basis Pending Confirmation
+                  </p>
+                  <p className="text-base font-bold text-[#176779]">
+                    From {lowestPrice.toLocaleString()} {draft.pricing.currency || "THB"} (Unconfirmed)
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-[11px] font-medium text-[#125261]">Starting from</p>
+                  <p className="text-xl font-bold text-[#176779]">
+                    {lowestPrice.toLocaleString()} {draft.pricing.currency || "THB"}
+                  </p>
+                </>
+              )}
             </div>
           </div>
 

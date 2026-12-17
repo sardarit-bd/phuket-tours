@@ -55,6 +55,7 @@ export function AdminToursView() {
       builderTypeParam === "buggy" ||
       builderTypeParam === "sirey-elephants" ||
       builderTypeParam === "aquathrill" ||
+      builderTypeParam === "catamaran" ||
       builderTypeParam === "tour-package");
   const builderPackageType =
     builderTypeParam === "atv"
@@ -65,9 +66,11 @@ export function AdminToursView() {
           ? "SIREY_ELEPHANTS"
           : builderTypeParam === "aquathrill"
             ? "AQUATHRILL"
-            : builderTypeParam === "tour-package"
-              ? "TOUR_PACKAGE"
-              : "JETSKI";
+            : builderTypeParam === "catamaran"
+              ? "CATAMARAN"
+              : builderTypeParam === "tour-package"
+                ? "TOUR_PACKAGE"
+                : "JETSKI";
   const builderServiceId = searchParams?.get("serviceId") || undefined;
   const builderStep = searchParams?.get("step") || undefined;
   const { hasPermission, isAdmin } = usePermissions();
@@ -357,6 +360,8 @@ export function AdminToursView() {
 
       if (editorType === "AQUATHRILL" || operator.includes("AQUATHRILL")) {
         router.push(`${toursBasePath}?mode=builder&type=aquathrill&serviceId=${tour.id}`);
+      } else if (editorType === "CATAMARAN") {
+        router.push(`${toursBasePath}?mode=builder&type=catamaran&serviceId=${tour.id}`);
       } else if (editorType === "ATV") {
         router.push(`${toursBasePath}?mode=builder&type=atv&serviceId=${tour.id}`);
       } else if (editorType === "BUGGY") {
@@ -600,6 +605,9 @@ export function AdminToursView() {
               break;
             case "SIREY_ELEPHANTS":
               router.push(`${toursBasePath}?mode=builder&type=sirey-elephants`);
+              break;
+            case "CATAMARAN":
+              router.push(`${toursBasePath}?mode=builder&type=catamaran`);
               break;
             default:
               router.push(`${toursBasePath}/create-standard`);

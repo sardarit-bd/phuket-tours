@@ -1,10 +1,17 @@
 "use client";
 
 import * as React from "react";
-import { Compass, Ship, Waves, HeartHandshake, ArrowRight, Bike, Car } from "lucide-react";
+import { Compass, Ship, Waves, HeartHandshake, ArrowRight, Bike, Car, Anchor } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 
-export type TourCreationType = "TOUR_PACKAGE" | "AQUATHRILL" | "JETSKI" | "ATV" | "BUGGY" | "SIREY_ELEPHANTS";
+export type TourCreationType =
+  | "TOUR_PACKAGE"
+  | "AQUATHRILL"
+  | "JETSKI"
+  | "ATV"
+  | "BUGGY"
+  | "SIREY_ELEPHANTS"
+  | "CATAMARAN";
 
 export interface TourTypeOption {
   type: TourCreationType;
@@ -84,6 +91,17 @@ export const TOUR_CREATION_OPTIONS: TourTypeOption[] = [
     iconColor: "text-amber-700",
     borderColor: "border-[#E5EAED]",
     hoverBorderColor: "hover:border-amber-500 hover:ring-1 hover:ring-amber-500",
+  },
+  {
+    type: "CATAMARAN",
+    title: "Catamaran Package",
+    badge: "Yacht & Charter",
+    description: "Create Catamaran charter & tour packages with programs, destinations, seasonal pricing, capacity tiers, food menus, and onboard services.",
+    icon: <Anchor className="h-6 w-6" />,
+    iconBg: "bg-cyan-50",
+    iconColor: "text-cyan-700",
+    borderColor: "border-[#E5EAED]",
+    hoverBorderColor: "hover:border-cyan-500 hover:ring-1 hover:ring-cyan-500",
   },
 ];
 

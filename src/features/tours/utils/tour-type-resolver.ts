@@ -12,7 +12,8 @@ export type CanonicalTourType =
   | "SANCTUARY"
   | "AQUATHRILL"
   | "ATV"
-  | "BUGGY";
+  | "BUGGY"
+  | "CATAMARAN";
 
 export interface TourTypeInput {
   editorType?: string | null;
@@ -43,6 +44,7 @@ export function resolveCanonicalTourType(tour?: TourTypeInput | null): Canonical
   if (rawType === "AQUATHRILL") return "AQUATHRILL";
   if (rawType === "ATV") return "ATV";
   if (rawType === "BUGGY") return "BUGGY";
+  if (rawType === "CATAMARAN") return "CATAMARAN";
   if (rawType === "TOUR_PACKAGE" || rawType === "STANDARD" || rawType === "GENERAL") return "GENERAL";
 
   // Legacy fallback via operator/provider (never title alone)

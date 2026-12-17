@@ -15,6 +15,7 @@ export const PACKAGE_NAME_PLACEHOLDERS: Record<BuilderPackageType, string> = {
   ATV: "e.g., Phuket ATV Adventure Tour",
   BUGGY: "e.g., Karon Jungle Buggy Tour",
   SIREY_ELEPHANTS: "e.g., Sirey Elephant Feed and Care Experience",
+  CATAMARAN: "e.g., Luxury Catamaran Island Charter Phuket",
 };
 
 export interface TourInfoSectionProps {

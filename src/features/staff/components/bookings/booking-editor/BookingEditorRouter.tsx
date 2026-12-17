@@ -14,6 +14,7 @@ import { BuggyBookingEditor } from "./packages/BuggyBookingEditor";
 import { AquaThrillBookingEditor } from "./packages/AquaThrillBookingEditor";
 import { SireyElephantsBookingEditor } from "./packages/SireyElephantsBookingEditor";
 import { TourPackageBookingEditor } from "./packages/TourPackageBookingEditor";
+import { CatamaranBookingEditor } from "./packages/CatamaranBookingEditor";
 
 export interface BookingEditorRouterProps {
   packageType: StrictBookingPackageType;
@@ -87,6 +88,13 @@ export function BookingEditorRouter({
           state={state}
           packages={packages}
           currency={currency}
+          onChange={(patch) => onChange({ ...state, ...patch })}
+        />
+      );
+    case "CATAMARAN":
+      return (
+        <CatamaranBookingEditor
+          state={state}
           onChange={(patch) => onChange({ ...state, ...patch })}
         />
       );

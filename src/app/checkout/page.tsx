@@ -39,6 +39,13 @@ import { useGetTourByIdQuery } from "@/features/tours/api/tours-api";
 import { resolveTourDuration } from "@/features/tours/utils/format-tour-duration";
 import { formatDurationFromMinutes } from "@/features/tours/utils/duration-converter";
 import { resolveCanonicalTourType } from "@/features/tours/utils/tour-type-resolver";
+import type { CatamaranConfig } from "@/features/admin/types/product-builder";
+import {
+  CatamaranConfigurator,
+  buildDefaultCatamaranSelection,
+  type CatamaranSelectionState,
+} from "@/features/tours/components/catamaran-configurator";
+import type { CatamaranLivePricingBreakdown } from "@/features/tours/utils/catamaran-pricing";
 import { formatDepartureTime, formatSessionName } from "@/features/tours/utils/format-session-time";
 import {
   extractTourPackagePricing,
@@ -392,6 +399,54 @@ function CheckoutContent() {
   const [selectedAquaDurationId, setSelectedAquaDurationId] = useState<string>("");
   const [selectedAquaBoatId, setSelectedAquaBoatId] = useState<string>("");
   const [selectedAquaPickupArea, setSelectedAquaPickupArea] = useState<string>("");
+
+  const catamaranConfig = (
+    (tour as { metadata?: { catamaranConfig?: CatamaranConfig } } | undefined)?.metadata
+      ?.catamaranConfig ?? null
+  );
+  const isCatamaranDynamicCheckout = Boolean(
+    editorType === "CATAMARAN" &&
+      Array.isArray(catamaranConfig?.programs) &&
+      catamaranConfig.programs.some((p) => p.isActive !== false)
+  );
+  const [catamaranSelection, setCatamaranSelection] = useState<CatamaranSelectionState | null>(null);
+  const [catamaranBreakdown, setCatamaranBreakdown] =
+    useState<CatamaranLivePricingBreakdown | null>(null);
+
+  React.useEffect(() => {
+    if (!isCatamaranDynamicCheckout || !catamaranConfig) return;
+    setCatamaranSelection((prev) => {
+      if (prev) return prev;
+      const base = buildDefaultCatamaranSelection(catamaranConfig);
+      const qProg = searchParams.get("programId");
+      const qDest = searchParams.get("destinationId");
+      const qSched = searchParams.get("departureSchedule");
+      const qDate = searchParams.get("travelDate");
+      const qGuests = searchParams.get("guests");
+      const qFoods = searchParams.get("foodIds");
+      const qSvcs = searchParams.get("serviceIds");
+      return {
+        ...base,
+        ...(qProg ? { programId: qProg } : {}),
+        ...(qDest ? { destinationId: qDest } : {}),
+        ...(qSched ? { departureSchedule: qSched } : {}),
+        ...(qDate ? { travelDate: qDate } : {}),
+        ...(qGuests && Number(qGuests) > 0 ? { guests: Number(qGuests) } : {}),
+        ...(qFoods ? { foodMenuOptionIds: qFoods.split(",").filter(Boolean) } : {}),
+        ...(qSvcs
+          ? {
+              optionalServiceSelections: qSvcs
+                .split(",")
+                .filter(Boolean)
+                .map((entry) => {
+                  const [id, qty] = entry.split(":");
+                  return { id, quantity: Math.max(1, Number(qty) || 1) };
+                }),
+            }
+          : {}),
+      };
+    });
+  }, [isCatamaranDynamicCheckout, catamaranConfig, searchParams]);
   const isAquaThrillTour = Boolean(
     !isGeneralTour &&
       (canonicalTourType === "AQUATHRILL" ||
@@ -786,6 +841,8 @@ function CheckoutContent() {
       currency: tour?.price?.currency || "THB",
     });
   }, [
+    isCatamaranDynamicCheckout,
+    catamaranBreakdown,
     isTourPackageDynamicCheckout,
     tourPackagePricingConfig,
     tourPackagePickupConfig,
@@ -800,6 +857,9 @@ function CheckoutContent() {
   ]);
 
   const totalCalculatedPrice = useMemo(() => {
+    if (isCatamaranDynamicCheckout && catamaranBreakdown) {
+      return catamaranBreakdown.total;
+    }
     if (isTourPackageDynamicCheckout && tourPackagePreview) {
       return tourPackagePreview.finalTotal;
     }
@@ -866,6 +926,8 @@ function CheckoutContent() {
       ) / 100
     );
   }, [
+    isCatamaranDynamicCheckout,
+    catamaranBreakdown,
     isTourPackageDynamicCheckout,
     tourPackagePreview,
     isJetskiTour,
@@ -1152,6 +1214,19 @@ function CheckoutContent() {
               ? ("PRIVATE_TRANSFER" as const)
               : ("STANDARD_PICKUP" as const),
           ...(isTourPackageDynamicCheckout ? { includeLanguageGuide } : {}),
+          ...(isCatamaranDynamicCheckout && catamaranSelection
+            ? {
+                packageId: catamaranSelection.programId,
+                destinationId: catamaranSelection.destinationId,
+                departureSchedule: catamaranSelection.departureSchedule,
+                travelDate: catamaranSelection.travelDate,
+                adults: catamaranSelection.guests,
+                children: 0,
+                infants: 0,
+                foodMenuOptionIds: catamaranSelection.foodMenuOptionIds,
+                optionalServiceSelections: catamaranSelection.optionalServiceSelections,
+              }
+            : {}),
           travelDate,
           adults: isBuggyTour ? (buggyRiders + buggyAdultPassengers) : adults,
           children: isBuggyTour ? buggyChildPassengers : children,
@@ -1285,6 +1360,19 @@ function CheckoutContent() {
               ? ("PRIVATE_TRANSFER" as const)
               : ("STANDARD_PICKUP" as const),
           ...(isTourPackageDynamicCheckout ? { includeLanguageGuide } : {}),
+          ...(isCatamaranDynamicCheckout && catamaranSelection
+            ? {
+                packageId: catamaranSelection.programId,
+                destinationId: catamaranSelection.destinationId,
+                departureSchedule: catamaranSelection.departureSchedule,
+                travelDate: catamaranSelection.travelDate,
+                adults: catamaranSelection.guests,
+                children: 0,
+                infants: 0,
+                foodMenuOptionIds: catamaranSelection.foodMenuOptionIds,
+                optionalServiceSelections: catamaranSelection.optionalServiceSelections,
+              }
+            : {}),
           travelDate,
           adults: isBuggyTour ? (buggyRiders + buggyAdultPassengers) : adults,
           children: isBuggyTour ? buggyChildPassengers : children,
@@ -1392,6 +1480,19 @@ function CheckoutContent() {
               ? ("PRIVATE_TRANSFER" as const)
               : ("STANDARD_PICKUP" as const),
           ...(isTourPackageDynamicCheckout ? { includeLanguageGuide } : {}),
+          ...(isCatamaranDynamicCheckout && catamaranSelection
+            ? {
+                packageId: catamaranSelection.programId,
+                destinationId: catamaranSelection.destinationId,
+                departureSchedule: catamaranSelection.departureSchedule,
+                travelDate: catamaranSelection.travelDate,
+                adults: catamaranSelection.guests,
+                children: 0,
+                infants: 0,
+                foodMenuOptionIds: catamaranSelection.foodMenuOptionIds,
+                optionalServiceSelections: catamaranSelection.optionalServiceSelections,
+              }
+            : {}),
           travelDate,
           adults: isBuggyTour ? (buggyRiders + buggyAdultPassengers) : adults,
           children: isBuggyTour ? buggyChildPassengers : children,
@@ -2130,6 +2231,18 @@ function CheckoutContent() {
                   }
                 }}
               />
+            )}
+
+            {isCatamaranDynamicCheckout && catamaranConfig && catamaranSelection && (
+              <div className="rounded-2xl border border-[#E5EAED] bg-white p-5 shadow-2xs">
+                <CatamaranConfigurator
+                  config={catamaranConfig}
+                  value={catamaranSelection}
+                  onChange={setCatamaranSelection}
+                  currency={tour?.price?.currency || "THB"}
+                  onPricingChange={setCatamaranBreakdown}
+                />
+              </div>
             )}
 
             {isAquaThrillDynamicCheckout && aquaThrillConfig && (() => {

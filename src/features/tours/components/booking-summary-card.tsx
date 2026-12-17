@@ -8,6 +8,8 @@ import type { Tour, TourPricingTier, TourPackageItem } from "@/features/tours/ty
 import { resolveTourDuration } from "@/features/tours/utils/format-tour-duration";
 import { formatDurationFromMinutes } from "@/features/tours/utils/duration-converter";
 import { resolveCanonicalTourType } from "@/features/tours/utils/tour-type-resolver";
+import type { CatamaranConfig } from "@/features/admin/types/product-builder";
+import { getCatamaranStartingPrice } from "../utils/catamaran-pricing";
 import { useAppSelector } from "@/store/hooks";
 import { selectIsAuthenticated } from "@/features/auth/slices/auth-slice";
 import { useAffiliateReferral } from "@/features/affiliate/hooks/use-affiliate-referral";
@@ -101,6 +103,11 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
     [canonicalType, tour.metadata]
   );
   const hasBuggyDurationOptions = activeBuggyDurationOptions.length > 0;
+  const catamaranConfig = React.useMemo(() => {
+    if (canonicalType !== "CATAMARAN") return null;
+    const raw = (tour.metadata as { catamaranConfig?: CatamaranConfig } | undefined)?.catamaranConfig;
+    return raw && Array.isArray(raw.programs) && raw.programs.length > 0 ? raw : null;
+  }, [canonicalType, tour.metadata]);
   const activeVehicleDurationOptions = hasBuggyDurationOptions
     ? activeBuggyDurationOptions
     : activeAtvDurationOptions;
@@ -183,6 +190,91 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
     !hasVehicleDurationOptions && packages.length > 0 && canonicalType !== "GENERAL";
   const showPricingTiers = !hasVehicleDurationOptions && !isPackageTour && tiers.length > 0;
   const hasOptionsAbovePrice = showCharterPackages || showPricingTiers;
+
+  if (canonicalType === "CATAMARAN" && catamaranConfig) {
+    const activePrograms = catamaranConfig.programs.filter((p) => p.isActive !== false);
+    const isPriceConfirmed =
+      catamaranConfig.customerFacingPriceBasis === "RECOMMENDED" ||
+      catamaranConfig.customerFacingPriceBasis === "NET";
+    const startingPrice = isPriceConfirmed ? getCatamaranStartingPrice(catamaranConfig) : null;
+    const checkoutHref = checkoutBasePath;
+
+    return (
+      <div
+        className="rounded-2xl border border-[#E5EAED] bg-white p-5 shadow-2xs space-y-4"
+        data-testid="catamaran-booking-summary-card"
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-[#F1F5F9] pb-3.5">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#176779]">
+              Private Catamaran Charter
+            </p>
+            <p className="text-xs text-[#74818A] mt-0.5">
+              Departure: {catamaranConfig.departurePier || "Chalong Pier, Phuket"}
+            </p>
+          </div>
+          <div className="text-right">
+            {isPriceConfirmed && startingPrice !== null ? (
+              <>
+                <p className="text-[11px] text-[#74818A]">Starting from</p>
+                <p className="text-xl font-bold text-[#18282A]">
+                  {formatPrice(startingPrice, price.currency || "THB")}
+                </p>
+              </>
+            ) : (
+              <span className="inline-block rounded-full bg-amber-50 border border-amber-200 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
+                Price Pending Confirmation
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#74818A]">
+            Available Programs ({activePrograms.length})
+          </p>
+          <ul className="space-y-2">
+            {activePrograms.map((prog) => (
+              <li
+                key={prog.id}
+                className="rounded-xl border border-[#E5EAED] bg-[#F8FAFB] px-3 py-2.5 text-xs"
+              >
+                <div className="flex items-center justify-between gap-2 font-semibold text-[#18282A]">
+                  <span>{prog.name}</span>
+                  <span className="text-[#176779]">{prog.durationLabel}</span>
+                </div>
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-1 text-[11px] text-[#74818A]">
+                  <span>
+                    1–{prog.includedGuests} guests included · Max {prog.maxGuests}
+                  </span>
+                  {prog.peakAvailable === false && (
+                    <span className="text-amber-700 font-medium">Standard Season only</span>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="rounded-xl bg-[#F8FAFB] border border-[#E5EAED] p-3 text-[11px] text-[#74818A] space-y-1">
+          <p className="font-semibold text-[#18282A]">Seasonal Availability</p>
+          <p>
+            Peak Season (Dec 15 – Feb 28): Full-Day and 3 Islands / Phi Phi programs only.
+            Customize date, destination, guests, food menu &amp; onboard services on the next step.
+          </p>
+        </div>
+
+        <Link
+          href={checkoutHref}
+          data-testid="catamaran-book-now-link"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#176779] px-4 py-3 text-sm font-semibold text-white hover:bg-[#125261] transition"
+        >
+          <span>Book Now</span>
+          <ArrowRight className="h-4 w-4" />
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="rounded-2xl border border-[#E5EAED] bg-white p-5 shadow-2xs" data-testid="booking-summary-card">
