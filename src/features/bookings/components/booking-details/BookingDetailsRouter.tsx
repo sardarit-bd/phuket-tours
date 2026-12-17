@@ -14,6 +14,7 @@ import { JetSkiBookingDetails } from "./packages/JetSkiBookingDetails";
 import { AtvBookingDetails } from "./packages/AtvBookingDetails";
 import { BuggyBookingDetails } from "./packages/BuggyBookingDetails";
 import { SireyElephantsBookingDetails } from "./packages/SireyElephantsBookingDetails";
+import { CatamaranBookingDetails } from "./packages/CatamaranBookingDetails";
 
 export interface BookingDetailsRouterProps {
   booking: BookingDetailsRecord;
@@ -56,6 +57,8 @@ export function BookingDetailsRouter({
       return <BuggyBookingDetails booking={effectiveBooking} />;
     case "SIREY_ELEPHANTS":
       return <SireyElephantsBookingDetails booking={effectiveBooking} />;
+    case "CATAMARAN":
+      return <CatamaranBookingDetails booking={effectiveBooking} />;
     case "UNKNOWN": {
       const transferSnap = extractBookingTransferSnapshot(effectiveBooking.metadata);
       const lastTransferAmend = extractLastTransferAmendment(effectiveBooking.metadata);

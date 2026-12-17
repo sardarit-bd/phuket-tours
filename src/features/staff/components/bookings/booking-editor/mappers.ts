@@ -9,6 +9,7 @@ import type {
   BuggyEditorState,
   JetSkiEditorState,
   SireyElephantsEditorState,
+  CatamaranEditorState,
   StrictBookingPackageType,
   TourPackageEditorState,
 } from "./types";
@@ -29,6 +30,7 @@ const KNOWN_EDITOR_TYPES = new Set([
   "ATV",
   "BUGGY",
   "SIREY_ELEPHANTS",
+  "CATAMARAN",
 ]);
 
 /**
@@ -179,5 +181,25 @@ export function mapSireyElephantsBooking(booking?: RawBookingLike | null): Sirey
     children: Math.max(0, Number(snap?.childQuantity ?? booking?.children ?? 0)),
     infants: Math.max(0, Number(snap?.infantQuantity ?? booking?.infants ?? 0)),
     includePhotography: Boolean(snap?.photographySelected),
+  };
+}
+
+export function mapCatamaranBooking(booking?: RawBookingLike | null): CatamaranEditorState {
+  const snap = ((booking?.metadata || {}) as Record<string, unknown>).catamaranPricingSnapshot as
+    | {
+        programId?: string;
+        destinationId?: string | null;
+        departureSchedule?: string | null;
+        totalGuests?: number;
+      }
+    | undefined;
+  return {
+    type: "CATAMARAN",
+    packageId: String(snap?.programId ?? booking?.packageId ?? ""),
+    destinationId: snap?.destinationId ?? null,
+    departureSchedule: snap?.departureSchedule ?? null,
+    adults: Math.max(1, Number(booking?.adults ?? snap?.totalGuests ?? 1)),
+    children: Math.max(0, Number(booking?.children ?? 0)),
+    infants: Math.max(0, Number(booking?.infants ?? 0)),
   };
 }

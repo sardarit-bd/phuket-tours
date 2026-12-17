@@ -6,7 +6,88 @@ export type BuilderPackageType =
   | "JETSKI"
   | "ATV"
   | "BUGGY"
-  | "SIREY_ELEPHANTS";
+  | "SIREY_ELEPHANTS"
+  | "CATAMARAN";
+
+export type CatamaranSeasonType = "STANDARD" | "PEAK";
+export type CatamaranPriceBasis = "RECOMMENDED" | "NET" | "UNCONFIRMED";
+
+export interface CatamaranProgramConfig {
+  id: string;
+  name: string;
+  durationLabel: string;
+  durationHours?: number | null;
+  destinationIds?: string[];
+  departureSchedules?: string[];
+  includedGuests: number;
+  maxGuests: number;
+  recommendedSellingPrice: number | null;
+  netSellingPrice: number | null;
+  additionalGuestPrice: number;
+  additionalGuestNetPrice?: number | null;
+  peakRecommendedSellingPrice?: number | null;
+  peakNetSellingPrice?: number | null;
+  peakAdditionalGuestPrice?: number | null;
+  peakAdditionalGuestNetPrice?: number | null;
+  peakAvailable?: boolean;
+  isActive?: boolean;
+  notes?: string;
+}
+
+export interface CatamaranDestinationConfig {
+  id: string;
+  name: string;
+  description?: string;
+  departureSchedules?: string[];
+  additionalPrice?: number;
+  isActive?: boolean;
+}
+
+export interface CatamaranSeasonPeriodConfig {
+  id: string;
+  name: string;
+  seasonType: CatamaranSeasonType;
+  startDate: string;
+  endDate: string;
+  isAvailable?: boolean;
+  notes?: string;
+}
+
+export interface CatamaranFoodMenuOptionConfig {
+  id: string;
+  name: string;
+  description?: string;
+  pricingMode: "INCLUDED" | "PER_GUEST" | "PER_BOOKING";
+  price: number;
+  minPax?: number;
+  isActive?: boolean;
+}
+
+export interface CatamaranOptionalServiceConfig {
+  id: string;
+  name: string;
+  description?: string;
+  pricingMode: "PER_BOOKING" | "PER_GUEST" | "PER_HOUR";
+  price: number;
+  isActive?: boolean;
+}
+
+export interface CatamaranConfig {
+  customerFacingPriceBasis?: CatamaranPriceBasis;
+  departurePier?: string;
+  oneFoodSetPerTrip?: boolean;
+  foodMinPax?: number;
+  programs: CatamaranProgramConfig[];
+  destinations?: CatamaranDestinationConfig[];
+  seasonPeriods?: CatamaranSeasonPeriodConfig[];
+  foodMenuOptions?: CatamaranFoodMenuOptionConfig[];
+  optionalServices?: CatamaranOptionalServiceConfig[];
+  facilities?: string[];
+  inclusions?: string[];
+  exclusions?: string[];
+  termsAndConditions?: string[];
+  vatApplicable?: boolean;
+}
 
 export interface SireyProgramConfig {
   id: string;
@@ -314,6 +395,7 @@ export interface BuilderDraftData {
   buggyPricingConfig?: BuggyPricingConfig;
   sireyElephantsConfig?: SireyElephantsConfig;
   aquaThrillConfig?: AquaThrillConfig;
+  catamaranConfig?: CatamaranConfig;
   showGlobalTime?: boolean;
   tourPackagePricing?: TourPackagePricingConfig;
 

@@ -56,6 +56,11 @@ import {
   AquaThrillBoatsSection,
   DEFAULT_AQUATHRILL_CONFIG,
 } from "./aquathrill-boats-section";
+import {
+  CatamaranConfigSection,
+  DEFAULT_CATAMARAN_CONFIG,
+} from "./catamaran-config-section";
+import { getCatamaranStartingPrice } from "@/features/tours/utils/catamaran-pricing";
 import { PricingSection } from "./pricing-section";
 import { deriveJetskiDisplayPrice } from "@/lib/pricing";
 import { formatDurationFromMinutes } from "@/features/tours/utils/duration-converter";
@@ -157,6 +162,18 @@ function hydrateDraftFromRevision(
         ? structuredClone(DEFAULT_AQUATHRILL_CONFIG)
         : undefined;
 
+  const isCatamaran =
+    packageType === "CATAMARAN" || String(meta.editorType || "").toUpperCase() === "CATAMARAN";
+  const rawCatamaranCfg = (raw.catamaranConfig ?? meta.catamaranConfig) as
+    | BuilderDraftData["catamaranConfig"]
+    | undefined;
+  const resolvedCatamaranConfig =
+    rawCatamaranCfg && Array.isArray(rawCatamaranCfg.programs) && rawCatamaranCfg.programs.length > 0
+      ? rawCatamaranCfg
+      : isCatamaran
+        ? structuredClone(DEFAULT_CATAMARAN_CONFIG)
+        : undefined;
+
   const rawWeights =
     meta.jetskiModelWeights && typeof meta.jetskiModelWeights === "object"
       ? (meta.jetskiModelWeights as Record<string, unknown>)
@@ -247,6 +264,7 @@ function hydrateDraftFromRevision(
       | SireyElephantsConfig
       | undefined,
     aquaThrillConfig: resolvedAquaThrillConfig,
+    catamaranConfig: resolvedCatamaranConfig,
     showGlobalTime: Boolean(raw.showGlobalTime ?? meta.showGlobalTime ?? false),
     tourPackagePricing: (raw.tourPackagePricing ?? meta.tourPackagePricing) as
       | TourPackagePricingConfig
@@ -405,19 +423,34 @@ function serializeDraftForApi(
     draft.aquaThrillConfig ??
     (isAqua ? structuredClone(DEFAULT_AQUATHRILL_CONFIG) : undefined);
 
+  const isCatamaran = packageType === "CATAMARAN" || existingMeta.editorType === "CATAMARAN";
+  const resolvedCatamaranConfig =
+    draft.catamaranConfig ??
+    (isCatamaran ? structuredClone(DEFAULT_CATAMARAN_CONFIG) : undefined);
+
   const syncedPackages =
     isAqua && resolvedAquaConfig
       ? syncAquaThrillBoatsToPackages(resolvedAquaConfig, draft.packages)
       : draft.packages;
 
   const isJetski = packageType === "JETSKI";
+  const catamaranDerivedBasePrice =
+    isCatamaran && resolvedCatamaranConfig
+      ? getCatamaranStartingPrice(resolvedCatamaranConfig)
+      : null;
   const resolvedPricing = isJetski
     ? {
         ...draft.pricing,
         basePrice: deriveJetskiDisplayPrice(syncedPackages) ?? 0,
         discountedPrice: null,
       }
-    : draft.pricing;
+    : isCatamaran && catamaranDerivedBasePrice !== null
+      ? {
+          ...draft.pricing,
+          basePrice: catamaranDerivedBasePrice,
+          discountedPrice: null,
+        }
+      : draft.pricing;
 
   const jetskiModelWeights: Record<string, number> = {};
   if (isJetski) {
@@ -448,6 +481,7 @@ function serializeDraftForApi(
     pricing: resolvedPricing,
     packages: syncedPackages,
     ...(resolvedAquaConfig ? { aquaThrillConfig: resolvedAquaConfig } : {}),
+    ...(resolvedCatamaranConfig ? { catamaranConfig: resolvedCatamaranConfig } : {}),
     showGlobalTime: Boolean(draft.showGlobalTime),
     pricingType: packageType === "TOUR_PACKAGE" ? "PER_PERSON" : "PER_PACKAGE",
     metadata: {
@@ -459,6 +493,7 @@ function serializeDraftForApi(
       ...(draft.buggyPickupSchedule ? { buggyPickupSchedule: draft.buggyPickupSchedule } : {}),
       ...(draft.sireyElephantsConfig ? { sireyElephantsConfig: draft.sireyElephantsConfig } : {}),
       ...(resolvedAquaConfig ? { aquaThrillConfig: resolvedAquaConfig } : {}),
+      ...(resolvedCatamaranConfig ? { catamaranConfig: resolvedCatamaranConfig } : {}),
       showGlobalTime: Boolean(draft.showGlobalTime),
       ...(draft.tourPackagePricing ? { tourPackagePricing: draft.tourPackagePricing } : {}),
       ...(draft.tourPackagePickup
@@ -524,6 +559,15 @@ export function SimpleProductBuilder({
               taxRate: 7,
             },
           }
+        : !initialServiceId && packageType === "CATAMARAN"
+          ? {
+              ...EMPTY_DRAFT,
+              catamaranConfig: structuredClone(DEFAULT_CATAMARAN_CONFIG),
+              pricing: {
+                ...EMPTY_DRAFT.pricing,
+                taxRate: 7,
+              },
+            }
         : !initialServiceId && packageType === "TOUR_PACKAGE"
           ? {
               ...EMPTY_DRAFT,
@@ -606,13 +650,15 @@ export function SimpleProductBuilder({
       ? "TOUR_PACKAGE"
       : packageType === "AQUATHRILL" || draft.metadata?.editorType === "AQUATHRILL"
         ? "AQUATHRILL"
-        : packageType === "SIREY_ELEPHANTS" || draft.metadata?.editorType === "SIREY_ELEPHANTS"
-          ? "SIREY_ELEPHANTS"
-          : packageType === "BUGGY" || draft.metadata?.editorType === "BUGGY"
-            ? "BUGGY"
-            : packageType === "ATV" || draft.metadata?.editorType === "ATV"
-              ? "ATV"
-              : "JETSKI";
+        : packageType === "CATAMARAN" || draft.metadata?.editorType === "CATAMARAN"
+          ? "CATAMARAN"
+          : packageType === "SIREY_ELEPHANTS" || draft.metadata?.editorType === "SIREY_ELEPHANTS"
+            ? "SIREY_ELEPHANTS"
+            : packageType === "BUGGY" || draft.metadata?.editorType === "BUGGY"
+              ? "BUGGY"
+              : packageType === "ATV" || draft.metadata?.editorType === "ATV"
+                ? "ATV"
+                : "JETSKI";
   const [isDirty, setIsDirty] = React.useState(false);
   const [saveState, setSaveState] = React.useState<
     "idle" | "saving" | "saved" | "error" | "conflict"
@@ -923,13 +969,20 @@ export function SimpleProductBuilder({
     () =>
       effectivePackageType === "ATV"
         ? STEPS.filter((s) => s.id !== "models")
-        : [...STEPS],
+        : effectivePackageType === "CATAMARAN"
+          ? STEPS.filter((s) => s.id !== "pricing" && s.id !== "pickup")
+          : [...STEPS],
     [effectivePackageType]
   );
 
   React.useEffect(() => {
     if (effectivePackageType === "ATV" && activeStep === "models") {
       setActiveStep("pricing");
+    } else if (
+      effectivePackageType === "CATAMARAN" &&
+      (activeStep === "pricing" || activeStep === "pickup")
+    ) {
+      setActiveStep("models");
     }
   }, [effectivePackageType, activeStep, setActiveStep]);
 
@@ -1194,7 +1247,9 @@ export function SimpleProductBuilder({
                                 ? "Boat & Duration Options"
                                 : step.id === "models" && effectivePackageType === "TOUR_PACKAGE"
                                   ? "Tour Options"
-                                  : step.label}
+                                  : step.id === "models" && effectivePackageType === "CATAMARAN"
+                                    ? "Catamaran Configuration"
+                                    : step.label}
                       </span>
                     </span>
                     {hasError && (
@@ -1245,6 +1300,11 @@ export function SimpleProductBuilder({
                       config={draft.aquaThrillConfig}
                       onChange={(aquaThrillConfig) => updateDraft({ aquaThrillConfig })}
                     />
+                  ) : effectivePackageType === "CATAMARAN" ? (
+                    <CatamaranConfigSection
+                      config={draft.catamaranConfig}
+                      onChange={(catamaranConfig) => updateDraft({ catamaranConfig })}
+                    />
                   ) : (
                     <JetskiModelsSection
                       packages={draft.packages}
@@ -1254,7 +1314,7 @@ export function SimpleProductBuilder({
                     />
                   )
                 )}
-                {activeStep === "pricing" && (
+                {activeStep === "pricing" && effectivePackageType !== "CATAMARAN" && (
                   <PricingSection
                     pricing={draft.pricing}
                     packages={draft.packages}
@@ -1341,7 +1401,7 @@ export function SimpleProductBuilder({
                     }
                   />
                 )}
-                {activeStep === "pickup" && (
+                {activeStep === "pickup" && effectivePackageType !== "CATAMARAN" && (
                   <PickupTransfersSection
                     assignments={draft.pickupAssignments}
                     customPickupZones={draft.pickupZones ?? []}

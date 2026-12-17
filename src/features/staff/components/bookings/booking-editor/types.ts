@@ -78,13 +78,24 @@ export interface SireyElephantsEditorState {
   includePhotography: boolean;
 }
 
+export interface CatamaranEditorState {
+  type: "CATAMARAN";
+  packageId: string;
+  destinationId?: string | null;
+  departureSchedule?: string | null;
+  adults: number;
+  children: number;
+  infants: number;
+}
+
 export type PackageEditorState =
   | TourPackageEditorState
   | AquaThrillEditorState
   | JetSkiEditorState
   | AtvEditorState
   | BuggyEditorState
-  | SireyElephantsEditorState;
+  | SireyElephantsEditorState
+  | CatamaranEditorState;
 
 export type PackageAmendmentPayload =
   | {

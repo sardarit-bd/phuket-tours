@@ -7,6 +7,8 @@ import { Clock, MapPin, Star, Heart, ArrowRight } from "lucide-react";
 import { Tour } from "../types/tour";
 import { resolveTourDuration } from "../utils/format-tour-duration";
 import { resolveCanonicalTourType } from "../utils/tour-type-resolver";
+import { getCatamaranStartingPrice } from "../utils/catamaran-pricing";
+import type { CatamaranConfig } from "@/features/admin/types/product-builder";
 import { deriveJetskiDisplayPrice } from "@/lib/pricing";
 import { cn, formatPrice } from "@/lib/utils";
 
@@ -62,6 +64,18 @@ export function TourCard({
   const canonicalType = React.useMemo(() => resolveCanonicalTourType(tour), [tour]);
   const isJetskiCard = canonicalType === "JETSKI";
   const isBuggyCard = canonicalType === "BUGGY";
+  const isCatamaranCard = canonicalType === "CATAMARAN";
+
+  const catamaranConfig = React.useMemo(() => {
+    if (!isCatamaranCard) return null;
+    const raw = (tour.metadata as { catamaranConfig?: CatamaranConfig } | undefined)?.catamaranConfig;
+    return raw && Array.isArray(raw.programs) ? raw : null;
+  }, [isCatamaranCard, tour.metadata]);
+
+  const lowestCatamaranPrice = React.useMemo(
+    () => (isCatamaranCard ? getCatamaranStartingPrice(catamaranConfig) : null),
+    [isCatamaranCard, catamaranConfig]
+  );
 
   // ATV-only duration pricing metadata (strictly excluded from Jet Ski cards)
   const activeAtvDurations = React.useMemo(() => {
@@ -203,11 +217,15 @@ export function TourCard({
         (hasConfiguredBuggyPackages ||
           tour.price.hasPrice === false ||
           !(Number(tour.price.amount) > 0))
-      : lowestAtvDriverPrice === null && tour.price.hasPrice === false;
+      : isCatamaranCard
+        ? lowestCatamaranPrice === null &&
+          (tour.price.hasPrice === false || !(Number(tour.price.amount) > 0))
+        : lowestAtvDriverPrice === null && tour.price.hasPrice === false;
 
   const hasDiscount =
     !isJetskiCard &&
     !isBuggyCard &&
+    !isCatamaranCard &&
     !isPriceUnavailable &&
     tour.price.hasPrice !== false &&
     tour.price.originalAmount !== undefined &&
@@ -218,6 +236,8 @@ export function TourCard({
     ? (lowestJetskiModelPrice ?? tour.price.amount)
     : isBuggyCard
       ? (lowestBuggyOptionPrice ?? tour.price.amount)
+      : isCatamaranCard
+        ? (lowestCatamaranPrice ?? tour.price.amount)
       : (lowestAtvDriverPrice ?? tour.price.amount);
 
   const priceDisplay = isPriceUnavailable

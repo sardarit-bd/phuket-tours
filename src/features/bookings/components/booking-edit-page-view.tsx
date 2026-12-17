@@ -38,6 +38,7 @@ const PACKAGE_TYPE_LABELS: Record<StrictBookingPackageType, string> = {
   ATV: "ATV Adventure",
   BUGGY: "Buggy Adventure",
   SIREY_ELEPHANTS: "Sirey Elephants",
+  CATAMARAN: "Catamaran",
   UNKNOWN: "Unsupported Package",
 };
 

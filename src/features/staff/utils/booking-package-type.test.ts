@@ -43,7 +43,8 @@ describe("resolveBookingPackageType — All 6 Package Types Matrix", () => {
     ).toBe("TOUR_PACKAGE");
   });
 
-  it("provides human-readable labels for all 6 package types", () => {
-    expect(Object.keys(BOOKING_PACKAGE_TYPE_LABELS)).toHaveLength(6);
+  it("provides human-readable labels for all 7 package types", () => {
+    expect(Object.keys(BOOKING_PACKAGE_TYPE_LABELS)).toHaveLength(7);
+    expect(BOOKING_PACKAGE_TYPE_LABELS.CATAMARAN).toBe("Catamaran Package");
   });
 });

@@ -4,7 +4,8 @@ export type BookingPackageType =
   | "JETSKI"
   | "ATV"
   | "BUGGY"
-  | "SIREY_ELEPHANTS";
+  | "SIREY_ELEPHANTS"
+  | "CATAMARAN";
 
 export interface BookingPackageTypeInput {
   service?: {
@@ -31,6 +32,7 @@ export function resolveBookingPackageType(
   if (editorType === "ATV" || bkgMeta.atvPricingSnapshot) return "ATV";
   if (editorType === "BUGGY" || bkgMeta.buggyPricingSnapshot) return "BUGGY";
   if (editorType === "SIREY_ELEPHANTS" || bkgMeta.sireyElephantsSnapshot) return "SIREY_ELEPHANTS";
+  if (editorType === "CATAMARAN" || bkgMeta.catamaranPricingSnapshot) return "CATAMARAN";
   if (editorType === "JETSKI") return "JETSKI";
   if (editorType === "TOUR_PACKAGE" || editorType === "STANDARD" || bkgMeta.tourPackageSnapshot) {
     return "TOUR_PACKAGE";
@@ -52,4 +54,5 @@ export const BOOKING_PACKAGE_TYPE_LABELS: Record<BookingPackageType, string> = {
   ATV: "ATV Package",
   BUGGY: "Buggy Package",
   SIREY_ELEPHANTS: "Sirey Elephants Package",
+  CATAMARAN: "Catamaran Package",
 };
