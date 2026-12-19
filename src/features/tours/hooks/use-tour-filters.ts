@@ -16,8 +16,12 @@ export const initialFilterState: TourFilterState = {
   limit: 12,
 };
 
-export function useTourFilters() {
-  const [filters, setFilters] = useState<TourFilterState>(initialFilterState);
+export function useTourFilters(initialCategory?: string) {
+  const normalizedInitialCategory = initialCategory?.trim() || "all";
+  const [filters, setFilters] = useState<TourFilterState>(() => ({
+    ...initialFilterState,
+    category: normalizedInitialCategory,
+  }));
 
   // Lazy initialize favorites from localStorage on client
   const [favorites, setFavorites] = useState<string[]>(() => {

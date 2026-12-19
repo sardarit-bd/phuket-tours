@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useSearchParams } from "next/navigation";
 import { Container } from "@/components/layout/container";
 import {
   TourSearchBar,
@@ -151,6 +152,9 @@ function useMaxPriceFromData(
 }
 
 export function ToursPageContent() {
+  const searchParams = useSearchParams();
+  const urlCategory = (searchParams?.get("category") || "").trim() || "all";
+
   const {
     filters,
     setSearch,
@@ -166,7 +170,11 @@ export function ToursPageContent() {
     activeFilterCount,
     toggleFavorite,
     favorites,
-  } = useTourFilters();
+  } = useTourFilters(urlCategory);
+
+  React.useEffect(() => {
+    setCategory(urlCategory);
+  }, [urlCategory, setCategory]);
 
   // Query tours via RTK Query with the backend /services endpoint
   const { data, isLoading, isError, refetch } = useGetToursQuery({

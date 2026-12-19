@@ -41,6 +41,12 @@ vi.mock("@/features/admin/api/admin-api", () => {
     ]),
     useGetAdminServicePricingQuery: vi.fn(() => ({ data: { data: [] }, isLoading: false })),
     useGetAdminServiceAvailabilityQuery: vi.fn(() => ({ data: { data: [] }, isLoading: false })),
+    useGetAdminTourCategoriesQuery: vi.fn(() => ({
+      data: { success: true, data: [] },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    })),
     useDeleteAdminServiceMutation: vi.fn(() => [
       vi.fn().mockReturnValue({ unwrap: vi.fn().mockResolvedValue({ success: true, data: { id: "tour-101", name: "Similan Islands Tour" } }) }),
       { isLoading: false },

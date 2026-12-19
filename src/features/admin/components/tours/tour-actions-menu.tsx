@@ -11,8 +11,16 @@ import {
   FileEdit,
   Loader2,
   Trash2,
+  MessageCircle,
+  Link2,
+  Check,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  buildTourUrl,
+  buildTourShareMessage,
+  buildWhatsAppShareUrl,
+} from "@/lib/share/whatsapp";
 import type { AdminServiceRecord, AdminServiceStatus } from "../../types/admin";
 
 export interface TourActionsMenuProps {
@@ -39,6 +47,13 @@ export function TourActionsMenu({
   canDelete = false,
 }: TourActionsMenuProps) {
   const [isOpen, setIsOpen] = React.useState(false);
+  const [copiedLink, setCopiedLink] = React.useState(false);
+  const isPublished = tour.status === "PUBLISHED";
+  const publicTourUrl = buildTourUrl(tour.id);
+  const whatsappShareUrl = buildWhatsAppShareUrl(
+    buildTourShareMessage(tour.name),
+    publicTourUrl
+  );
   const isClient = React.useSyncExternalStore(emptySubscribe, () => true, () => false);
   const [menuPosition, setMenuPosition] = React.useState<{ top: number; left: number }>({
     top: 0,
@@ -128,6 +143,22 @@ export function TourActionsMenu({
     action();
   };
 
+  const handleCopyPublicLink = async () => {
+    if (!isPublished) return;
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(publicTourUrl);
+      }
+      setCopiedLink(true);
+      setTimeout(() => {
+        setCopiedLink(false);
+        setIsOpen(false);
+      }, 900);
+    } catch {
+      setIsOpen(false);
+    }
+  };
+
   const toggleOpen = () => {
     if (isUpdatingStatus) return;
     if (!isOpen) {
@@ -188,6 +219,38 @@ export function TourActionsMenu({
               <Eye className="h-4 w-4 text-[#74818A]" />
               <span>View Details</span>
             </button>
+
+            {isPublished && (
+              <>
+                <div className="my-1 border-t border-[#E5EAED]" />
+                <a
+                  href={whatsappShareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  role="menuitem"
+                  onClick={() => setIsOpen(false)}
+                  data-testid={`share-tour-whatsapp-${tour.id}`}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer text-left"
+                >
+                  <MessageCircle className="h-4 w-4 text-emerald-600" />
+                  <span>Share via WhatsApp</span>
+                </a>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleCopyPublicLink}
+                  data-testid={`copy-tour-link-${tour.id}`}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[#18282A] hover:bg-[#F5F8F9] transition-colors cursor-pointer text-left"
+                >
+                  {copiedLink ? (
+                    <Check className="h-4 w-4 text-emerald-600" />
+                  ) : (
+                    <Link2 className="h-4 w-4 text-[#74818A]" />
+                  )}
+                  <span>{copiedLink ? "Link Copied!" : "Copy Public Link"}</span>
+                </button>
+              </>
+            )}
 
             {canEdit && (
               <>

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Plus, Compass } from "lucide-react";
+import { Plus, Compass, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatReportCount } from "../../utils/format";
 
@@ -7,6 +7,7 @@ export interface ToursHeaderProps {
   totalCount?: number;
   isLoading?: boolean;
   onAddNewTour?: () => void;
+  onShareLinks?: () => void;
   canCreate?: boolean;
 }
 
@@ -14,6 +15,7 @@ export function ToursHeader({
   totalCount,
   isLoading = false,
   onAddNewTour,
+  onShareLinks,
   canCreate = true,
 }: ToursHeaderProps) {
   return (
@@ -42,8 +44,21 @@ export function ToursHeader({
         </p>
       </div>
 
-      {canCreate && onAddNewTour && (
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2.5">
+        {onShareLinks && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onShareLinks}
+            className="inline-flex items-center gap-2 rounded-xl border-[#C9D6D8] bg-white px-3.5 py-2 text-sm font-semibold text-[#18282A] shadow-xs hover:bg-[#F5F8F9] hover:border-[#176779] hover:text-[#176779] transition-colors cursor-pointer"
+            data-testid="share-links-button"
+          >
+            <Share2 className="h-4 w-4" />
+            <span>Share Links</span>
+          </Button>
+        )}
+
+        {canCreate && onAddNewTour && (
           <Button
             type="button"
             onClick={onAddNewTour}
@@ -53,8 +68,8 @@ export function ToursHeader({
             <Plus className="h-4 w-4 stroke-[2.5]" />
             <span>Add New Tour</span>
           </Button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
