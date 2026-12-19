@@ -2,14 +2,49 @@ import { siteConfig } from "@/config/site";
 
 export const PRODUCTION_PUBLIC_URL = "https://www.qbictravel.com";
 
+const IPV4_HOSTNAME_REGEX = /^(\d{1,3}\.){3}\d{1,3}$/;
+
+/**
+ * Returns true if the URL's hostname is a non-loopback IP address
+ * (e.g., a raw VPS IP like 72.61.112.137) rather than a real domain or localhost.
+ */
+function isPublicIpUrl(url: string): boolean {
+  try {
+    const { hostname } = new URL(url);
+    if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]") {
+      return false;
+    }
+    if (IPV4_HOSTNAME_REGEX.test(hostname)) {
+      return true;
+    }
+    // IPv6 literal hostnames in URL.hostname are enclosed in brackets
+    if (hostname.startsWith("[") && hostname.endsWith("]")) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Normalizes the public base URL (trims whitespace and strips trailing slashes).
- * Falls back to siteConfig.url, or PRODUCTION_PUBLIC_URL if unset.
+ * Prefers an explicit baseUrl, then NEXT_PUBLIC_SITE_URL, then siteConfig.url.
+ * Preserves localhost/127.0.0.1 for local development, but replaces raw public
+ * server IP addresses (e.g. https://72.61.112.137) with PRODUCTION_PUBLIC_URL.
  */
 function normalizeBaseUrl(baseUrl?: string): string {
-  const raw = (baseUrl ?? siteConfig.url ?? "").trim();
-  if (!raw) return PRODUCTION_PUBLIC_URL;
-  return raw.replace(/\/+$/, "");
+  const configured = (
+    baseUrl ??
+    process.env.NEXT_PUBLIC_SITE_URL ??
+    siteConfig.url ??
+    ""
+  ).trim();
+
+  if (!configured) return PRODUCTION_PUBLIC_URL;
+  if (isPublicIpUrl(configured)) return PRODUCTION_PUBLIC_URL;
+
+  return configured.replace(/\/+$/, "");
 }
 
 /**

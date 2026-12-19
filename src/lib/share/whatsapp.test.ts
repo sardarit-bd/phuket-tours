@@ -29,6 +29,30 @@ describe("whatsapp share & public URL utilities", () => {
         "https://www.qbictravel.com/tours?category=jet-ski"
       );
     });
+
+    it("replaces raw public server IP addresses with the canonical production domain", () => {
+      expect(buildCategoryUrl("jet-ski", "https://72.61.112.137")).toBe(
+        "https://www.qbictravel.com/tours?category=jet-ski"
+      );
+      expect(buildTourUrl("tour-123", "http://72.61.112.137:3003")).toBe(
+        "https://www.qbictravel.com/tours/tour-123"
+      );
+    });
+
+    it("preserves localhost and 127.0.0.1 for local development", () => {
+      expect(buildCategoryUrl("jet-ski", "http://localhost:3000")).toBe(
+        "http://localhost:3000/tours?category=jet-ski"
+      );
+      expect(buildCategoryUrl("jet-ski", "http://127.0.0.1:3000")).toBe(
+        "http://127.0.0.1:3000/tours?category=jet-ski"
+      );
+    });
+
+    it("preserves a custom configured domain", () => {
+      expect(buildCategoryUrl("jet-ski", "https://staging.qbictravel.com/")).toBe(
+        "https://staging.qbictravel.com/tours?category=jet-ski"
+      );
+    });
   });
 
   describe("buildTourUrl", () => {
