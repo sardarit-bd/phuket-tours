@@ -73,6 +73,40 @@ export function JetSkiBookingEditor({
           />
         </label>
       </div>
+      <div
+        data-testid="jetski-editor-insurance-controls"
+        className="rounded-xl border border-[#DCE5E7] bg-[#F8FAFC] p-3 space-y-2.5 text-xs"
+      >
+        <label className="flex items-center justify-between gap-2 cursor-pointer">
+          <span className="font-bold text-[#18282A]">Jet Ski Damage Insurance</span>
+          <input
+            type="checkbox"
+            checked={Boolean(state.includeJetskiInsurance)}
+            onChange={(e) => onChange({ includeJetskiInsurance: e.target.checked })}
+            data-testid="jetski-editor-insurance-toggle"
+            className="h-4 w-4 rounded border-slate-300"
+          />
+        </label>
+        {state.includeJetskiInsurance && (
+          <label className="flex items-center justify-between gap-2">
+            <span className="text-[#74818A]">Insurance Price Override ({currency}, optional)</span>
+            <input
+              type="number"
+              min={0}
+              value={state.jetskiInsurancePriceOverride ?? ""}
+              onChange={(e) =>
+                onChange({
+                  jetskiInsurancePriceOverride:
+                    e.target.value.trim() === "" ? null : Math.max(0, Number(e.target.value) || 0),
+                })
+              }
+              placeholder="Default"
+              data-testid="jetski-editor-insurance-price-input"
+              className="w-24 rounded-lg border border-[#DCE5E7] bg-white px-2 py-1 text-right font-semibold"
+            />
+          </label>
+        )}
+      </div>
     </div>
   );
 }

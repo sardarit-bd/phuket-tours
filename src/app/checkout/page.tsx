@@ -39,7 +39,10 @@ import { useGetTourByIdQuery } from "@/features/tours/api/tours-api";
 import { resolveTourDuration } from "@/features/tours/utils/format-tour-duration";
 import { formatDurationFromMinutes } from "@/features/tours/utils/duration-converter";
 import { resolveCanonicalTourType } from "@/features/tours/utils/tour-type-resolver";
-import type { CatamaranConfig } from "@/features/admin/types/product-builder";
+import type {
+  CatamaranConfig,
+  JetskiInsuranceConfig,
+} from "@/features/admin/types/product-builder";
 import {
   CatamaranConfigurator,
   buildDefaultCatamaranSelection,
@@ -412,6 +415,16 @@ function CheckoutContent() {
   const [catamaranSelection, setCatamaranSelection] = useState<CatamaranSelectionState | null>(null);
   const [catamaranBreakdown, setCatamaranBreakdown] =
     useState<CatamaranLivePricingBreakdown | null>(null);
+  const jetskiInsuranceConfig = (
+    (tour as { metadata?: { jetskiInsuranceConfig?: JetskiInsuranceConfig } } | undefined)
+      ?.metadata?.jetskiInsuranceConfig ?? null
+  );
+  const isJetskiInsuranceSelectable = Boolean(
+    editorType === "JETSKI" && jetskiInsuranceConfig?.enabled
+  );
+  const resolvedJetskiInsuranceBasis =
+    jetskiInsuranceConfig?.pricingBasis === "PER_BOOKING" ? "PER_BOOKING" : "PER_JETSKI";
+  const [includeJetskiInsurance, setIncludeJetskiInsurance] = useState(false);
 
   React.useEffect(() => {
     if (!isCatamaranDynamicCheckout || !catamaranConfig) return;
@@ -911,10 +924,23 @@ function CheckoutContent() {
       return Math.round((atvTotal + pickupSurcharge) * 100) / 100;
     }
     if ((isJetskiTour || isAquaThrillTour) && selectedMultiModels.length > 0) {
-      return Math.round((multiModelSubtotal + pickupSurcharge) * 100) / 100;
+      const totalJetskiUnits = selectedMultiModels.reduce((sum, m) => sum + Math.max(1, m.quantity), 0);
+      const insuranceCharge =
+        isJetskiInsuranceSelectable && jetskiInsuranceConfig && includeJetskiInsurance
+          ? resolvedJetskiInsuranceBasis === "PER_JETSKI"
+            ? jetskiInsuranceConfig.price * totalJetskiUnits
+            : jetskiInsuranceConfig.price
+          : 0;
+      return Math.round((multiModelSubtotal + pickupSurcharge + insuranceCharge) * 100) / 100;
     }
     if (isPackageTour && selectedPackage) {
-      return Math.round((selectedPackage.sellingPrice * effectivePackageQuantity + pickupSurcharge) * 100) / 100;
+      const insuranceCharge =
+        isJetskiInsuranceSelectable && jetskiInsuranceConfig && includeJetskiInsurance
+          ? resolvedJetskiInsuranceBasis === "PER_JETSKI"
+            ? jetskiInsuranceConfig.price * effectivePackageQuantity
+            : jetskiInsuranceConfig.price
+          : 0;
+      return Math.round((selectedPackage.sellingPrice * effectivePackageQuantity + pickupSurcharge + insuranceCharge) * 100) / 100;
     }
     return (
       Math.round(
@@ -931,6 +957,8 @@ function CheckoutContent() {
     isTourPackageDynamicCheckout,
     tourPackagePreview,
     isJetskiTour,
+    jetskiInsuranceConfig,
+    includeJetskiInsurance,
     isAquaThrillTour,
     selectedMultiModels.length,
     multiModelSubtotal,
@@ -1214,6 +1242,9 @@ function CheckoutContent() {
               ? ("PRIVATE_TRANSFER" as const)
               : ("STANDARD_PICKUP" as const),
           ...(isTourPackageDynamicCheckout ? { includeLanguageGuide } : {}),
+          ...(isJetskiInsuranceSelectable
+            ? { includeJetskiInsurance }
+            : {}),
           ...(isCatamaranDynamicCheckout && catamaranSelection
             ? {
                 packageId: catamaranSelection.programId,
@@ -1360,6 +1391,9 @@ function CheckoutContent() {
               ? ("PRIVATE_TRANSFER" as const)
               : ("STANDARD_PICKUP" as const),
           ...(isTourPackageDynamicCheckout ? { includeLanguageGuide } : {}),
+          ...(isJetskiInsuranceSelectable
+            ? { includeJetskiInsurance }
+            : {}),
           ...(isCatamaranDynamicCheckout && catamaranSelection
             ? {
                 packageId: catamaranSelection.programId,
@@ -1480,6 +1514,9 @@ function CheckoutContent() {
               ? ("PRIVATE_TRANSFER" as const)
               : ("STANDARD_PICKUP" as const),
           ...(isTourPackageDynamicCheckout ? { includeLanguageGuide } : {}),
+          ...(isJetskiInsuranceSelectable
+            ? { includeJetskiInsurance }
+            : {}),
           ...(isCatamaranDynamicCheckout && catamaranSelection
             ? {
                 packageId: catamaranSelection.programId,
@@ -2231,6 +2268,43 @@ function CheckoutContent() {
                   }
                 }}
               />
+            )}
+
+            {isJetskiInsuranceSelectable && jetskiInsuranceConfig && (
+              <div
+                data-testid="checkout-jetski-insurance-card"
+                className="rounded-2xl border border-[#DCE6E9] bg-[#F8FAFB] p-5 space-y-2.5"
+              >
+                <label className="flex items-start justify-between gap-3 cursor-pointer">
+                  <div className="flex items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={includeJetskiInsurance}
+                      onChange={(e) => setIncludeJetskiInsurance(e.target.checked)}
+                      data-testid="checkout-jetski-insurance-checkbox"
+                      className="mt-1 h-4 w-4 rounded border-slate-300"
+                    />
+                    <div className="space-y-0.5">
+                      <p className="text-sm font-bold text-[#18282A]">
+                        Jet Ski Damage Insurance (Optional)
+                      </p>
+                      <p className="text-xs text-[#74818A]">
+                        Damage coverage up to{" "}
+                        <strong>
+                          {jetskiInsuranceConfig.currency || "THB"}{" "}
+                          {Number(jetskiInsuranceConfig.maxCoverage ?? 50000).toLocaleString()}
+                        </strong>{" "}
+                        for accidental Jet Ski damage during your tour.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="shrink-0 text-sm font-bold text-[#176779]">
+                    +{jetskiInsuranceConfig.currency || "THB"}{" "}
+                    {Number(jetskiInsuranceConfig.price ?? 1000).toLocaleString()}
+                    {resolvedJetskiInsuranceBasis === "PER_JETSKI" ? " / Jet Ski" : ""}
+                  </span>
+                </label>
+              </div>
             )}
 
             {isCatamaranDynamicCheckout && catamaranConfig && catamaranSelection && (

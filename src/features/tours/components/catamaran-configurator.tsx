@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Anchor, AlertTriangle, Calendar, Users, Utensils, Sparkles, MapPin, Clock } from "lucide-react";
+import { CustomSelect } from "@/components/ui/custom-select";
 import type { CatamaranConfig } from "@/features/admin/types/product-builder";
 import {
   computeCatamaranLivePricing,
@@ -225,18 +226,17 @@ export function CatamaranConfigurator({
             <MapPin className="h-3.5 w-3.5 text-cyan-700" />
             Destination
           </label>
-          <select
+          <CustomSelect<string>
             value={value.destinationId ?? ""}
-            onChange={(e) => onChange({ ...value, destinationId: e.target.value || null })}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            {compatibleDestinations.map((dest) => (
-              <option key={dest.id} value={dest.id}>
-                {dest.name}
-                {dest.additionalPrice ? ` (+${fmt(dest.additionalPrice)})` : ""}
-              </option>
-            ))}
-          </select>
+            onChange={(val) => onChange({ ...value, destinationId: val || null })}
+            options={compatibleDestinations.map((dest) => ({
+              value: dest.id,
+              label: `${dest.name}${dest.additionalPrice ? ` (+${fmt(dest.additionalPrice)})` : ""}`,
+            }))}
+            usePortal
+            aria-label="Destination"
+            data-testid="catamaran-destination-select"
+          />
         </div>
       )}
 
@@ -247,17 +247,14 @@ export function CatamaranConfigurator({
             <Clock className="h-3.5 w-3.5 text-cyan-700" />
             Departure Schedule
           </label>
-          <select
+          <CustomSelect<string>
             value={value.departureSchedule ?? ""}
-            onChange={(e) => onChange({ ...value, departureSchedule: e.target.value || null })}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            {schedules.map((sch) => (
-              <option key={sch} value={sch}>
-                {sch}
-              </option>
-            ))}
-          </select>
+            onChange={(val) => onChange({ ...value, departureSchedule: val || null })}
+            options={schedules.map((sch) => ({ value: sch, label: sch }))}
+            usePortal
+            aria-label="Departure Schedule"
+            data-testid="catamaran-schedule-select"
+          />
         </div>
       )}
 

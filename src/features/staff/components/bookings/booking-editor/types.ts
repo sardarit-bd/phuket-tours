@@ -46,6 +46,8 @@ export interface JetSkiEditorState {
   packageQuantity: number;
   riders: number;
   selectedModels: Record<string, { quantity: number; riders: number }>;
+  includeJetskiInsurance?: boolean;
+  jetskiInsurancePriceOverride?: number | null;
 }
 
 export interface AtvEditorState {

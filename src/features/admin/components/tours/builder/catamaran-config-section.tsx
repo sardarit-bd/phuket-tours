@@ -5,6 +5,7 @@ import { Plus, Trash2, AlertTriangle, Anchor, ChevronDown, ChevronRight } from "
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { CustomSelect, type SelectOption } from "@/components/ui/custom-select";
 
 const Label = ({
   children,
@@ -392,18 +393,21 @@ export function CatamaranConfigSection({ config, onChange }: CatamaranConfigSect
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <Label htmlFor="catamaran-price-basis">Customer-Facing Price Basis</Label>
-            <select
+            <CustomSelect<CatamaranPriceBasis>
               id="catamaran-price-basis"
-              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
               value={value.customerFacingPriceBasis ?? "UNCONFIRMED"}
-              onChange={(e) =>
-                update({ customerFacingPriceBasis: e.target.value as CatamaranPriceBasis })
+              onChange={(val) => update({ customerFacingPriceBasis: val })}
+              options={
+                [
+                  { value: "UNCONFIRMED", label: "Unconfirmed (Pending Client Confirmation)" },
+                  { value: "RECOMMENDED", label: "Recommended Selling Price" },
+                  { value: "NET", label: "Net Selling Price" },
+                ] as SelectOption<CatamaranPriceBasis>[]
               }
-            >
-              <option value="UNCONFIRMED">Unconfirmed (Pending Client Confirmation)</option>
-              <option value="RECOMMENDED">Recommended Selling Price</option>
-              <option value="NET">Net Selling Price</option>
-            </select>
+              usePortal
+              aria-label="Customer-Facing Price Basis"
+              data-testid="catamaran-price-basis-select"
+            />
           </div>
           <div className="flex items-center gap-2 pt-6">
             <input
@@ -705,20 +709,22 @@ export function CatamaranConfigSection({ config, onChange }: CatamaranConfigSect
             </div>
             <div>
               <Label>Season Type</Label>
-              <select
-                className="w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-sm"
+              <CustomSelect<"STANDARD" | "PEAK">
                 value={period.seasonType}
-                onChange={(e) =>
+                onChange={(val) =>
                   update({
                     seasonPeriods: seasonPeriods.map((p, i) =>
-                      i === idx ? { ...p, seasonType: e.target.value as "STANDARD" | "PEAK" } : p
+                      i === idx ? { ...p, seasonType: val } : p
                     ),
                   })
                 }
-              >
-                <option value="STANDARD">Standard</option>
-                <option value="PEAK">Peak Season</option>
-              </select>
+                options={[
+                  { value: "STANDARD", label: "Standard" },
+                  { value: "PEAK", label: "Peak Season" },
+                ]}
+                usePortal
+                aria-label="Season Type"
+              />
             </div>
             <div>
               <Label>Start (MM-DD or YYYY-MM-DD)</Label>
@@ -806,23 +812,23 @@ export function CatamaranConfigSection({ config, onChange }: CatamaranConfigSect
             </div>
             <div>
               <Label>Pricing Mode</Label>
-              <select
-                className="w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-sm"
+              <CustomSelect<"INCLUDED" | "PER_GUEST" | "PER_BOOKING">
                 value={food.pricingMode}
-                onChange={(e) =>
+                onChange={(val) =>
                   update({
                     foodMenuOptions: foodMenuOptions.map((f, i) =>
-                      i === idx
-                        ? { ...f, pricingMode: e.target.value as "INCLUDED" | "PER_GUEST" | "PER_BOOKING" }
-                        : f
+                      i === idx ? { ...f, pricingMode: val } : f
                     ),
                   })
                 }
-              >
-                <option value="INCLUDED">Included</option>
-                <option value="PER_GUEST">Per Guest</option>
-                <option value="PER_BOOKING">Per Booking</option>
-              </select>
+                options={[
+                  { value: "INCLUDED", label: "Included" },
+                  { value: "PER_GUEST", label: "Per Guest" },
+                  { value: "PER_BOOKING", label: "Per Booking" },
+                ]}
+                usePortal
+                aria-label="Food Pricing Mode"
+              />
             </div>
             <div>
               <Label>Price (THB)</Label>
@@ -884,23 +890,23 @@ export function CatamaranConfigSection({ config, onChange }: CatamaranConfigSect
             </div>
             <div>
               <Label>Pricing Mode</Label>
-              <select
-                className="w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-sm"
+              <CustomSelect<"PER_BOOKING" | "PER_GUEST" | "PER_HOUR">
                 value={svc.pricingMode}
-                onChange={(e) =>
+                onChange={(val) =>
                   update({
                     optionalServices: optionalServices.map((s, i) =>
-                      i === idx
-                        ? { ...s, pricingMode: e.target.value as "PER_BOOKING" | "PER_GUEST" | "PER_HOUR" }
-                        : s
+                      i === idx ? { ...s, pricingMode: val } : s
                     ),
                   })
                 }
-              >
-                <option value="PER_BOOKING">Per Booking</option>
-                <option value="PER_GUEST">Per Guest</option>
-                <option value="PER_HOUR">Per Hour</option>
-              </select>
+                options={[
+                  { value: "PER_BOOKING", label: "Per Booking" },
+                  { value: "PER_GUEST", label: "Per Guest" },
+                  { value: "PER_HOUR", label: "Per Hour" },
+                ]}
+                usePortal
+                aria-label="Optional Service Pricing Mode"
+              />
             </div>
             <div>
               <Label>Price (THB)</Label>
