@@ -3,7 +3,11 @@ export const siteConfig = {
   shortName: "Discover Phuket Tours",
   description:
     "Discover the beauty of Phuket and the Andaman Sea. Premium island hopping, cultural explorations, and unforgettable experiences curated with local expertise.",
-  url: process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
+  url:
+    process.env.NEXT_PUBLIC_APP_URL ||
+    (process.env.NODE_ENV === "production"
+      ? "https://www.qbictravel.com"
+      : "http://localhost:3000"),
   contact: {
     phone: "+66 76 123 4567",
     whatsapp: "+66 81 234 5678",

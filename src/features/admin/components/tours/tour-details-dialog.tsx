@@ -16,6 +16,9 @@ import {
   Compass,
   ImageIcon,
   Edit,
+  MessageCircle,
+  Link2,
+  Check,
 } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -23,6 +26,11 @@ import { TourStatusBadge } from "./tour-status-badge";
 import { formatDate } from "../../utils/format";
 import { formatDurationFromMinutes } from "@/features/tours/utils/duration-converter";
 import { useGetAdminServiceByIdQuery } from "../../api/admin-api";
+import {
+  buildTourUrl,
+  buildTourShareMessage,
+  buildWhatsAppShareUrl,
+} from "@/lib/share/whatsapp";
 import type {
   AdminServiceRecord,
   TourMetadata,
@@ -44,6 +52,7 @@ export function TourDetailsDialog({
   onEdit,
 }: TourDetailsDialogProps) {
   const tourId = tour?.id || "";
+  const [copiedLink, setCopiedLink] = React.useState(false);
   // Query full detail record from server when dialog is open
   const { data: detailResponse } = useGetAdminServiceByIdQuery(tourId, {
     skip: !isOpen || !tourId,
@@ -54,6 +63,25 @@ export function TourDetailsDialog({
   // Strict package isolation: ignore stale detail response from a previously opened package
   const detail = detailResponse?.data?.id === tour.id ? detailResponse.data : undefined;
   const currentRecord = detail || tour;
+  const isPublished = currentRecord.status === "PUBLISHED";
+  const publicTourUrl = buildTourUrl(currentRecord.id);
+  const whatsappShareUrl = buildWhatsAppShareUrl(
+    buildTourShareMessage(currentRecord.name),
+    publicTourUrl
+  );
+
+  const handleCopyPublicLink = async () => {
+    if (!isPublished) return;
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(publicTourUrl);
+      }
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
   const metadata = (currentRecord.metadata || {}) as TourMetadata & {
     editorType?: string;
     atvPricingConfig?: {
@@ -553,29 +581,69 @@ export function TourDetailsDialog({
         </div>
 
         {/* Footer Actions */}
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#E5EAED]">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            className="rounded-xl text-xs font-semibold text-[#74818A] hover:bg-[#F8FAFB] cursor-pointer"
-          >
-            Close
-          </Button>
-          {onEdit && (
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E5EAED]">
+          <div className="flex flex-wrap items-center gap-2">
+            {isPublished ? (
+              <>
+                <a
+                  href={whatsappShareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="tour-details-whatsapp-share-btn"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  <span>Share via WhatsApp</span>
+                </a>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleCopyPublicLink}
+                  data-testid="tour-details-copy-link-btn"
+                  className="inline-flex items-center gap-1.5 rounded-xl text-xs font-semibold text-[#18282A] hover:bg-[#F8FAFB] cursor-pointer"
+                >
+                  {copiedLink ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <Link2 className="h-3.5 w-3.5 text-[#74818A]" />
+                  )}
+                  <span>{copiedLink ? "Link Copied!" : "Copy Public Link"}</span>
+                </Button>
+              </>
+            ) : (
+              <span
+                data-testid="tour-details-share-disabled-note"
+                className="text-xs text-[#74818A]"
+              >
+                Publish this tour to share its public link.
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3">
             <Button
               type="button"
-              onClick={() => {
-                onClose();
-                onEdit(currentRecord);
-              }}
-              data-testid="edit-tour-from-modal-btn"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#176779] px-4 text-xs font-semibold text-white hover:bg-[#125261] transition-colors cursor-pointer"
+              variant="outline"
+              onClick={onClose}
+              className="rounded-xl text-xs font-semibold text-[#74818A] hover:bg-[#F8FAFB] cursor-pointer"
             >
-              <Edit className="h-3.5 w-3.5" />
-              <span>Edit Tour Details</span>
+              Close
             </Button>
-          )}
+            {onEdit && (
+              <Button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onEdit(currentRecord);
+                }}
+                data-testid="edit-tour-from-modal-btn"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#176779] px-4 text-xs font-semibold text-white hover:bg-[#125261] transition-colors cursor-pointer"
+              >
+                <Edit className="h-3.5 w-3.5" />
+                <span>Edit Tour Details</span>
+              </Button>
+            )}
+          </div>
         </div>
       </div>
     </Dialog>
