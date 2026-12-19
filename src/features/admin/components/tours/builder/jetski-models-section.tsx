@@ -1,16 +1,33 @@
 "use client";
 
 import * as React from "react";
-import { Plus, Trash2, ArrowUp, ArrowDown, Lock } from "lucide-react";
+import { Plus, Trash2, ArrowUp, ArrowDown, Lock, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { BuilderOptionItem, BuilderPackageType } from "../../../types/product-builder";
+import { CustomSelect, type SelectOption } from "@/components/ui/custom-select";
+import type {
+  BuilderOptionItem,
+  BuilderPackageType,
+  JetskiInsuranceConfig,
+  JetskiInsurancePricingBasis,
+} from "../../../types/product-builder";
 import { DurationPickerField } from "@/features/tours/components/duration-picker-field";
+
+export const DEFAULT_JETSKI_INSURANCE_CONFIG: JetskiInsuranceConfig = {
+  enabled: false,
+  price: 1000,
+  maxCoverage: 50000,
+  pricingBasis: "PER_JETSKI",
+  currency: "THB",
+  description: "Optional damage coverage up to THB 50,000 for accidental Jet Ski damage.",
+};
 
 export interface JetskiModelsSectionProps {
   packages: BuilderOptionItem[];
   defaultCurrency?: string;
   packageType?: BuilderPackageType;
+  insuranceConfig?: JetskiInsuranceConfig;
+  onChangeInsuranceConfig?: (config: JetskiInsuranceConfig) => void;
   onChange: (packages: BuilderOptionItem[]) => void;
 }
 
@@ -18,6 +35,8 @@ export function JetskiModelsSection({
   packages,
   defaultCurrency = "THB",
   packageType = "JETSKI",
+  insuranceConfig,
+  onChangeInsuranceConfig,
   onChange,
 }: JetskiModelsSectionProps) {
   const isAtv = packageType === "ATV";
@@ -428,6 +447,99 @@ export function JetskiModelsSection({
           ))}
         </div>
       )}
+
+      {/* Jet Ski Damage Insurance Configuration (strictly JETSKI only) */}
+      {packageType === "JETSKI" && onChangeInsuranceConfig && (() => {
+        const ins: JetskiInsuranceConfig = {
+          ...DEFAULT_JETSKI_INSURANCE_CONFIG,
+          ...(insuranceConfig ?? {}),
+        };
+        const updateIns = (patch: Partial<JetskiInsuranceConfig>) =>
+          onChangeInsuranceConfig({ ...ins, ...patch });
+
+        return (
+          <div
+            data-testid="jetski-insurance-config-section"
+            className="rounded-2xl border border-[#DCE6E9] bg-[#F8FAFB] p-5 space-y-4"
+          >
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-2.5">
+                <ShieldCheck className="h-5 w-5 text-[#176779] shrink-0 mt-0.5" />
+                <div>
+                  <h3 className="text-sm font-bold text-[#18282A]">
+                    Jet Ski Damage Insurance
+                  </h3>
+                  <p className="text-xs text-[#74818A]">
+                    Optional accidental damage protection offered exclusively for Jet Ski packages.
+                  </p>
+                </div>
+              </div>
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#18282A] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={ins.enabled}
+                  onChange={(e) => updateIns({ enabled: e.target.checked })}
+                  data-testid="jetski-insurance-enabled-toggle"
+                  className="h-4 w-4 rounded border-slate-300"
+                />
+                <span>{ins.enabled ? "Enabled" : "Disabled"}</span>
+              </label>
+            </div>
+
+            {ins.enabled && (
+              <div className="space-y-4 border-t border-[#E5EAED] pt-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-[#334155]">
+                      Insurance Price ({defaultCurrency || "THB"})
+                    </label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={ins.price}
+                      onChange={(e) =>
+                        updateIns({ price: Math.max(0, Number(e.target.value) || 0) })
+                      }
+                      data-testid="jetski-insurance-price-input"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-[#334155]">
+                      Max Damage Coverage ({defaultCurrency || "THB"})
+                    </label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={ins.maxCoverage}
+                      onChange={(e) =>
+                        updateIns({ maxCoverage: Math.max(0, Number(e.target.value) || 0) })
+                      }
+                      data-testid="jetski-insurance-coverage-input"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-[#334155]">
+                      Pricing Basis
+                    </label>
+                    <CustomSelect<JetskiInsurancePricingBasis>
+                      value={ins.pricingBasis === "PER_BOOKING" ? "PER_BOOKING" : "PER_JETSKI"}
+                      onChange={(val) => updateIns({ pricingBasis: val })}
+                      options={
+                        [
+                          { value: "PER_JETSKI", label: "Per Jet Ski" },
+                          { value: "PER_BOOKING", label: "Per Booking" },
+                        ] as SelectOption<JetskiInsurancePricingBasis>[]
+                      }
+                      aria-label="Pricing Basis"
+                      data-testid="jetski-insurance-basis-select"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 }

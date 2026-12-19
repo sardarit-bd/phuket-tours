@@ -19,11 +19,23 @@ interface JetSkiPackageItem {
   subtotal: number;
 }
 
+interface JetSkiInsuranceSnapshot {
+  selected?: boolean;
+  unitPrice?: number;
+  maxCoverage?: number;
+  pricingBasisUsed?: string;
+  unitCount?: number;
+  insuranceTotal?: number;
+  currency?: string;
+  overridePriceApplied?: boolean;
+}
+
 export function JetSkiBookingDetails({ booking }: PackageBookingDetailsProps) {
   const meta = (booking.metadata || {}) as Record<string, unknown>;
   const items = Array.isArray(meta.packageItems)
     ? (meta.packageItems as JetSkiPackageItem[])
     : [];
+  const insuranceSnap = meta.jetskiInsuranceSnapshot as JetSkiInsuranceSnapshot | undefined;
   const transferSnap = extractBookingTransferSnapshot(meta);
   const lastTransferAmend = extractLastTransferAmendment(meta);
   const cur = booking.currency || "THB";
@@ -76,6 +88,37 @@ export function JetSkiBookingDetails({ booking }: PackageBookingDetailsProps) {
           )}
         </div>
       ) : null}
+
+      {insuranceSnap && (
+        <div
+          data-testid="jetski-insurance-booking-details"
+          className="rounded-xl border border-[#DCE5E7] bg-[#F8FAFC] p-3.5 text-xs space-y-1.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-bold text-[#18282A]">Jet Ski Damage Insurance</span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                insuranceSnap.selected
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-slate-100 text-slate-600"
+              }`}
+            >
+              {insuranceSnap.selected ? "Included" : "Not Selected"}
+            </span>
+          </div>
+          {insuranceSnap.selected && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#74818A]">
+              <span>
+                Coverage up to {formatReportMoney(Number(insuranceSnap.maxCoverage ?? 50000), cur)}
+                {insuranceSnap.overridePriceApplied ? " · Admin/Staff price override" : ""}
+              </span>
+              <span className="font-bold text-[#176779]">
+                {formatReportMoney(Number(insuranceSnap.insuranceTotal ?? 0), cur)}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
 
       {transferSnap && (
         <TransferSnapshotCard

@@ -72,6 +72,17 @@ export interface CatamaranOptionalServiceConfig {
   isActive?: boolean;
 }
 
+export type JetskiInsurancePricingBasis = "PER_BOOKING" | "PER_JETSKI";
+
+export interface JetskiInsuranceConfig {
+  enabled: boolean;
+  price: number;
+  maxCoverage: number;
+  pricingBasis?: JetskiInsurancePricingBasis;
+  currency?: string;
+  description?: string;
+}
+
 export interface CatamaranConfig {
   customerFacingPriceBasis?: CatamaranPriceBasis;
   departurePier?: string;
@@ -396,6 +407,7 @@ export interface BuilderDraftData {
   sireyElephantsConfig?: SireyElephantsConfig;
   aquaThrillConfig?: AquaThrillConfig;
   catamaranConfig?: CatamaranConfig;
+  jetskiInsuranceConfig?: JetskiInsuranceConfig;
   showGlobalTime?: boolean;
   tourPackagePricing?: TourPackagePricingConfig;
 

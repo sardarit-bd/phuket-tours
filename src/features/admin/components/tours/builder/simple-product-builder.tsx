@@ -265,6 +265,9 @@ function hydrateDraftFromRevision(
       | undefined,
     aquaThrillConfig: resolvedAquaThrillConfig,
     catamaranConfig: resolvedCatamaranConfig,
+    jetskiInsuranceConfig: (raw.jetskiInsuranceConfig ?? meta.jetskiInsuranceConfig) as
+      | BuilderDraftData["jetskiInsuranceConfig"]
+      | undefined,
     showGlobalTime: Boolean(raw.showGlobalTime ?? meta.showGlobalTime ?? false),
     tourPackagePricing: (raw.tourPackagePricing ?? meta.tourPackagePricing) as
       | TourPackagePricingConfig
@@ -494,6 +497,7 @@ function serializeDraftForApi(
       ...(draft.sireyElephantsConfig ? { sireyElephantsConfig: draft.sireyElephantsConfig } : {}),
       ...(resolvedAquaConfig ? { aquaThrillConfig: resolvedAquaConfig } : {}),
       ...(resolvedCatamaranConfig ? { catamaranConfig: resolvedCatamaranConfig } : {}),
+      ...(draft.jetskiInsuranceConfig ? { jetskiInsuranceConfig: draft.jetskiInsuranceConfig } : {}),
       showGlobalTime: Boolean(draft.showGlobalTime),
       ...(draft.tourPackagePricing ? { tourPackagePricing: draft.tourPackagePricing } : {}),
       ...(draft.tourPackagePickup
@@ -757,6 +761,7 @@ export function SimpleProductBuilder({
         let activeServiceId = serviceId;
         let activeRevisionId = revisionId;
         let activeVersion = revisionVersion;
+        let activeBaseServiceVersion = baseServiceVersion;
 
         if (!activeServiceId) {
           const created = await createService({
@@ -778,16 +783,18 @@ export function SimpleProductBuilder({
           const rev = await getOrCreateRevision(activeServiceId).unwrap();
           activeRevisionId = rev.data.id;
           activeVersion = rev.data.version;
+          activeBaseServiceVersion = rev.data.baseServiceVersion;
           setRevisionId(activeRevisionId);
           setRevisionVersion(activeVersion);
-          setBaseServiceVersion(rev.data.baseServiceVersion);
+          setBaseServiceVersion(activeBaseServiceVersion);
         } else if (!activeRevisionId) {
           const rev = await getOrCreateRevision(activeServiceId).unwrap();
           activeRevisionId = rev.data.id;
           activeVersion = rev.data.version;
+          activeBaseServiceVersion = rev.data.baseServiceVersion;
           setRevisionId(activeRevisionId);
           setRevisionVersion(activeVersion);
-          setBaseServiceVersion(rev.data.baseServiceVersion);
+          setBaseServiceVersion(activeBaseServiceVersion);
         }
 
         const saved = await saveRevision({
@@ -809,6 +816,7 @@ export function SimpleProductBuilder({
           serviceId: activeServiceId,
           revisionId: activeRevisionId,
           version: saved.data.version,
+          baseServiceVersion: saved.data.baseServiceVersion ?? activeBaseServiceVersion,
         };
       } catch (err) {
         if (isConflictError(err)) {
@@ -883,6 +891,26 @@ export function SimpleProductBuilder({
       let activeServiceId = serviceId;
       let activeRevisionId = revisionId;
       let activeVersion = revisionVersion;
+      let activeBaseServiceVersion = baseServiceVersion;
+
+      // Always await any in-flight autosave or manual save before publishing
+      // so we never publish with a stale revision version.
+      if (inFlightSavePromiseRef.current) {
+        const inFlightResult = (await inFlightSavePromiseRef.current) as {
+          serviceId: string;
+          revisionId: string;
+          version: number;
+          baseServiceVersion?: number;
+        } | null;
+        if (inFlightResult) {
+          activeServiceId = inFlightResult.serviceId;
+          activeRevisionId = inFlightResult.revisionId;
+          activeVersion = inFlightResult.version;
+          if (typeof inFlightResult.baseServiceVersion === "number") {
+            activeBaseServiceVersion = inFlightResult.baseServiceVersion;
+          }
+        }
+      }
 
       if (!activeServiceId || !activeRevisionId || isDirty) {
         const persisted = await persistDraft(draft);
@@ -890,6 +918,9 @@ export function SimpleProductBuilder({
         activeServiceId = persisted.serviceId;
         activeRevisionId = persisted.revisionId;
         activeVersion = persisted.version;
+        if ("baseServiceVersion" in persisted && typeof persisted.baseServiceVersion === "number") {
+          activeBaseServiceVersion = persisted.baseServiceVersion;
+        }
       }
 
       if (!activeServiceId || !activeRevisionId) return;
@@ -898,7 +929,7 @@ export function SimpleProductBuilder({
         serviceId: activeServiceId,
         revisionId: activeRevisionId,
         expectedVersion: activeVersion,
-        expectedServiceVersion: baseServiceVersion,
+        expectedServiceVersion: activeBaseServiceVersion,
       }).unwrap();
 
       setIsPublishConfirmOpen(false);
@@ -1310,6 +1341,10 @@ export function SimpleProductBuilder({
                       packages={draft.packages}
                       defaultCurrency={draft.pricing.currency}
                       packageType={effectivePackageType}
+                      insuranceConfig={draft.jetskiInsuranceConfig}
+                      onChangeInsuranceConfig={(jetskiInsuranceConfig) =>
+                        updateDraft({ jetskiInsuranceConfig })
+                      }
                       onChange={(packages) => updateDraft({ packages })}
                     />
                   )
