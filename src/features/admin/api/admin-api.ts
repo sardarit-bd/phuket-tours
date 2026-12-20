@@ -1972,6 +1972,155 @@ export const adminApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ["Category", "Tour", "AdminService"],
     }),
+    getAdminMinimalTours: builder.query<
+      {
+        success: boolean;
+        data: {
+          items: Array<{ id: string; name: string; status: string }>;
+          pagination: {
+            page: number;
+            limit: number;
+            total: number;
+            totalPages: number;
+            nextCursor?: string | null;
+            hasMore?: boolean;
+          };
+        };
+      },
+      {
+        page?: number;
+        limit?: number;
+        cursor?: string;
+        search?: string;
+        status?: "PUBLISHED" | "DRAFT" | "UNPUBLISHED" | "ALL";
+        ids?: string;
+      } | void
+    >({
+      query: (params) => ({
+        url: "/admin/tours/minimal",
+        method: "GET",
+        params: params || undefined,
+      }),
+      providesTags: ["AdminService"],
+    }),
+    getAdminTourDestinations: builder.query<
+      {
+        success: boolean;
+        data: Array<{
+          id: string;
+          name: string;
+          slug: string;
+          description: string;
+          seoTitle: string;
+          metaDescription: string;
+          heroImage: string;
+          isPublished: boolean;
+          tourIds: string[];
+          tourCount: number;
+          publishedTourCount: number;
+          createdAt: string;
+          updatedAt: string;
+        }>;
+      },
+      { publishedOnly?: boolean; minimal?: boolean } | void
+    >({
+      query: (params) => ({
+        url: "/admin/tour-destinations",
+        method: "GET",
+        params: params || undefined,
+      }),
+      providesTags: ["AdminService"],
+    }),
+    createAdminTourDestination: builder.mutation<
+      {
+        success: boolean;
+        data: {
+          id: string;
+          name: string;
+          slug: string;
+          description: string;
+          seoTitle: string;
+          metaDescription: string;
+          heroImage: string;
+          isPublished: boolean;
+          tourIds: string[];
+          tourCount: number;
+          publishedTourCount: number;
+          createdAt: string;
+          updatedAt: string;
+        };
+      },
+      {
+        name: string;
+        slug?: string;
+        description?: string;
+        seoTitle?: string;
+        metaDescription?: string;
+        heroImage?: string;
+        isPublished?: boolean;
+        tourIds?: string[];
+      }
+    >({
+      query: (body) => ({
+        url: "/admin/tour-destinations",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["AdminService"],
+    }),
+    updateAdminTourDestination: builder.mutation<
+      {
+        success: boolean;
+        data: {
+          id: string;
+          name: string;
+          slug: string;
+          description: string;
+          seoTitle: string;
+          metaDescription: string;
+          heroImage: string;
+          isPublished: boolean;
+          tourIds: string[];
+          tourCount: number;
+          publishedTourCount: number;
+          createdAt: string;
+          updatedAt: string;
+        };
+      },
+      {
+        destinationId: string;
+        body: {
+          name?: string;
+          slug?: string;
+          description?: string;
+          seoTitle?: string;
+          metaDescription?: string;
+          heroImage?: string;
+          isPublished?: boolean;
+          tourIds?: string[];
+        };
+      }
+    >({
+      query: ({ destinationId, body }) => ({
+        url: `/admin/tour-destinations/${destinationId}`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["AdminService"],
+    }),
+    deleteAdminTourDestination: builder.mutation<
+      {
+        success: boolean;
+        data: { deleted: { id: string; slug: string; name: string } };
+      },
+      { destinationId: string }
+    >({
+      query: ({ destinationId }) => ({
+        url: `/admin/tour-destinations/${destinationId}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["AdminService"],
+    }),
   }),
 });
 
@@ -2141,6 +2290,12 @@ export const {
   useCreateAdminTourCategoryMutation,
   useRenameAdminTourCategoryMutation,
   useDeleteAdminTourCategoryMutation,
+  useGetAdminMinimalToursQuery,
+  useLazyGetAdminMinimalToursQuery,
+  useGetAdminTourDestinationsQuery,
+  useCreateAdminTourDestinationMutation,
+  useUpdateAdminTourDestinationMutation,
+  useDeleteAdminTourDestinationMutation,
 } = adminApi;
 
 export * from "../types/admin";

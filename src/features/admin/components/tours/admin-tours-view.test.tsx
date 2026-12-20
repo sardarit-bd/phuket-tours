@@ -47,6 +47,26 @@ vi.mock("@/features/admin/api/admin-api", () => {
       isError: false,
       refetch: vi.fn(),
     })),
+    useGetAdminMinimalToursQuery: vi.fn(() => ({
+      data: { success: true, data: { items: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 1, nextCursor: null, hasMore: false } } },
+      isLoading: false,
+      isFetching: false,
+    })),
+    useLazyGetAdminMinimalToursQuery: vi.fn(() => [
+      vi.fn().mockReturnValue({
+        unwrap: vi.fn().mockResolvedValue({ success: true, data: { items: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 1, nextCursor: null, hasMore: false } } }),
+        abort: vi.fn(),
+      }),
+    ]),
+    useGetAdminTourDestinationsQuery: vi.fn(() => ({
+      data: { success: true, data: [] },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    })),
+    useCreateAdminTourDestinationMutation: vi.fn(() => [vi.fn(), { isLoading: false }]),
+    useUpdateAdminTourDestinationMutation: vi.fn(() => [vi.fn(), { isLoading: false }]),
+    useDeleteAdminTourDestinationMutation: vi.fn(() => [vi.fn(), { isLoading: false }]),
     useDeleteAdminServiceMutation: vi.fn(() => [
       vi.fn().mockReturnValue({ unwrap: vi.fn().mockResolvedValue({ success: true, data: { id: "tour-101", name: "Similan Islands Tour" } }) }),
       { isLoading: false },
@@ -60,6 +80,8 @@ vi.mock("@/features/admin/api/admin-media-api", () => {
       data: { data: { items: [], pagination: {} } },
       isLoading: false,
     })),
+    useCreateUploadSignatureMutation: vi.fn(() => [vi.fn(), { isLoading: false }]),
+    useConfirmUploadedMediaMutation: vi.fn(() => [vi.fn(), { isLoading: false }]),
   };
 });
 
@@ -290,14 +312,14 @@ describe("AdminToursView component", () => {
     expect(screen.getByText("No tour listings created yet")).toBeInTheDocument();
   });
 
-  it("opens details modal and displays tour metadata", () => {
+  it("opens details modal and displays tour metadata", async () => {
     render(<AdminToursView />);
 
     const tourLink = screen.getByText("Similan Islands Snorkeling Day Trip");
     fireEvent.click(tourLink);
 
-    // Modal dialog title and details should be present
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    // Modal dialog title and details should be present (loaded via next/dynamic)
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
     expect(screen.getByText("Pricing & Package Variations")).toBeInTheDocument();
     expect(screen.getByText("Availability & Departure Schedule")).toBeInTheDocument();
   });
@@ -332,14 +354,14 @@ describe("AdminToursView component", () => {
     });
   });
 
-  it("opens TourTypeSelectorModal when Add New Tour button is clicked and navigates upon selection", () => {
+  it("opens TourTypeSelectorModal when Add New Tour button is clicked and navigates upon selection", async () => {
     render(<AdminToursView />);
 
     const addBtn = screen.getByTestId("add-new-tour-button");
     fireEvent.click(addBtn);
 
-    // Modal opens titled "What would you like to create?"
-    expect(screen.getByText("What would you like to create?")).toBeInTheDocument();
+    // Modal opens titled "What would you like to create?" (loaded via next/dynamic)
+    expect(await screen.findByText("What would you like to create?")).toBeInTheDocument();
     expect(screen.getByText("Choose a tour type to get started.")).toBeInTheDocument();
 
     // Four tour type options present
@@ -442,7 +464,7 @@ describe("AdminToursView component", () => {
     expect(screen.queryByText("Delete Tour")).not.toBeInTheDocument();
   });
 
-  it("shows Delete Tour action when the user is an Admin and opens DeleteTourDialog on click", () => {
+  it("shows Delete Tour action when the user is an Admin and opens DeleteTourDialog on click", async () => {
     vi.mocked(permissionsHookModule.usePermissions).mockReturnValue({
       permissions: ["*"],
       isAdmin: true,
@@ -462,8 +484,8 @@ describe("AdminToursView component", () => {
     expect(deleteBtn).toBeInTheDocument();
     fireEvent.click(deleteBtn);
 
-    // DeleteTourDialog should open
-    expect(screen.getByText("Delete Tour Package")).toBeInTheDocument();
+    // DeleteTourDialog should open (loaded via next/dynamic)
+    expect(await screen.findByText("Delete Tour Package")).toBeInTheDocument();
     expect(screen.getByTestId("confirm-delete-tour-button")).toBeInTheDocument();
   });
 });

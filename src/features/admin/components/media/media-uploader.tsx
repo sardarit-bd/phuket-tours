@@ -16,6 +16,7 @@ import { formatErrorMessage } from "@/features/auth/utils/error-mapper";
 import type { UploadQueueItem, MediaItem } from "../../types/admin-media";
 import {
   validateMediaFile,
+  validateImageDimensions,
   formatBytes,
   uploadToCloudinaryWithProgress,
   MAX_BATCH_SIZE,
@@ -147,6 +148,12 @@ export function MediaUploader({
     );
 
     try {
+      // 0. Validate image dimensions & decode integrity before requesting signature
+      const dimValidation = await validateImageDimensions(item.file);
+      if (!dimValidation.valid) {
+        throw new Error(dimValidation.error || "Invalid image dimensions.");
+      }
+
       // 1. Request signature from backend
       // Folder is server-controlled ('phukettours/tours'); client does not need to duplicate it unless explicitly overridden
       const sigResponse = await createSignature(folder ? { folder } : {}).unwrap();

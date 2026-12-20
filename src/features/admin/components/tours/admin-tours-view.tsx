@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { formatErrorMessage } from "@/features/auth/utils/error-mapper";
 import { ErrorAlert, SuccessAlert, WarningAlert } from "@/components/ui/alert";
@@ -20,14 +21,33 @@ import { ToursEmptyState } from "./tours-empty-state";
 import { ToursErrorState } from "./tours-error-state";
 import { BulkActionBar } from "./bulk-action-bar";
 import { BulkConfirmDialog } from "./bulk-confirm-dialog";
-import { TourDetailsDialog } from "./tour-details-dialog";
-import { ShareLinksDialog } from "./share-links-dialog";
 import { AddTourDialog } from "./add-tour-dialog";
-import { DeleteTourDialog } from "./delete-tour-dialog";
-import {
-  TourTypeSelectorModal,
-  type TourCreationType,
-} from "./tour-type-selector-modal";
+import type { TourCreationType } from "./tour-type-selector-modal";
+
+const TourDetailsDialog = dynamic(
+  () => import("./tour-details-dialog").then((m) => m.TourDetailsDialog),
+  { ssr: false }
+);
+const ShareLinksDialog = dynamic(
+  () => import("./share-links-dialog").then((m) => m.ShareLinksDialog),
+  { ssr: false }
+);
+const ManageDestinationsDialog = dynamic(
+  () =>
+    import("./manage-destinations-dialog").then(
+      (m) => m.ManageDestinationsDialog
+    ),
+  { ssr: false }
+);
+const DeleteTourDialog = dynamic(
+  () => import("./delete-tour-dialog").then((m) => m.DeleteTourDialog),
+  { ssr: false }
+);
+const TourTypeSelectorModal = dynamic(
+  () =>
+    import("./tour-type-selector-modal").then((m) => m.TourTypeSelectorModal),
+  { ssr: false }
+);
 import { SimpleProductBuilder } from "./builder/simple-product-builder";
 import { usePermissions } from "../../hooks/use-permissions";
 import type {
@@ -115,6 +135,7 @@ export function AdminToursView() {
     React.useState<AdminServiceRecord | null>(null);
   const [isTypeSelectorOpen, setIsTypeSelectorOpen] = React.useState<boolean>(false);
   const [isShareLinksOpen, setIsShareLinksOpen] = React.useState<boolean>(false);
+  const [isManageDestinationsOpen, setIsManageDestinationsOpen] = React.useState<boolean>(false);
   const [addTourModal, setAddTourModal] = React.useState<{
     isOpen: boolean;
     mode: "create" | "edit";
@@ -422,6 +443,7 @@ export function AdminToursView() {
         isLoading={isTotalLoading}
         onAddNewTour={() => setIsTypeSelectorOpen(true)}
         onShareLinks={() => setIsShareLinksOpen(true)}
+        onManageDestinations={() => setIsManageDestinationsOpen(true)}
         canCreate={canCreateTour}
       />
 
@@ -578,21 +600,34 @@ export function AdminToursView() {
         isLoading={isBulkUpdating}
       />
 
-      <TourDetailsDialog
-        isOpen={Boolean(activeTourForDetails)}
-        onClose={() => setActiveTourForDetails(null)}
-        tour={activeTourForDetails}
-        onEdit={canEditTour ? handleNavigateToEdit : undefined}
-      />
+      {Boolean(activeTourForDetails) && (
+        <TourDetailsDialog
+          isOpen={Boolean(activeTourForDetails)}
+          onClose={() => setActiveTourForDetails(null)}
+          tour={activeTourForDetails}
+          onEdit={canEditTour ? handleNavigateToEdit : undefined}
+        />
+      )}
 
-      <ShareLinksDialog
-        isOpen={isShareLinksOpen}
-        onClose={() => setIsShareLinksOpen(false)}
-      />
+      {isShareLinksOpen && (
+        <ShareLinksDialog
+          isOpen={isShareLinksOpen}
+          onClose={() => setIsShareLinksOpen(false)}
+        />
+      )}
 
-      <TourTypeSelectorModal
-        isOpen={isTypeSelectorOpen}
-        onClose={() => setIsTypeSelectorOpen(false)}
+      {isManageDestinationsOpen && (
+        <ManageDestinationsDialog
+          isOpen={isManageDestinationsOpen}
+          onClose={() => setIsManageDestinationsOpen(false)}
+          canEdit={canEditTour}
+        />
+      )}
+
+      {isTypeSelectorOpen && (
+        <TourTypeSelectorModal
+          isOpen={isTypeSelectorOpen}
+          onClose={() => setIsTypeSelectorOpen(false)}
         onSelectType={(selectedType) => {
           setIsTypeSelectorOpen(false);
           switch (selectedType) {
@@ -623,6 +658,7 @@ export function AdminToursView() {
           }
         }}
       />
+      )}
 
       <AddTourDialog
         isOpen={addTourModal.isOpen}
@@ -645,22 +681,24 @@ export function AdminToursView() {
       />
 
       {/* Delete Tour Modal */}
-      <DeleteTourDialog
-        isOpen={tourForDelete !== null}
-        onClose={() => setTourForDelete(null)}
-        tour={tourForDelete}
-        onSuccess={(deletedTour) => {
-          refetchList();
-          setSelectedIds((prev) => prev.filter((id) => id !== deletedTour.id));
-          setFeedback({
-            type: "success",
-            message: `Tour "${deletedTour.name}" was permanently deleted.`,
-          });
-        }}
-        onMoveToDraft={(tour) => {
-          handleSingleStatusChange(tour.id, "DRAFT");
-        }}
-      />
+      {tourForDelete !== null && (
+        <DeleteTourDialog
+          isOpen={tourForDelete !== null}
+          onClose={() => setTourForDelete(null)}
+          tour={tourForDelete}
+          onSuccess={(deletedTour) => {
+            refetchList();
+            setSelectedIds((prev) => prev.filter((id) => id !== deletedTour.id));
+            setFeedback({
+              type: "success",
+              message: `Tour "${deletedTour.name}" was permanently deleted.`,
+            });
+          }}
+          onMoveToDraft={(tour) => {
+            handleSingleStatusChange(tour.id, "DRAFT");
+          }}
+        />
+      )}
     </div>
   );
 }

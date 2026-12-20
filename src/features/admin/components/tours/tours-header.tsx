@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Plus, Compass, Share2 } from "lucide-react";
+import { Plus, Compass, Share2, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatReportCount } from "../../utils/format";
 
@@ -8,6 +8,7 @@ export interface ToursHeaderProps {
   isLoading?: boolean;
   onAddNewTour?: () => void;
   onShareLinks?: () => void;
+  onManageDestinations?: () => void;
   canCreate?: boolean;
 }
 
@@ -16,6 +17,7 @@ export function ToursHeader({
   isLoading = false,
   onAddNewTour,
   onShareLinks,
+  onManageDestinations,
   canCreate = true,
 }: ToursHeaderProps) {
   return (
@@ -45,6 +47,19 @@ export function ToursHeader({
       </div>
 
       <div className="flex flex-wrap items-center gap-2.5">
+        {onManageDestinations && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onManageDestinations}
+            className="inline-flex items-center gap-2 rounded-xl border-[#C9D6D8] bg-white px-3.5 py-2 text-sm font-semibold text-[#18282A] shadow-xs hover:bg-[#F5F8F9] hover:border-[#176779] hover:text-[#176779] transition-colors cursor-pointer"
+            data-testid="manage-destinations-button"
+          >
+            <MapPin className="h-4 w-4" />
+            <span>Manage Destinations</span>
+          </Button>
+        )}
+
         {onShareLinks && (
           <Button
             type="button"

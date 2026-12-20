@@ -3,6 +3,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { isValidDiscount } from "@/lib/pricing";
 import { TourStatusBadge } from "./tour-status-badge";
 import { TourActionsMenu } from "./tour-actions-menu";
+import { mapAdminTourCardData } from "../../utils/admin-tour-card-mapper";
 import { formatDate } from "../../utils/format";
 import type { AdminServiceRecord, AdminServiceStatus } from "../../types/admin";
 import { MapPin, Building2 } from "lucide-react";
@@ -39,29 +40,13 @@ export function ToursTable({
     tours.some((t) => selectedIds.includes(t.id)) && !allSelected;
 
   const getDestination = (tour: AdminServiceRecord): string | null =>
-    (tour.metadata?.destination as string) ||
-    ((tour.metadata?.location as { city?: string })?.city) ||
-    (tour.metadata?.destinationCategory as string) ||
-    null;
+    mapAdminTourCardData(tour).location;
 
-  const getProviderName = (tour: AdminServiceRecord): string | null => {
-    const provider = (tour as unknown as { provider?: { name?: string } }).provider;
-    return tour.providerName || provider?.name || (tour.metadata?.operator as string) || null;
-  };
+  const getProviderName = (tour: AdminServiceRecord): string | null =>
+    mapAdminTourCardData(tour).provider;
 
-  const getScheduleLabel = (tour: AdminServiceRecord): string | null => {
-    const sched = tour.metadata?.scheduleDetails as
-      | { isDaily?: boolean; daysOfWeek?: number[] }
-      | undefined;
-    if (!sched) return null;
-    if (sched.isDaily || (Array.isArray(sched.daysOfWeek) && sched.daysOfWeek.length === 7)) {
-      return "Daily";
-    }
-    if (Array.isArray(sched.daysOfWeek) && sched.daysOfWeek.length > 0) {
-      return `${sched.daysOfWeek.length} days/wk`;
-    }
-    return null;
-  };
+  const getScheduleLabel = (tour: AdminServiceRecord): string | null =>
+    mapAdminTourCardData(tour).availability?.label ?? null;
 
   const showDestinationCol = tours.some((t) => Boolean(getDestination(t)));
   const showProviderCol = tours.some((t) => Boolean(getProviderName(t)));

@@ -9,12 +9,17 @@ import type { AdminServiceRecord } from "../../types/admin";
 
 const mockUseGetAdminServiceByIdQuery = vi.fn();
 const mockUseGetAdminTourCategoriesQuery = vi.fn();
+const mockTriggerMinimalTours = vi.fn();
+const mockUseGetAdminTourDestinationsQuery = vi.fn();
 
 vi.mock("../../api/admin-api", () => ({
   useGetAdminServiceByIdQuery: (...args: unknown[]) =>
     mockUseGetAdminServiceByIdQuery(...args),
   useGetAdminTourCategoriesQuery: (...args: unknown[]) =>
     mockUseGetAdminTourCategoriesQuery(...args),
+  useLazyGetAdminMinimalToursQuery: () => [mockTriggerMinimalTours],
+  useGetAdminTourDestinationsQuery: (...args: unknown[]) =>
+    mockUseGetAdminTourDestinationsQuery(...args),
 }));
 
 const baseTour: AdminServiceRecord = {
@@ -43,6 +48,46 @@ describe("Individual Tour & Category WhatsApp Sharing", () => {
             slug: "snorkeling-diving",
             name: "Snorkeling & Diving",
             usageCount: 5,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    mockTriggerMinimalTours.mockReturnValue({
+      unwrap: vi.fn().mockResolvedValue({
+        success: true,
+        data: {
+          items: [{ id: baseTour.id, name: baseTour.name, status: "PUBLISHED" }],
+          pagination: {
+            page: 1,
+            limit: 20,
+            total: 1,
+            totalPages: 1,
+            nextCursor: null,
+            hasMore: false,
+          },
+        },
+      }),
+      abort: vi.fn(),
+    });
+    mockUseGetAdminTourDestinationsQuery.mockReturnValue({
+      data: {
+        data: [
+          {
+            id: "dest-1",
+            name: "Jet Ski Phuket",
+            slug: "jet-ski-phuket",
+            isPublished: true,
+            publishedTourCount: 2,
+          },
+          {
+            id: "dest-2",
+            name: "Draft Destination",
+            slug: "draft-dest",
+            isPublished: false,
+            publishedTourCount: 0,
           },
         ],
       },

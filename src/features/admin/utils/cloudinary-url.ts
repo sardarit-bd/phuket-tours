@@ -86,3 +86,67 @@ export function getMediaPreviewUrl(url: string | null | undefined): string {
     quality: "auto",
   });
 }
+
+/**
+ * Returns a 640x360 (16:9) CDN-optimized card image for admin/staff tour cards.
+ */
+export function getCardImageUrl(url: string | null | undefined): string {
+  return getOptimizedCloudinaryUrl(url, {
+    width: 640,
+    height: 360,
+    crop: "fill",
+    format: "auto",
+    quality: "auto",
+    gravity: "auto",
+  });
+}
+
+/**
+ * Returns a responsive CDN-optimized hero banner image (max width 1600, f_auto, q_auto).
+ */
+export function getHeroImageUrl(url: string | null | undefined): string {
+  return getOptimizedCloudinaryUrl(url, {
+    width: 1600,
+    crop: "limit",
+    format: "auto",
+    quality: "auto",
+  });
+}
+
+/**
+ * Returns a lightweight 300x200 thumbnail for gallery strips and compact previews.
+ */
+export function getGalleryThumbnailUrl(url: string | null | undefined): string {
+  return getOptimizedCloudinaryUrl(url, {
+    width: 300,
+    height: 200,
+    crop: "fill",
+    format: "auto",
+    quality: "auto",
+    gravity: "auto",
+  });
+}
+
+/**
+ * Returns a responsive gallery display image (max width 1200, c_limit, f_auto, q_auto).
+ */
+export function getGalleryImageUrl(url: string | null | undefined): string {
+  return getOptimizedCloudinaryUrl(url, {
+    width: 1200,
+    crop: "limit",
+    format: "auto",
+    quality: "auto",
+  });
+}
+
+/**
+ * Returns a high-resolution on-demand Lightbox image (max width 1920, c_limit, f_auto, q_auto).
+ */
+export function getLightboxImageUrl(url: string | null | undefined): string {
+  return getOptimizedCloudinaryUrl(url, {
+    width: 1920,
+    crop: "limit",
+    format: "auto",
+    quality: "auto",
+  });
+}

@@ -212,6 +212,29 @@
     letter-spacing: var(--tracking-button);
     line-height: var(--leading-ui);
   }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not(:disabled):not([aria-disabled="true"]),
+  [role="menuitem"]:not(:disabled):not([aria-disabled="true"]),
+  [role="option"]:not([aria-disabled="true"]),
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  button:disabled,
+  [role="button"][aria-disabled="true"],
+  [role="tab"]:disabled,
+  [role="tab"][aria-disabled="true"],
+  [role="menuitem"]:disabled,
+  [role="menuitem"][aria-disabled="true"],
+  [role="option"][aria-disabled="true"],
+  select:disabled,
+  input[type="checkbox"]:disabled,
+  input[type="radio"]:disabled {
+    cursor: not-allowed;
+  }
   a, input, select, textarea, label, nav, footer, table, th, td {
     font-family: inherit;
   }
