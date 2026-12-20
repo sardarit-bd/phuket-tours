@@ -22,6 +22,7 @@ import { BulkActionBar } from "./bulk-action-bar";
 import { BulkConfirmDialog } from "./bulk-confirm-dialog";
 import { TourDetailsDialog } from "./tour-details-dialog";
 import { ShareLinksDialog } from "./share-links-dialog";
+import { ManageDestinationsDialog } from "./manage-destinations-dialog";
 import { AddTourDialog } from "./add-tour-dialog";
 import { DeleteTourDialog } from "./delete-tour-dialog";
 import {
@@ -115,6 +116,7 @@ export function AdminToursView() {
     React.useState<AdminServiceRecord | null>(null);
   const [isTypeSelectorOpen, setIsTypeSelectorOpen] = React.useState<boolean>(false);
   const [isShareLinksOpen, setIsShareLinksOpen] = React.useState<boolean>(false);
+  const [isManageDestinationsOpen, setIsManageDestinationsOpen] = React.useState<boolean>(false);
   const [addTourModal, setAddTourModal] = React.useState<{
     isOpen: boolean;
     mode: "create" | "edit";
@@ -422,6 +424,7 @@ export function AdminToursView() {
         isLoading={isTotalLoading}
         onAddNewTour={() => setIsTypeSelectorOpen(true)}
         onShareLinks={() => setIsShareLinksOpen(true)}
+        onManageDestinations={() => setIsManageDestinationsOpen(true)}
         canCreate={canCreateTour}
       />
 
@@ -588,6 +591,12 @@ export function AdminToursView() {
       <ShareLinksDialog
         isOpen={isShareLinksOpen}
         onClose={() => setIsShareLinksOpen(false)}
+      />
+
+      <ManageDestinationsDialog
+        isOpen={isManageDestinationsOpen}
+        onClose={() => setIsManageDestinationsOpen(false)}
+        canEdit={canEditTour}
       />
 
       <TourTypeSelectorModal

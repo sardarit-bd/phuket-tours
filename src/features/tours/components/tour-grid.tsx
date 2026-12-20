@@ -13,6 +13,7 @@ interface TourGridProps {
   onResetFilters?: () => void;
   favorites: string[];
   onToggleFavorite: (id: string) => void;
+  showBookNow?: boolean;
 }
 
 export function TourGrid({
@@ -21,6 +22,7 @@ export function TourGrid({
   onResetFilters,
   favorites,
   onToggleFavorite,
+  showBookNow = false,
 }: TourGridProps) {
   if (isLoading) {
     return (
@@ -53,6 +55,7 @@ export function TourGrid({
           tour={tour}
           isFavorite={favorites.includes(tour.id)}
           onToggleFavorite={onToggleFavorite}
+          showBookNow={showBookNow}
         />
       ))}
     </div>

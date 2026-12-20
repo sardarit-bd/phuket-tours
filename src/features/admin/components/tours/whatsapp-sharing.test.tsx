@@ -9,12 +9,18 @@ import type { AdminServiceRecord } from "../../types/admin";
 
 const mockUseGetAdminServiceByIdQuery = vi.fn();
 const mockUseGetAdminTourCategoriesQuery = vi.fn();
+const mockUseGetAdminServicesQuery = vi.fn();
+const mockUseGetAdminTourDestinationsQuery = vi.fn();
 
 vi.mock("../../api/admin-api", () => ({
   useGetAdminServiceByIdQuery: (...args: unknown[]) =>
     mockUseGetAdminServiceByIdQuery(...args),
   useGetAdminTourCategoriesQuery: (...args: unknown[]) =>
     mockUseGetAdminTourCategoriesQuery(...args),
+  useGetAdminServicesQuery: (...args: unknown[]) =>
+    mockUseGetAdminServicesQuery(...args),
+  useGetAdminTourDestinationsQuery: (...args: unknown[]) =>
+    mockUseGetAdminTourDestinationsQuery(...args),
 }));
 
 const baseTour: AdminServiceRecord = {
@@ -43,6 +49,39 @@ describe("Individual Tour & Category WhatsApp Sharing", () => {
             slug: "snorkeling-diving",
             name: "Snorkeling & Diving",
             usageCount: 5,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    mockUseGetAdminServicesQuery.mockReturnValue({
+      data: {
+        data: {
+          items: [baseTour],
+        },
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    mockUseGetAdminTourDestinationsQuery.mockReturnValue({
+      data: {
+        data: [
+          {
+            id: "dest-1",
+            name: "Jet Ski Phuket",
+            slug: "jet-ski-phuket",
+            isPublished: true,
+            publishedTourCount: 2,
+          },
+          {
+            id: "dest-2",
+            name: "Draft Destination",
+            slug: "draft-dest",
+            isPublished: false,
+            publishedTourCount: 0,
           },
         ],
       },

@@ -93,6 +93,15 @@ export function buildCategoryUrl(slug: string, baseUrl?: string): string {
 }
 
 /**
+ * Builds the canonical public URL for an SEO Destination Landing Page:
+ * `{siteConfig.url}/tour-destination/{slug}/`
+ */
+export function buildDestinationUrl(slug: string, baseUrl?: string): string {
+  const cleanSlug = encodeURIComponent(String(slug || "").trim());
+  return `${buildPublicUrl(`/tour-destination/${cleanSlug}`, baseUrl)}/`;
+}
+
+/**
  * Builds a WhatsApp click-to-chat share URL (`https://wa.me/?text=...`)
  * with proper URI encoding.
  */
@@ -123,4 +132,14 @@ export function buildCategoryShareMessage(categoryName: string): string {
   return cleanName
     ? `Explore ${cleanName} tours on PhuketTours:`
     : "Explore tours on PhuketTours:";
+}
+
+/**
+ * Default WhatsApp message copy for sharing an SEO Destination Landing Page.
+ */
+export function buildDestinationShareMessage(destinationName: string): string {
+  const cleanName = String(destinationName || "").trim();
+  return cleanName
+    ? `Discover ${cleanName} tours on PhuketTours:`
+    : "Discover Phuket tours on PhuketTours:";
 }
