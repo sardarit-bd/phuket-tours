@@ -20,7 +20,24 @@ git reset --hard origin/main
 echo "==> Installing dependencies"
 npm ci
 
-echo "==> Building application"
+echo "==> Validating public website base URL before build"
+RESOLVED_PUBLIC_URL="${NEXT_PUBLIC_SITE_URL:-${NEXT_PUBLIC_APP_URL:-}}"
+if [ -z "$RESOLVED_PUBLIC_URL" ] && [ -f .env.production.local ]; then
+  RESOLVED_PUBLIC_URL="$(grep -E '^NEXT_PUBLIC_(SITE|APP)_URL=' .env.production.local | tail -n 1 | cut -d '=' -f2- | tr -d '"' | tr -d "'" | xargs || true)"
+fi
+
+if [ -z "$RESOLVED_PUBLIC_URL" ]; then
+  echo "ERROR: NEXT_PUBLIC_APP_URL or NEXT_PUBLIC_SITE_URL must be configured before building."
+  exit 1
+fi
+
+if echo "$RESOLVED_PUBLIC_URL" | grep -Eq '^https?://([0-9]{1,3}\.){3}[0-9]{1,3}(:[0-9]+)?(/|$)'; then
+  echo "ERROR: Public website base URL cannot be a raw IP address ($RESOLVED_PUBLIC_URL). Configure a valid domain."
+  exit 1
+fi
+
+export NEXT_PUBLIC_APP_URL="$RESOLVED_PUBLIC_URL"
+echo "==> Building application with NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL"
 npm run build
 
 echo "==> Restarting staging"
