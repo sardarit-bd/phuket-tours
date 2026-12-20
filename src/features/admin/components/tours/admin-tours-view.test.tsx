@@ -133,6 +133,7 @@ describe("AdminToursView component", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    process.env.NEXT_PUBLIC_APP_URL = "https://phuket.sardarit.cloud";
 
     // Default: admin (unrestricted) so existing tests keep passing
     vi.mocked(permissionsHookModule.usePermissions).mockReturnValue({

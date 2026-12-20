@@ -38,6 +38,7 @@ const baseTour: AdminServiceRecord = {
 describe("Individual Tour & Category WhatsApp Sharing", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    process.env.NEXT_PUBLIC_APP_URL = "https://phuket.sardarit.cloud";
     mockUseGetAdminServiceByIdQuery.mockReturnValue({ data: undefined });
     mockUseGetAdminTourCategoriesQuery.mockReturnValue({
       data: {

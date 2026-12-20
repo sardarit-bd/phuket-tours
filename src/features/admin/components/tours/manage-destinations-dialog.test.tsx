@@ -6,6 +6,7 @@ import * as cloudinaryUploadModule from "../../utils/cloudinary-upload";
 
 const mockUseGetAdminTourDestinationsQuery = vi.fn();
 const mockUseGetAdminMinimalToursQuery = vi.fn();
+const mockTriggerMinimalTours = vi.fn();
 const mockCreateDestination = vi.fn();
 const mockUpdateDestination = vi.fn();
 const mockDeleteDestination = vi.fn();
@@ -17,6 +18,7 @@ vi.mock("../../api/admin-api", () => ({
     mockUseGetAdminTourDestinationsQuery(...args),
   useGetAdminMinimalToursQuery: (...args: unknown[]) =>
     mockUseGetAdminMinimalToursQuery(...args),
+  useLazyGetAdminMinimalToursQuery: () => [mockTriggerMinimalTours],
   useCreateAdminTourDestinationMutation: () => [
     mockCreateDestination,
     { isLoading: false },
@@ -74,11 +76,38 @@ describe("ManageDestinationsDialog (Simplified UX + Image Upload + Collapsed SEO
             { id: "tour-1", name: "5-Island Jet Ski", status: "PUBLISHED" },
             { id: "tour-2", name: "7-Island Jet Ski", status: "PUBLISHED" },
           ],
-          pagination: { page: 1, limit: 10, total: 1000, totalPages: 100 },
+          pagination: {
+            page: 1,
+            limit: 20,
+            total: 2,
+            totalPages: 1,
+            nextCursor: null,
+            hasMore: false,
+          },
         },
       },
       isLoading: false,
       isFetching: false,
+    });
+    mockTriggerMinimalTours.mockReturnValue({
+      unwrap: vi.fn().mockResolvedValue({
+        success: true,
+        data: {
+          items: [
+            { id: "tour-1", name: "5-Island Jet Ski", status: "PUBLISHED" },
+            { id: "tour-2", name: "7-Island Jet Ski", status: "PUBLISHED" },
+          ],
+          pagination: {
+            page: 1,
+            limit: 20,
+            total: 2,
+            totalPages: 1,
+            nextCursor: null,
+            hasMore: false,
+          },
+        },
+      }),
+      abort: vi.fn(),
     });
     mockCreateDestination.mockReturnValue({
       unwrap: vi.fn().mockResolvedValue({ success: true }),
@@ -105,7 +134,7 @@ describe("ManageDestinationsDialog (Simplified UX + Image Upload + Collapsed SEO
     fireEvent.change(screen.getByTestId("destination-description-input"), {
       target: { value: "Crystal clear lagoons and speedboat island hopping." },
     });
-    fireEvent.click(screen.getByTestId("select-tour-tour-2"));
+    fireEvent.click(await screen.findByTestId("select-tour-tour-2"));
     fireEvent.click(screen.getByTestId("destination-published-checkbox"));
 
     fireEvent.click(screen.getByTestId("save-destination-button"));
