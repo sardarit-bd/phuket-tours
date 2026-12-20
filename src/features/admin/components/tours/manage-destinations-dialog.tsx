@@ -14,6 +14,11 @@ import {
   EyeOff,
   ArrowLeft,
   X,
+  UploadCloud,
+  ImageIcon,
+  ChevronDown,
+  ChevronUp,
+  RefreshCw,
 } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -25,6 +30,14 @@ import {
   useDeleteAdminTourDestinationMutation,
   useGetAdminServicesQuery,
 } from "../../api/admin-api";
+import {
+  useCreateUploadSignatureMutation,
+  useConfirmUploadedMediaMutation,
+} from "../../api/admin-media-api";
+import {
+  validateMediaFile,
+  uploadToCloudinaryWithProgress,
+} from "../../utils/cloudinary-upload";
 
 export interface ManageDestinationsDialogProps {
   isOpen: boolean;
@@ -48,13 +61,40 @@ interface DestinationItem {
   updatedAt: string;
 }
 
-function slugify(value: string): string {
+export function slugifyDestinationName(value: string): string {
   return value
     .trim()
     .toLowerCase()
     .replace(/&/g, " ")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+function makeUniqueSlug(
+  baseSlug: string,
+  existingSlugs: Set<string>
+): string {
+  if (!baseSlug) return "";
+  if (!existingSlugs.has(baseSlug)) return baseSlug;
+  let suffix = 2;
+  while (existingSlugs.has(`${baseSlug}-${suffix}`)) {
+    suffix += 1;
+  }
+  return `${baseSlug}-${suffix}`;
+}
+
+function buildAutoSeoTitle(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return "";
+  return trimmed.toLowerCase().includes("tour")
+    ? trimmed
+    : `${trimmed} Tours`;
+}
+
+function buildAutoMetaDescription(description: string): string {
+  const trimmed = description.trim().replace(/\s+/g, " ");
+  if (!trimmed) return "";
+  return trimmed.length > 160 ? `${trimmed.slice(0, 157)}...` : trimmed;
 }
 
 function formatDate(iso: string): string {
@@ -79,17 +119,30 @@ export function ManageDestinationsDialog({
   const [deletingTarget, setDeletingTarget] =
     React.useState<DestinationItem | null>(null);
 
-  // Form state
+  // Main form state
   const [name, setName] = React.useState("");
-  const [slug, setSlug] = React.useState("");
-  const [slugTouched, setSlugTouched] = React.useState(false);
   const [description, setDescription] = React.useState("");
-  const [seoTitle, setSeoTitle] = React.useState("");
-  const [metaDescription, setMetaDescription] = React.useState("");
   const [heroImage, setHeroImage] = React.useState("");
   const [isPublished, setIsPublished] = React.useState(false);
   const [selectedTourIds, setSelectedTourIds] = React.useState<string[]>([]);
   const [tourSearch, setTourSearch] = React.useState("");
+
+  // Advanced SEO state (auto-populated, collapsed by default)
+  const [isAdvancedSeoOpen, setIsAdvancedSeoOpen] = React.useState(false);
+  const [slug, setSlug] = React.useState("");
+  const [slugTouched, setSlugTouched] = React.useState(false);
+  const [seoTitle, setSeoTitle] = React.useState("");
+  const [seoTitleTouched, setSeoTitleTouched] = React.useState(false);
+  const [metaDescription, setMetaDescription] = React.useState("");
+  const [metaDescriptionTouched, setMetaDescriptionTouched] =
+    React.useState(false);
+
+  // Cover image upload state
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const [isUploadingImage, setIsUploadingImage] = React.useState(false);
+  const [uploadProgress, setUploadProgress] = React.useState(0);
+  const [uploadError, setUploadError] = React.useState<string | null>(null);
+
   const [formError, setFormError] = React.useState<string | null>(null);
 
   const {
@@ -112,8 +165,21 @@ export function ManageDestinationsDialog({
   const [deleteDestination, { isLoading: isDeleting }] =
     useDeleteAdminTourDestinationMutation();
 
+  const [createSignature] = useCreateUploadSignatureMutation();
+  const [confirmMedia] = useConfirmUploadedMediaMutation();
+
   const destinations = destResponse?.data ?? [];
   const availableTours = toursResponse?.data?.items ?? [];
+
+  const existingSlugs = React.useMemo(() => {
+    const set = new Set<string>();
+    for (const d of destinations) {
+      if (!editing || d.id !== editing.id) {
+        set.add(d.slug);
+      }
+    }
+    return set;
+  }, [destinations, editing]);
 
   const filteredTours = React.useMemo(() => {
     const q = tourSearch.trim().toLowerCase();
@@ -127,15 +193,21 @@ export function ManageDestinationsDialog({
   const resetForm = () => {
     setEditing(null);
     setName("");
-    setSlug("");
-    setSlugTouched(false);
     setDescription("");
-    setSeoTitle("");
-    setMetaDescription("");
     setHeroImage("");
     setIsPublished(false);
     setSelectedTourIds([]);
     setTourSearch("");
+    setIsAdvancedSeoOpen(false);
+    setSlug("");
+    setSlugTouched(false);
+    setSeoTitle("");
+    setSeoTitleTouched(false);
+    setMetaDescription("");
+    setMetaDescriptionTouched(false);
+    setIsUploadingImage(false);
+    setUploadProgress(0);
+    setUploadError(null);
     setFormError(null);
   };
 
@@ -147,15 +219,24 @@ export function ManageDestinationsDialog({
   const openEdit = (item: DestinationItem) => {
     setEditing(item);
     setName(item.name);
-    setSlug(item.slug);
-    setSlugTouched(true);
     setDescription(item.description || "");
-    setSeoTitle(item.seoTitle || "");
-    setMetaDescription(item.metaDescription || "");
     setHeroImage(item.heroImage || "");
     setIsPublished(Boolean(item.isPublished));
     setSelectedTourIds(Array.isArray(item.tourIds) ? item.tourIds : []);
     setTourSearch("");
+    setIsAdvancedSeoOpen(false);
+
+    // Preserve existing saved SEO values and prevent silent overwrites on name/description edit
+    setSlug(item.slug);
+    setSlugTouched(true);
+    setSeoTitle(item.seoTitle || "");
+    setSeoTitleTouched(Boolean(item.seoTitle));
+    setMetaDescription(item.metaDescription || "");
+    setMetaDescriptionTouched(Boolean(item.metaDescription));
+
+    setIsUploadingImage(false);
+    setUploadProgress(0);
+    setUploadError(null);
     setFormError(null);
     setMode("form");
   };
@@ -163,7 +244,90 @@ export function ManageDestinationsDialog({
   const handleNameChange = (val: string) => {
     setName(val);
     if (!slugTouched) {
-      setSlug(slugify(val));
+      const base = slugifyDestinationName(val);
+      setSlug(makeUniqueSlug(base, existingSlugs));
+    }
+    if (!seoTitleTouched) {
+      setSeoTitle(buildAutoSeoTitle(val));
+    }
+  };
+
+  const handleDescriptionChange = (val: string) => {
+    setDescription(val);
+    if (!metaDescriptionTouched) {
+      setMetaDescription(buildAutoMetaDescription(val));
+    }
+  };
+
+  const handleImageFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    // Reset input so selecting the same file again triggers onChange
+    e.target.value = "";
+    if (!file) return;
+
+    setUploadError(null);
+    const validation = validateMediaFile(file);
+    if (!validation.valid) {
+      setUploadError(validation.error || "Invalid image file.");
+      return;
+    }
+
+    setIsUploadingImage(true);
+    setUploadProgress(10);
+
+    try {
+      // 1. Request signed Cloudinary upload params from backend
+      const sigResponse = await createSignature({}).unwrap();
+      if (!sigResponse.success || !sigResponse.data) {
+        throw new Error(
+          sigResponse.message || "Unable to initialize image upload."
+        );
+      }
+
+      const sigData = sigResponse.data;
+      setUploadProgress(20);
+
+      // 2. Upload directly to Cloudinary with live progress
+      const cldResponse = await uploadToCloudinaryWithProgress(
+        file,
+        sigData,
+        (percent) => {
+          setUploadProgress(Math.min(Math.round(20 + percent * 0.65), 85));
+        }
+      );
+
+      // 3. Confirm uploaded media with backend media library
+      setUploadProgress(90);
+      const confirmResponse = await confirmMedia({
+        publicId: cldResponse.public_id || sigData.publicId,
+        uploadToken: sigData.uploadToken,
+        assetId: cldResponse.asset_id,
+      }).unwrap();
+
+      if (!confirmResponse.success || !confirmResponse.data) {
+        throw new Error(
+          confirmResponse.message || "Unable to save uploaded image."
+        );
+      }
+
+      const uploadedUrl =
+        confirmResponse.data.secureUrl || cldResponse.secure_url;
+      if (!uploadedUrl) {
+        throw new Error("Upload completed, but no image URL was returned.");
+      }
+
+      setHeroImage(uploadedUrl);
+      setUploadProgress(100);
+    } catch (err: any) {
+      const msg =
+        err?.data?.message ||
+        err?.message ||
+        "Image upload failed. Please try again.";
+      setUploadError(msg);
+    } finally {
+      setIsUploadingImage(false);
     }
   };
 
@@ -179,25 +343,41 @@ export function ManageDestinationsDialog({
     e.preventDefault();
     setFormError(null);
 
+    if (isUploadingImage) {
+      setFormError("Please wait for the cover image upload to finish.");
+      return;
+    }
+
     const trimmedName = name.trim();
-    const trimmedSlug = slug.trim().toLowerCase();
     if (!trimmedName) {
       setFormError("Destination name is required.");
       return;
     }
-    if (!trimmedSlug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(trimmedSlug)) {
+
+    const finalSlug = (
+      slug.trim().toLowerCase() ||
+      makeUniqueSlug(slugifyDestinationName(trimmedName), existingSlugs)
+    ).trim();
+
+    if (!finalSlug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(finalSlug)) {
       setFormError(
         "URL slug must contain only lowercase letters, numbers, and hyphens."
       );
+      setIsAdvancedSeoOpen(true);
       return;
     }
 
+    const finalSeoTitle =
+      seoTitle.trim() || buildAutoSeoTitle(trimmedName);
+    const finalMetaDescription =
+      metaDescription.trim() || buildAutoMetaDescription(description);
+
     const payload = {
       name: trimmedName,
-      slug: trimmedSlug,
+      slug: finalSlug,
       description: description.trim(),
-      seoTitle: seoTitle.trim(),
-      metaDescription: metaDescription.trim(),
+      seoTitle: finalSeoTitle,
+      metaDescription: finalMetaDescription,
       heroImage: heroImage.trim(),
       isPublished,
       tourIds: selectedTourIds,
@@ -257,15 +437,15 @@ export function ManageDestinationsDialog({
         onClose={handleClose}
         title={
           mode === "list"
-            ? "Manage SEO Destinations"
+            ? "Manage Destinations"
             : editing
               ? `Edit Destination: ${editing.name}`
-              : "Create SEO Destination"
+              : "Create Destination"
         }
         description={
           mode === "list"
-            ? "Create and manage SEO destination landing pages (/tour-destination/[slug]) and their associated tours."
-            : "Configure destination details, SEO metadata, and manually associated tours."
+            ? "Create and manage destination landing pages and choose which tours appear on each page."
+            : "Add basic destination details, a cover photo, and the tours you want to feature."
         }
         size="xl"
       >
@@ -329,11 +509,11 @@ export function ManageDestinationsDialog({
                   >
                     <MapPin className="mx-auto h-7 w-7 text-[#8A9A9C]" />
                     <p className="mt-2 text-xs font-semibold text-[#18282A]">
-                      No SEO destinations yet
+                      No destinations yet
                     </p>
                     <p className="mt-1 text-[11px] text-[#74818A]">
-                      Create your first destination landing page to curate tours
-                      and share via WhatsApp.
+                      Create your first destination page to group tours and
+                      share them with customers via WhatsApp.
                     </p>
                   </div>
                 ) : (
@@ -460,14 +640,22 @@ export function ManageDestinationsDialog({
                 </div>
               )}
 
-              <div className="max-h-[420px] overflow-y-auto space-y-4 pr-1">
-                {/* Basic Info */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="max-h-[440px] overflow-y-auto space-y-5 pr-1">
+                {/* A. Destination Information */}
+                <section className="space-y-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#74818A]">
+                    Destination Information
+                  </h3>
+
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-[#18282A]">
+                    <label
+                      htmlFor="destination-name"
+                      className="mb-1 block text-xs font-semibold text-[#18282A]"
+                    >
                       Destination Name *
                     </label>
                     <input
+                      id="destination-name"
                       type="text"
                       value={name}
                       onChange={(e) => handleNameChange(e.target.value)}
@@ -476,90 +664,153 @@ export function ManageDestinationsDialog({
                       className="w-full rounded-xl border border-[#E5EAED] bg-white px-3 py-2 text-xs text-[#18282A] focus:border-[#176779] focus:outline-none"
                       required
                     />
+                    <p className="mt-1 text-[11px] text-[#74818A]">
+                      The main heading shown to customers on this destination
+                      page.
+                    </p>
                   </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-[#18282A]">
-                      URL Slug *
-                    </label>
-                    <input
-                      type="text"
-                      value={slug}
-                      onChange={(e) => {
-                        setSlugTouched(true);
-                        setSlug(e.target.value);
-                      }}
-                      placeholder="e.g. jet-ski-phuket"
-                      data-testid="destination-slug-input"
-                      className="w-full rounded-xl border border-[#E5EAED] bg-white px-3 py-2 font-mono text-xs text-[#18282A] focus:border-[#176779] focus:outline-none"
-                      required
-                    />
-                  </div>
-                </div>
 
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#18282A]">
-                    Description
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Introduce this destination for travelers..."
-                    data-testid="destination-description-input"
-                    className="w-full rounded-xl border border-[#E5EAED] bg-white px-3 py-2 text-xs text-[#18282A] focus:border-[#176779] focus:outline-none"
-                  />
-                </div>
-
-                {/* SEO Settings */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-[#18282A]">
-                      SEO Title
+                    <label
+                      htmlFor="destination-description"
+                      className="mb-1 block text-xs font-semibold text-[#18282A]"
+                    >
+                      Short Description
                     </label>
-                    <input
-                      type="text"
-                      value={seoTitle}
-                      onChange={(e) => setSeoTitle(e.target.value)}
-                      placeholder="Custom browser/search title"
-                      data-testid="destination-seo-title-input"
+                    <textarea
+                      id="destination-description"
+                      rows={3}
+                      value={description}
+                      onChange={(e) => handleDescriptionChange(e.target.value)}
+                      placeholder="Briefly describe what makes this destination special for travelers..."
+                      data-testid="destination-description-input"
                       className="w-full rounded-xl border border-[#E5EAED] bg-white px-3 py-2 text-xs text-[#18282A] focus:border-[#176779] focus:outline-none"
                     />
                   </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-[#18282A]">
-                      Hero Image URL
-                    </label>
-                    <input
-                      type="text"
-                      value={heroImage}
-                      onChange={(e) => setHeroImage(e.target.value)}
-                      placeholder="https://... or /images/..."
-                      data-testid="destination-hero-image-input"
-                      className="w-full rounded-xl border border-[#E5EAED] bg-white px-3 py-2 text-xs text-[#18282A] focus:border-[#176779] focus:outline-none"
-                    />
-                  </div>
-                </div>
+                </section>
 
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#18282A]">
-                    Meta Description
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={metaDescription}
-                    onChange={(e) => setMetaDescription(e.target.value)}
-                    placeholder="Concise SEO summary for search results and WhatsApp previews..."
-                    data-testid="destination-meta-description-input"
-                    className="w-full rounded-xl border border-[#E5EAED] bg-white px-3 py-2 text-xs text-[#18282A] focus:border-[#176779] focus:outline-none"
+                {/* B. Destination Cover Image */}
+                <section className="space-y-2.5">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#74818A]">
+                    Destination Cover Image
+                  </h3>
+
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/avif"
+                    onChange={handleImageFileChange}
+                    data-testid="destination-cover-image-input"
+                    className="hidden"
                   />
-                </div>
 
-                {/* Associated Tours */}
-                <div className="space-y-2 rounded-xl border border-[#E5EAED] bg-[#F8FAFB] p-3">
+                  {heroImage ? (
+                    <div
+                      className="overflow-hidden rounded-xl border border-[#E5EAED] bg-white"
+                      data-testid="destination-cover-preview"
+                    >
+                      <div className="relative h-40 w-full bg-[#F5F8F9]">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={heroImage}
+                          alt={name || "Destination cover preview"}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#74818A]">
+                          <ImageIcon className="h-3.5 w-3.5 text-[#176779]" />
+                          Cover image uploaded
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={isUploadingImage}
+                            onClick={() => fileInputRef.current?.click()}
+                            data-testid="replace-cover-image-button"
+                            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs cursor-pointer"
+                          >
+                            <RefreshCw className="h-3.5 w-3.5" />
+                            <span>Replace Image</span>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={isUploadingImage}
+                            onClick={() => {
+                              setHeroImage("");
+                              setUploadError(null);
+                            }}
+                            data-testid="remove-cover-image-button"
+                            className="inline-flex items-center gap-1 rounded-lg border-red-200 px-2.5 py-1 text-xs text-red-600 hover:bg-red-50 cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>Remove</span>
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isUploadingImage}
+                      onClick={() => fileInputRef.current?.click()}
+                      data-testid="upload-cover-image-button"
+                      className="flex w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#C9D6D8] bg-[#F8FAFB] px-4 py-6 text-center transition-colors hover:border-[#176779] hover:bg-[#E8F6F8]/40 cursor-pointer disabled:opacity-60"
+                    >
+                      <UploadCloud className="h-6 w-6 text-[#176779]" />
+                      <div>
+                        <span className="block text-xs font-semibold text-[#18282A]">
+                          Upload a cover photo
+                        </span>
+                        <span className="mt-0.5 block text-[11px] text-[#74818A]">
+                          JPEG, PNG, WebP, or AVIF up to 10MB
+                        </span>
+                      </div>
+                    </button>
+                  )}
+
+                  {isUploadingImage && (
+                    <div
+                      className="space-y-1.5 rounded-xl border border-[#E5EAED] bg-[#F8FAFB] p-3"
+                      data-testid="cover-image-upload-progress"
+                    >
+                      <div className="flex items-center justify-between text-[11px] font-medium text-[#18282A]">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#176779]" />
+                          Uploading cover image...
+                        </span>
+                        <span>{uploadProgress}%</span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E5EAED]">
+                        <div
+                          className="h-full rounded-full bg-[#176779] transition-all duration-200"
+                          style={{ width: `${uploadProgress}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {uploadError && (
+                    <div
+                      className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+                      data-testid="cover-image-upload-error"
+                    >
+                      <AlertCircle className="h-4 w-4 shrink-0" />
+                      <span>{uploadError}</span>
+                    </div>
+                  )}
+                </section>
+
+                {/* C. Select Tours */}
+                <section className="space-y-2 rounded-xl border border-[#E5EAED] bg-[#F8FAFB] p-3">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-[#18282A]">
-                      Associated Tours ({selectedTourIds.length} selected)
-                    </label>
+                    <h3 className="text-xs font-semibold text-[#18282A]">
+                      Select Tours ({selectedTourIds.length} selected)
+                    </h3>
                     {selectedTourIds.length > 0 && (
                       <button
                         type="button"
@@ -578,7 +829,7 @@ export function ManageDestinationsDialog({
                       type="text"
                       value={tourSearch}
                       onChange={(e) => setTourSearch(e.target.value)}
-                      placeholder="Search existing tours to associate..."
+                      placeholder="Search tours to include on this page..."
                       data-testid="destination-tour-search-input"
                       className="w-full rounded-lg border border-[#E5EAED] bg-white py-1.5 pl-8 pr-3 text-xs text-[#18282A] focus:border-[#176779] focus:outline-none"
                     />
@@ -626,27 +877,138 @@ export function ManageDestinationsDialog({
                       })
                     )}
                   </div>
-                </div>
+                </section>
 
-                {/* Publish status */}
-                <label className="flex items-center gap-2.5 rounded-xl border border-[#E5EAED] bg-white px-3 py-2.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={isPublished}
-                    onChange={(e) => setIsPublished(e.target.checked)}
-                    data-testid="destination-published-checkbox"
-                    className="h-4 w-4 rounded border-[#C9D6D8] text-[#176779] focus:ring-[#176779]"
-                  />
-                  <div>
-                    <span className="block text-xs font-semibold text-[#18282A]">
-                      Publish Destination Landing Page
-                    </span>
-                    <span className="block text-[11px] text-[#74818A]">
-                      Only published destinations are publicly accessible and
-                      shareable via WhatsApp.
-                    </span>
-                  </div>
-                </label>
+                {/* D. Publishing Status */}
+                <section>
+                  <label className="flex items-center gap-2.5 rounded-xl border border-[#E5EAED] bg-white px-3 py-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isPublished}
+                      onChange={(e) => setIsPublished(e.target.checked)}
+                      data-testid="destination-published-checkbox"
+                      className="h-4 w-4 rounded border-[#C9D6D8] text-[#176779] focus:ring-[#176779]"
+                    />
+                    <div>
+                      <span className="block text-xs font-semibold text-[#18282A]">
+                        Publish this destination page
+                      </span>
+                      <span className="block text-[11px] text-[#74818A]">
+                        Published pages are publicly accessible on the website
+                        and ready to share via WhatsApp. Leave unchecked to save
+                        as a Draft.
+                      </span>
+                    </div>
+                  </label>
+                </section>
+
+                {/* Collapsed Advanced SEO Settings */}
+                <section className="rounded-xl border border-[#E5EAED] bg-[#F8FAFB]">
+                  <button
+                    type="button"
+                    onClick={() => setIsAdvancedSeoOpen((prev) => !prev)}
+                    aria-expanded={isAdvancedSeoOpen}
+                    data-testid="advanced-seo-toggle"
+                    className="flex w-full items-center justify-between px-3.5 py-2.5 text-left cursor-pointer"
+                  >
+                    <div>
+                      <span className="block text-xs font-semibold text-[#18282A]">
+                        Advanced SEO Settings
+                      </span>
+                      <span className="block text-[11px] text-[#74818A]">
+                        Optional — automatically filled from the destination
+                        name and description.
+                      </span>
+                    </div>
+                    {isAdvancedSeoOpen ? (
+                      <ChevronUp className="h-4 w-4 text-[#74818A]" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 text-[#74818A]" />
+                    )}
+                  </button>
+
+                  {isAdvancedSeoOpen && (
+                    <div
+                      className="space-y-3 border-t border-[#E5EAED] bg-white p-3.5 rounded-b-xl"
+                      data-testid="advanced-seo-panel"
+                    >
+                      <div>
+                        <label
+                          htmlFor="destination-slug"
+                          className="mb-1 block text-xs font-semibold text-[#18282A]"
+                        >
+                          URL Slug
+                        </label>
+                        <input
+                          id="destination-slug"
+                          type="text"
+                          value={slug}
+                          onChange={(e) => {
+                            setSlugTouched(true);
+                            setSlug(e.target.value);
+                          }}
+                          placeholder="e.g. jet-ski-phuket"
+                          data-testid="destination-slug-input"
+                          className="w-full rounded-xl border border-[#E5EAED] bg-white px-3 py-2 font-mono text-xs text-[#18282A] focus:border-[#176779] focus:outline-none"
+                        />
+                        <p className="mt-1 text-[11px] text-[#74818A]">
+                          The web address for this page: /tour-destination/
+                          {slug || "your-slug"}/
+                        </p>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="destination-seo-title"
+                          className="mb-1 block text-xs font-semibold text-[#18282A]"
+                        >
+                          SEO Title
+                        </label>
+                        <input
+                          id="destination-seo-title"
+                          type="text"
+                          value={seoTitle}
+                          onChange={(e) => {
+                            setSeoTitleTouched(true);
+                            setSeoTitle(e.target.value);
+                          }}
+                          placeholder="e.g. Jet Ski Phuket Tours"
+                          data-testid="destination-seo-title-input"
+                          className="w-full rounded-xl border border-[#E5EAED] bg-white px-3 py-2 text-xs text-[#18282A] focus:border-[#176779] focus:outline-none"
+                        />
+                        <p className="mt-1 text-[11px] text-[#74818A]">
+                          The headline shown in Google search results and link
+                          previews.
+                        </p>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="destination-meta-description"
+                          className="mb-1 block text-xs font-semibold text-[#18282A]"
+                        >
+                          Meta Description
+                        </label>
+                        <textarea
+                          id="destination-meta-description"
+                          rows={2}
+                          value={metaDescription}
+                          onChange={(e) => {
+                            setMetaDescriptionTouched(true);
+                            setMetaDescription(e.target.value);
+                          }}
+                          placeholder="Short summary shown below the title in Google and WhatsApp previews..."
+                          data-testid="destination-meta-description-input"
+                          className="w-full rounded-xl border border-[#E5EAED] bg-white px-3 py-2 text-xs text-[#18282A] focus:border-[#176779] focus:outline-none"
+                        />
+                        <p className="mt-1 text-[11px] text-[#74818A]">
+                          A brief summary shown under your link in search
+                          engines and WhatsApp.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </section>
               </div>
 
               <div className="flex justify-end gap-2 border-t border-[#E5EAED] pt-3">
@@ -663,7 +1025,7 @@ export function ManageDestinationsDialog({
                 </Button>
                 <Button
                   type="submit"
-                  disabled={isCreating || isUpdating}
+                  disabled={isCreating || isUpdating || isUploadingImage}
                   data-testid="save-destination-button"
                   className="rounded-xl bg-[#176779] px-4 text-xs font-semibold text-white hover:bg-[#125261] cursor-pointer"
                 >
@@ -683,7 +1045,7 @@ export function ManageDestinationsDialog({
         isOpen={Boolean(deletingTarget)}
         onClose={() => setDeletingTarget(null)}
         onConfirm={handleConfirmDelete}
-        title="Delete SEO Destination"
+        title="Delete Destination"
         description={
           deletingTarget
             ? `Are you sure you want to delete "${deletingTarget.name}"? Associated tours will remain untouched.`
