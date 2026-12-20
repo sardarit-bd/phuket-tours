@@ -146,6 +146,10 @@ describe("ManageDestinationsDialog (Simplified UX + Image Upload + Collapsed SEO
   });
 
   it("uploads cover image via Cloudinary signature + upload + confirm pipeline and shows preview", async () => {
+    vi.spyOn(
+      cloudinaryUploadModule,
+      "validateImageDimensions"
+    ).mockResolvedValueOnce({ valid: true });
     mockCreateSignature.mockReturnValue({
       unwrap: vi.fn().mockResolvedValue({
         success: true,
@@ -197,6 +201,33 @@ describe("ManageDestinationsDialog (Simplified UX + Image Upload + Collapsed SEO
     expect(
       screen.queryByTestId("destination-cover-preview")
     ).not.toBeInTheDocument();
+  });
+
+  it("rejects corrupted or oversized cover images before requesting upload signature", async () => {
+    vi.spyOn(
+      cloudinaryUploadModule,
+      "validateImageDimensions"
+    ).mockResolvedValueOnce({
+      valid: false,
+      error: "Image dimensions (9000x9000) exceed the maximum allowed 8000x8000px.",
+    });
+
+    render(
+      <ManageDestinationsDialog isOpen={true} onClose={vi.fn()} canEdit={true} />
+    );
+    fireEvent.click(screen.getByTestId("create-destination-button"));
+
+    const file = new File(["image-bytes"], "huge.jpg", { type: "image/jpeg" });
+    fireEvent.change(screen.getByTestId("destination-cover-image-input"), {
+      target: { files: [file] },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("cover-image-upload-error")).toHaveTextContent(
+        "exceed the maximum allowed 8000x8000px"
+      );
+    });
+    expect(mockCreateSignature).not.toHaveBeenCalled();
   });
 
   it("preserves existing SEO values on edit and does not overwrite slug when renaming", async () => {

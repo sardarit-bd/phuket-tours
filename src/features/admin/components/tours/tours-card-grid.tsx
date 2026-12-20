@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { TourStatusBadge } from "./tour-status-badge";
 import { resolveTourPricing } from "@/lib/pricing";
 import { mapAdminTourCardData } from "../../utils/admin-tour-card-mapper";
+import { getCardImageUrl } from "../../utils/cloudinary-url";
 import type {
   AdminServiceRecord,
   AdminServiceStatus,
@@ -91,8 +92,10 @@ export function ToursCardGrid({
             <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#EEF4F5]">
               {featuredImage ? (
                 <img
-                  src={featuredImage}
+                  src={getCardImageUrl(featuredImage)}
                   alt={tour.name}
+                  loading="lazy"
+                  decoding="async"
                   className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                 />
               ) : (

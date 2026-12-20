@@ -38,8 +38,10 @@ import {
 } from "../../api/admin-media-api";
 import {
   validateMediaFile,
+  validateImageDimensions,
   uploadToCloudinaryWithProgress,
 } from "../../utils/cloudinary-upload";
+import { getCardImageUrl } from "../../utils/cloudinary-url";
 
 export interface ManageDestinationsDialogProps {
   isOpen: boolean;
@@ -318,6 +320,12 @@ export function ManageDestinationsDialog({
     const validation = validateMediaFile(file);
     if (!validation.valid) {
       setUploadError(validation.error || "Invalid image file.");
+      return;
+    }
+
+    const dimValidation = await validateImageDimensions(file);
+    if (!dimValidation.valid) {
+      setUploadError(dimValidation.error || "Invalid image dimensions.");
       return;
     }
 
@@ -762,8 +770,9 @@ export function ManageDestinationsDialog({
                       <div className="relative h-40 w-full bg-[#F5F8F9]">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
-                          src={heroImage}
+                          src={getCardImageUrl(heroImage)}
                           alt={name || "Destination cover preview"}
+                          decoding="async"
                           className="h-full w-full object-cover"
                         />
                       </div>

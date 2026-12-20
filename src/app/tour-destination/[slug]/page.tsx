@@ -12,6 +12,7 @@ import {
   buildDestinationShareMessage,
   buildWhatsAppShareUrl,
 } from "@/lib/share/whatsapp";
+import { getHeroImageUrl } from "@/features/admin/utils/cloudinary-url";
 
 export interface PublicDestinationResponse {
   id: string;
@@ -138,8 +139,10 @@ export default async function TourDestinationPage({
           <div className="absolute inset-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={destination.heroImage}
+              src={getHeroImageUrl(destination.heroImage)}
               alt={destination.name}
+              fetchPriority="high"
+              decoding="async"
               className="h-full w-full object-cover opacity-35"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0B2D36]/90 via-[#0F4C5C]/65 to-[#0F4C5C]/40" />

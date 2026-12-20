@@ -13,11 +13,54 @@ export const ALLOWED_MIME_TYPES = [
 export const ALLOWED_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "avif"];
 
 export const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
+export const MAX_IMAGE_DIMENSION_PX = 8000;
 export const MAX_BATCH_SIZE = 10;
 
 export interface FileValidationResult {
   valid: boolean;
   error?: string;
+}
+
+/**
+ * Asynchronously validates that an image file decodes cleanly and does not
+ * exceed maximum pixel dimensions (default 8000x8000px).
+ */
+export function validateImageDimensions(
+  file: File,
+  maxDimension = MAX_IMAGE_DIMENSION_PX
+): Promise<FileValidationResult> {
+  if (
+    typeof window === "undefined" ||
+    typeof Image === "undefined" ||
+    typeof URL === "undefined" ||
+    typeof URL.createObjectURL !== "function"
+  ) {
+    return Promise.resolve({ valid: true });
+  }
+  return new Promise((resolve) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      if (img.naturalWidth === 0 || img.naturalHeight === 0) {
+        resolve({ valid: false, error: "Image file appears to be corrupted." });
+        return;
+      }
+      if (img.naturalWidth > maxDimension || img.naturalHeight > maxDimension) {
+        resolve({
+          valid: false,
+          error: `Image dimensions (${img.naturalWidth}x${img.naturalHeight}) exceed the maximum allowed ${maxDimension}x${maxDimension}px.`,
+        });
+        return;
+      }
+      resolve({ valid: true });
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve({ valid: false, error: "Unable to read image file. It may be corrupted or unsupported." });
+    };
+    img.src = objectUrl;
+  });
 }
 
 /**
