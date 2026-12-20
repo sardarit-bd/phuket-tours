@@ -51,6 +51,7 @@ const publishedDestinationPayload = {
 describe("TourDestinationPage & generateMetadata", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    process.env.NEXT_PUBLIC_APP_URL = "https://phuket.sardarit.cloud";
   });
 
   it("generates SEO metadata, canonical URL, and Open Graph tags for published destination", async () => {

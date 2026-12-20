@@ -19,8 +19,6 @@ import {
   ChevronDown,
   ChevronUp,
   RefreshCw,
-  ChevronLeft,
-  ChevronRight,
 } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -31,6 +29,7 @@ import {
   useUpdateAdminTourDestinationMutation,
   useDeleteAdminTourDestinationMutation,
   useGetAdminMinimalToursQuery,
+  useLazyGetAdminMinimalToursQuery,
 } from "../../api/admin-api";
 import {
   useCreateUploadSignatureMutation,
@@ -134,12 +133,31 @@ export function ManageDestinationsDialog({
   >({});
   const [tourSearch, setTourSearch] = React.useState("");
   const [debouncedTourSearch, setDebouncedTourSearch] = React.useState("");
-  const [tourPage, setTourPage] = React.useState(1);
+
+  // Infinite scroll state for Select Tours (cursor-based, 20 per batch)
+  const [tourItems, setTourItems] = React.useState<
+    Array<{ id: string; name: string; status: string }>
+  >([]);
+  const [nextCursor, setNextCursor] = React.useState<string | null>(null);
+  const [hasMoreTours, setHasMoreTours] = React.useState<boolean>(false);
+  const [totalTours, setTotalTours] = React.useState<number | null>(null);
+  const [isToursInitialLoading, setIsToursInitialLoading] =
+    React.useState<boolean>(false);
+  const [isToursLoadingMore, setIsToursLoadingMore] =
+    React.useState<boolean>(false);
+  const [toursError, setToursError] = React.useState<boolean>(false);
+
+  const tourListContainerRef = React.useRef<HTMLDivElement | null>(null);
+  const tourSentinelRef = React.useRef<HTMLDivElement | null>(null);
+  const inFlightRef = React.useRef<boolean>(false);
+  const requestVersionRef = React.useRef<number>(0);
+  const activeQueryRef = React.useRef<{ abort?: () => void } | null>(null);
+
+  const [triggerMinimalTours] = useLazyGetAdminMinimalToursQuery();
 
   React.useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedTourSearch(tourSearch.trim());
-      setTourPage(1);
     }, 350);
     return () => clearTimeout(timer);
   }, [tourSearch]);
@@ -169,19 +187,138 @@ export function ManageDestinationsDialog({
     refetch,
   } = useGetAdminTourDestinationsQuery(undefined, { skip: !isOpen });
 
-  const {
-    data: toursResponse,
-    isLoading: isLoadingTours,
-    isFetching: isFetchingTours,
-  } = useGetAdminMinimalToursQuery(
-    {
-      page: tourPage,
-      limit: 10,
-      search: debouncedTourSearch || undefined,
-      status: "PUBLISHED",
+  const fetchToursBatch = React.useCallback(
+    async (opts: { cursor?: string | null; search: string; reset: boolean }) => {
+      if (!opts.reset && inFlightRef.current) return;
+
+      if (opts.reset && activeQueryRef.current?.abort) {
+        activeQueryRef.current.abort();
+      }
+
+      const version = ++requestVersionRef.current;
+      inFlightRef.current = true;
+      setToursError(false);
+
+      if (opts.reset) {
+        setIsToursInitialLoading(true);
+        setIsToursLoadingMore(false);
+      } else {
+        setIsToursLoadingMore(true);
+      }
+
+      try {
+        const queryHandle = triggerMinimalTours(
+          {
+            limit: 20,
+            cursor: opts.cursor || undefined,
+            search: opts.search || undefined,
+            status: "PUBLISHED",
+          },
+          true
+        );
+        activeQueryRef.current = queryHandle;
+
+        const res = await queryHandle.unwrap();
+        if (version !== requestVersionRef.current) return;
+
+        const incoming = res?.data?.items ?? [];
+        const pagination = res?.data?.pagination;
+
+        setTourItems((prev) => {
+          if (opts.reset) return incoming;
+          const seen = new Set(prev.map((t) => t.id));
+          const uniqueIncoming = incoming.filter((t) => !seen.has(t.id));
+          return [...prev, ...uniqueIncoming];
+        });
+        setNextCursor(pagination?.nextCursor ?? null);
+        setHasMoreTours(Boolean(pagination?.hasMore));
+        setTotalTours(
+          typeof pagination?.total === "number" ? pagination.total : incoming.length
+        );
+      } catch (err: any) {
+        if (version !== requestVersionRef.current) return;
+        if (err?.name === "AbortError") return;
+        setToursError(true);
+      } finally {
+        if (version === requestVersionRef.current) {
+          inFlightRef.current = false;
+          setIsToursInitialLoading(false);
+          setIsToursLoadingMore(false);
+        }
+      }
     },
-    { skip: !isOpen || mode !== "form" }
+    [triggerMinimalTours]
   );
+
+  // Trigger initial/reset fetch when form opens or debounced search changes
+  React.useEffect(() => {
+    if (!isOpen || mode !== "form") return;
+    fetchToursBatch({
+      cursor: null,
+      search: debouncedTourSearch,
+      reset: true,
+    });
+  }, [isOpen, mode, debouncedTourSearch, fetchToursBatch]);
+
+  // Abort pending tour fetches when form closes
+  React.useEffect(() => {
+    if (!isOpen || mode !== "form") {
+      requestVersionRef.current += 1;
+      inFlightRef.current = false;
+      if (activeQueryRef.current?.abort) {
+        activeQueryRef.current.abort();
+      }
+    }
+  }, [isOpen, mode]);
+
+  // IntersectionObserver sentinel for infinite scroll inside Select Tours container
+  React.useEffect(() => {
+    if (!isOpen || mode !== "form") return;
+    if (!hasMoreTours || isToursInitialLoading || isToursLoadingMore || toursError) {
+      return;
+    }
+    if (typeof IntersectionObserver === "undefined") return;
+
+    const sentinel = tourSentinelRef.current;
+    const root = tourListContainerRef.current;
+    if (!sentinel) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (
+          entry?.isIntersecting &&
+          hasMoreTours &&
+          nextCursor &&
+          !inFlightRef.current
+        ) {
+          fetchToursBatch({
+            cursor: nextCursor,
+            search: debouncedTourSearch,
+            reset: false,
+          });
+        }
+      },
+      {
+        root: root || null,
+        rootMargin: "80px",
+        threshold: 0,
+      }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [
+    isOpen,
+    mode,
+    hasMoreTours,
+    nextCursor,
+    isToursInitialLoading,
+    isToursLoadingMore,
+    toursError,
+    debouncedTourSearch,
+    fetchToursBatch,
+  ]);
 
   // Hydrate labels for already-selected tours when editing a destination
   const editingTourIdsParam =
@@ -218,8 +355,7 @@ export function ManageDestinationsDialog({
   const [confirmMedia] = useConfirmUploadedMediaMutation();
 
   const destinations = destResponse?.data ?? [];
-  const availableTours = toursResponse?.data?.items ?? [];
-  const toursPagination = toursResponse?.data?.pagination;
+  const filteredTours = tourItems;
 
   const existingSlugs = React.useMemo(() => {
     const set = new Set<string>();
@@ -231,7 +367,7 @@ export function ManageDestinationsDialog({
     return set;
   }, [destinations, editing]);
 
-  const filteredTours = availableTours;
+
 
   const resetForm = () => {
     setEditing(null);
@@ -243,7 +379,11 @@ export function ManageDestinationsDialog({
     setSelectedTourLabels({});
     setTourSearch("");
     setDebouncedTourSearch("");
-    setTourPage(1);
+    setTourItems([]);
+    setNextCursor(null);
+    setHasMoreTours(false);
+    setTotalTours(null);
+    setToursError(false);
     setIsAdvancedSeoOpen(false);
     setSlug("");
     setSlugTouched(false);
@@ -272,7 +412,11 @@ export function ManageDestinationsDialog({
     setSelectedTourLabels({});
     setTourSearch("");
     setDebouncedTourSearch("");
-    setTourPage(1);
+    setTourItems([]);
+    setNextCursor(null);
+    setHasMoreTours(false);
+    setTotalTours(null);
+    setToursError(false);
     setIsAdvancedSeoOpen(false);
 
     // Preserve existing saved SEO values and prevent silent overwrites on name/description edit
@@ -920,92 +1064,132 @@ export function ManageDestinationsDialog({
                     />
                   </div>
 
-                  <div className="max-h-40 overflow-y-auto space-y-1">
-                    {isLoadingTours || isFetchingTours ? (
-                      <p className="py-3 text-center text-[11px] text-[#74818A]">
-                        Loading tours...
-                      </p>
+                  <div
+                    ref={tourListContainerRef}
+                    data-testid="destination-tours-scroll-container"
+                    className="max-h-48 overflow-y-auto overscroll-contain space-y-1 pr-0.5"
+                  >
+                    {isToursInitialLoading ? (
+                      <div
+                        className="flex items-center justify-center gap-1.5 py-4 text-[11px] text-[#74818A]"
+                        data-testid="destination-tours-loading"
+                      >
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#176779]" />
+                        <span>Loading tours...</span>
+                      </div>
+                    ) : toursError && filteredTours.length === 0 ? (
+                      <div
+                        className="flex flex-col items-center gap-1.5 py-4 text-center text-[11px] text-red-700"
+                        data-testid="destination-tours-error"
+                      >
+                        <span>Unable to load tours.</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            fetchToursBatch({
+                              cursor: null,
+                              search: debouncedTourSearch,
+                              reset: true,
+                            })
+                          }
+                          className="font-semibold underline cursor-pointer"
+                        >
+                          Retry
+                        </button>
+                      </div>
                     ) : filteredTours.length === 0 ? (
-                      <p className="py-3 text-center text-[11px] text-[#74818A]">
+                      <p
+                        className="py-3 text-center text-[11px] text-[#74818A]"
+                        data-testid="destination-tours-empty"
+                      >
                         No tours found.
                       </p>
                     ) : (
-                      filteredTours.map((tour) => {
-                        const checked = selectedTourIds.includes(tour.id);
-                        return (
-                          <button
-                            key={tour.id}
-                            type="button"
-                            onClick={() => toggleTour(tour.id, tour.name)}
-                            data-testid={`select-tour-${tour.id}`}
-                            className={`flex w-full items-center justify-between rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer ${
-                              checked
-                                ? "border-[#176779] bg-[#E8F6F8] text-[#18282A]"
-                                : "border-transparent bg-white text-[#18282A] hover:border-[#C9D6D8]"
-                            }`}
+                      <>
+                        {filteredTours.map((tour) => {
+                          const checked = selectedTourIds.includes(tour.id);
+                          return (
+                            <button
+                              key={tour.id}
+                              type="button"
+                              onClick={() => toggleTour(tour.id, tour.name)}
+                              data-testid={`select-tour-${tour.id}`}
+                              className={`flex w-full items-center justify-between rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer ${
+                                checked
+                                  ? "border-[#176779] bg-[#E8F6F8] text-[#18282A]"
+                                  : "border-transparent bg-white text-[#18282A] hover:border-[#C9D6D8]"
+                              }`}
+                            >
+                              <div className="min-w-0 flex-1 pr-2">
+                                <span className="block truncate font-medium">
+                                  {tour.name}
+                                </span>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-2">
+                                <span className="rounded-full bg-[#F5F8F9] px-1.5 py-0.5 text-[10px] text-[#74818A]">
+                                  {tour.status}
+                                </span>
+                                {checked && (
+                                  <Check className="h-3.5 w-3.5 text-[#176779]" />
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
+
+                        {hasMoreTours && (
+                          <div
+                            ref={tourSentinelRef}
+                            data-testid="destination-tours-sentinel"
+                            className="h-2 w-full"
+                            aria-hidden="true"
+                          />
+                        )}
+
+                        {isToursLoadingMore && (
+                          <div
+                            className="flex items-center justify-center gap-1.5 py-2 text-[11px] text-[#74818A]"
+                            data-testid="destination-tours-loading-more"
                           >
-                            <div className="min-w-0 flex-1 pr-2">
-                              <span className="block truncate font-medium">
-                                {tour.name}
-                              </span>
-                            </div>
-                            <div className="flex shrink-0 items-center gap-2">
-                              <span className="rounded-full bg-[#F5F8F9] px-1.5 py-0.5 text-[10px] text-[#74818A]">
-                                {tour.status}
-                              </span>
-                              {checked && (
-                                <Check className="h-3.5 w-3.5 text-[#176779]" />
-                              )}
-                            </div>
-                          </button>
-                        );
-                      })
+                            <Loader2 className="h-3 w-3 animate-spin text-[#176779]" />
+                            <span>Loading more tours...</span>
+                          </div>
+                        )}
+
+                        {toursError && filteredTours.length > 0 && (
+                          <div className="flex items-center justify-center gap-2 py-2 text-[11px] text-red-700">
+                            <span>Failed to load more.</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                fetchToursBatch({
+                                  cursor: nextCursor,
+                                  search: debouncedTourSearch,
+                                  reset: false,
+                                })
+                              }
+                              className="font-semibold underline cursor-pointer"
+                            >
+                              Retry
+                            </button>
+                          </div>
+                        )}
+
+                        {!hasMoreTours && !isToursLoadingMore && !toursError && (
+                          <p
+                            className="py-1.5 text-center text-[10px] text-[#8A9A9C]"
+                            data-testid="destination-tours-end-of-list"
+                          >
+                            All {totalTours ?? filteredTours.length} published{" "}
+                            {(totalTours ?? filteredTours.length) === 1
+                              ? "tour"
+                              : "tours"}{" "}
+                            loaded
+                          </p>
+                        )}
+                      </>
                     )}
                   </div>
-
-                  {toursPagination && toursPagination.totalPages > 1 && (
-                    <div
-                      className="flex items-center justify-between border-t border-[#E5EAED] pt-2 text-[11px] text-[#74818A]"
-                      data-testid="destination-tours-pagination"
-                    >
-                      <span>
-                        Page {toursPagination.page} of{" "}
-                        {toursPagination.totalPages} ({toursPagination.total}{" "}
-                        tours)
-                      </span>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          disabled={toursPagination.page <= 1 || isFetchingTours}
-                          onClick={() =>
-                            setTourPage((p) => Math.max(1, p - 1))
-                          }
-                          data-testid="destination-tours-prev"
-                          className="inline-flex items-center gap-0.5 rounded border border-[#E5EAED] bg-white px-2 py-0.5 text-[11px] font-medium text-[#18282A] disabled:opacity-40 cursor-pointer"
-                        >
-                          <ChevronLeft className="h-3 w-3" />
-                          Prev
-                        </button>
-                        <button
-                          type="button"
-                          disabled={
-                            toursPagination.page >=
-                              toursPagination.totalPages || isFetchingTours
-                          }
-                          onClick={() =>
-                            setTourPage((p) =>
-                              Math.min(toursPagination.totalPages, p + 1)
-                            )
-                          }
-                          data-testid="destination-tours-next"
-                          className="inline-flex items-center gap-0.5 rounded border border-[#E5EAED] bg-white px-2 py-0.5 text-[11px] font-medium text-[#18282A] disabled:opacity-40 cursor-pointer"
-                        >
-                          Next
-                          <ChevronRight className="h-3 w-3" />
-                        </button>
-                      </div>
-                    </div>
-                  )}
                 </section>
 
                 {/* D. Publishing Status */}

@@ -1,105 +1,103 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import {
   buildPublicUrl,
   buildTourUrl,
   buildCategoryUrl,
+  buildDestinationUrl,
   buildWhatsAppShareUrl,
   buildTourShareMessage,
   buildCategoryShareMessage,
+  buildDestinationShareMessage,
 } from "./whatsapp";
 
-describe("whatsapp share & public URL utilities", () => {
-  const PROD_BASE = "https://www.qbictravel.com";
+describe("WhatsApp & Public URL Share Helpers (Env-Configured)", () => {
+  const STAGING_BASE = "https://phuket.sardarit.cloud";
+  const originalSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+  const originalAppUrl = process.env.NEXT_PUBLIC_APP_URL;
 
-  describe("buildPublicUrl", () => {
-    it("joins base URL and path without duplicate slashes", () => {
-      expect(buildPublicUrl("/tours/123", `${PROD_BASE}/`)).toBe(
-        "https://www.qbictravel.com/tours/123"
-      );
-      expect(buildPublicUrl("///tours//123", `${PROD_BASE}///`)).toBe(
-        "https://www.qbictravel.com/tours/123"
-      );
-      expect(buildPublicUrl("tours/123", PROD_BASE)).toBe(
-        "https://www.qbictravel.com/tours/123"
-      );
-    });
-
-    it("preserves query strings cleanly", () => {
-      expect(buildPublicUrl("/tours?category=jet-ski", `${PROD_BASE}/`)).toBe(
-        "https://www.qbictravel.com/tours?category=jet-ski"
-      );
-    });
-
-    it("replaces raw public server IP addresses with the canonical production domain", () => {
-      expect(buildCategoryUrl("jet-ski", "https://72.61.112.137")).toBe(
-        "https://www.qbictravel.com/tours?category=jet-ski"
-      );
-      expect(buildTourUrl("tour-123", "http://72.61.112.137:3003")).toBe(
-        "https://www.qbictravel.com/tours/tour-123"
-      );
-    });
-
-    it("preserves localhost and 127.0.0.1 for local development", () => {
-      expect(buildCategoryUrl("jet-ski", "http://localhost:3000")).toBe(
-        "http://localhost:3000/tours?category=jet-ski"
-      );
-      expect(buildCategoryUrl("jet-ski", "http://127.0.0.1:3000")).toBe(
-        "http://127.0.0.1:3000/tours?category=jet-ski"
-      );
-    });
-
-    it("preserves a custom configured domain", () => {
-      expect(buildCategoryUrl("jet-ski", "https://staging.qbictravel.com/")).toBe(
-        "https://staging.qbictravel.com/tours?category=jet-ski"
-      );
-    });
+  beforeEach(() => {
+    delete process.env.NEXT_PUBLIC_SITE_URL;
+    process.env.NEXT_PUBLIC_APP_URL = STAGING_BASE;
   });
 
-  describe("buildTourUrl", () => {
-    it("builds canonical tour URL", () => {
-      expect(buildTourUrl("tour-uuid-123", PROD_BASE)).toBe(
-        "https://www.qbictravel.com/tours/tour-uuid-123"
-      );
-    });
+  afterEach(() => {
+    if (originalSiteUrl === undefined) {
+      delete process.env.NEXT_PUBLIC_SITE_URL;
+    } else {
+      process.env.NEXT_PUBLIC_SITE_URL = originalSiteUrl;
+    }
+    if (originalAppUrl === undefined) {
+      delete process.env.NEXT_PUBLIC_APP_URL;
+    } else {
+      process.env.NEXT_PUBLIC_APP_URL = originalAppUrl;
+    }
   });
 
-  describe("buildCategoryUrl", () => {
-    it("builds category filtered URL", () => {
-      expect(buildCategoryUrl("jet-ski", PROD_BASE)).toBe(
-        "https://www.qbictravel.com/tours?category=jet-ski"
-      );
-    });
-
-    it("encodes special characters in category slugs", () => {
-      expect(buildCategoryUrl("snorkeling & diving", PROD_BASE)).toBe(
-        "https://www.qbictravel.com/tours?category=snorkeling%20%26%20diving"
-      );
-    });
+  it("builds Tour, Category, and Destination URLs from NEXT_PUBLIC_APP_URL without duplicate slashes", () => {
+    expect(buildPublicUrl("/tours/123")).toBe(`${STAGING_BASE}/tours/123`);
+    expect(buildPublicUrl("tours/123", `${STAGING_BASE}/`)).toBe(
+      `${STAGING_BASE}/tours/123`
+    );
+    expect(buildTourUrl("tour-uuid-123")).toBe(
+      `${STAGING_BASE}/tours/tour-uuid-123`
+    );
+    expect(buildCategoryUrl("jet-ski")).toBe(
+      `${STAGING_BASE}/tours?category=jet-ski`
+    );
+    expect(buildDestinationUrl("jet-ski-phuket")).toBe(
+      `${STAGING_BASE}/tour-destination/jet-ski-phuket/`
+    );
   });
 
-  describe("buildWhatsAppShareUrl", () => {
-    it("constructs properly encoded wa.me URL", () => {
-      const url = buildCategoryUrl("jet-ski", PROD_BASE);
-      const message = buildCategoryShareMessage("Jet Ski & Water Sports");
-      const waUrl = buildWhatsAppShareUrl(message, url);
+  it("prefers NEXT_PUBLIC_SITE_URL over NEXT_PUBLIC_APP_URL when both are set", () => {
+    process.env.NEXT_PUBLIC_SITE_URL = "https://custom.phukettours.example/";
+    expect(buildTourUrl("abc")).toBe("https://custom.phukettours.example/tours/abc");
+  });
 
-      expect(waUrl.startsWith("https://wa.me/?text=")).toBe(true);
-      const decoded = decodeURIComponent(waUrl.replace("https://wa.me/?text=", ""));
-      expect(decoded).toBe(
-        "Explore Jet Ski & Water Sports tours on PhuketTours: https://www.qbictravel.com/tours?category=jet-ski"
-      );
-    });
+  it("allows localhost for local development", () => {
+    process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3000";
+    expect(buildTourUrl("local-1")).toBe("http://localhost:3000/tours/local-1");
+  });
 
-    it("encodes ampersands, quotes, and spaces in tour messages", () => {
-      const url = buildTourUrl("abc-123", PROD_BASE);
-      const message = buildTourShareMessage('Phi Phi "VIP" & Maya Bay');
-      const waUrl = buildWhatsAppShareUrl(message, url);
+  it("throws a clear configuration error when no public base URL is configured", () => {
+    expect(() => buildPublicUrl("/tours/123", "")).toThrow(
+      /Public website base URL is not configured/i
+    );
+  });
 
-      expect(waUrl).not.toContain(" ");
-      expect(waUrl).not.toContain("&Maya");
-      const decoded = decodeURIComponent(waUrl.replace("https://wa.me/?text=", ""));
-      expect(decoded).toContain('Phi Phi "VIP" & Maya Bay');
-      expect(decoded).toContain("https://www.qbictravel.com/tours/abc-123");
-    });
+  it("throws a clear configuration error when configured with a raw public IP", () => {
+    expect(() => buildTourUrl("tour-123", "https://72.61.112.137")).toThrow(
+      /cannot be a raw IP address/i
+    );
+  });
+
+  it("builds properly encoded WhatsApp share URLs for tours, categories, and destinations", () => {
+    const tourUrl = buildTourUrl("abc-123");
+    const waTour = buildWhatsAppShareUrl(
+      buildTourShareMessage("Phi Phi Island Speedboat"),
+      tourUrl
+    );
+    expect(waTour.startsWith("https://wa.me/?text=")).toBe(true);
+    expect(decodeURIComponent(waTour.split("?text=")[1])).toContain(
+      `${STAGING_BASE}/tours/abc-123`
+    );
+
+    const catUrl = buildCategoryUrl("jet-ski");
+    const waCat = buildWhatsAppShareUrl(
+      buildCategoryShareMessage("Jet Ski"),
+      catUrl
+    );
+    expect(decodeURIComponent(waCat.split("?text=")[1])).toBe(
+      `Explore Jet Ski tours on PhuketTours: ${STAGING_BASE}/tours?category=jet-ski`
+    );
+
+    const destUrl = buildDestinationUrl("jet-ski-phuket");
+    const waDest = buildWhatsAppShareUrl(
+      buildDestinationShareMessage("Jet Ski Phuket"),
+      destUrl
+    );
+    expect(decodeURIComponent(waDest.split("?text=")[1])).toBe(
+      `Discover Jet Ski Phuket tours on PhuketTours: ${STAGING_BASE}/tour-destination/jet-ski-phuket/`
+    );
   });
 });

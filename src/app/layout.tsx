@@ -28,7 +28,7 @@ export const metadata: Metadata = {
   ],
   authors: [{ name: siteConfig.name, url: siteConfig.url }],
   creator: siteConfig.name,
-  metadataBase: new URL(siteConfig.url),
+  ...(siteConfig.url ? { metadataBase: new URL(siteConfig.url) } : {}),
   openGraph: {
     type: "website",
     locale: "en_US",

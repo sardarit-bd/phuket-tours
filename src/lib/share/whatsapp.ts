@@ -1,23 +1,25 @@
 import { siteConfig } from "@/config/site";
 
-export const PRODUCTION_PUBLIC_URL = "https://www.qbictravel.com";
-
 const IPV4_HOSTNAME_REGEX = /^(\d{1,3}\.){3}\d{1,3}$/;
 
 /**
  * Returns true if the URL's hostname is a non-loopback IP address
- * (e.g., a raw VPS IP like 72.61.112.137) rather than a real domain or localhost.
+ * rather than a real domain or localhost.
  */
 function isPublicIpUrl(url: string): boolean {
   try {
     const { hostname } = new URL(url);
-    if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]") {
+    if (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname === "::1" ||
+      hostname === "[::1]"
+    ) {
       return false;
     }
     if (IPV4_HOSTNAME_REGEX.test(hostname)) {
       return true;
     }
-    // IPv6 literal hostnames in URL.hostname are enclosed in brackets
     if (hostname.startsWith("[") && hostname.endsWith("]")) {
       return true;
     }
@@ -28,21 +30,31 @@ function isPublicIpUrl(url: string): boolean {
 }
 
 /**
- * Normalizes the public base URL (trims whitespace and strips trailing slashes).
- * Prefers an explicit baseUrl, then NEXT_PUBLIC_SITE_URL, then siteConfig.url.
- * Preserves localhost/127.0.0.1 for local development, but replaces raw public
- * server IP addresses (e.g. https://72.61.112.137) with PRODUCTION_PUBLIC_URL.
+ * Resolves and normalizes the configured public website base URL.
+ * Requires explicit `baseUrl`, `NEXT_PUBLIC_SITE_URL`, or `NEXT_PUBLIC_APP_URL`
+ * (or `siteConfig.url` derived from them). Fails with a clear configuration error
+ * rather than falling back to a hardcoded domain.
  */
 function normalizeBaseUrl(baseUrl?: string): string {
   const configured = (
     baseUrl ??
     process.env.NEXT_PUBLIC_SITE_URL ??
+    process.env.NEXT_PUBLIC_APP_URL ??
     siteConfig.url ??
     ""
   ).trim();
 
-  if (!configured) return PRODUCTION_PUBLIC_URL;
-  if (isPublicIpUrl(configured)) return PRODUCTION_PUBLIC_URL;
+  if (!configured) {
+    throw new Error(
+      "Public website base URL is not configured. Set NEXT_PUBLIC_SITE_URL or NEXT_PUBLIC_APP_URL."
+    );
+  }
+
+  if (isPublicIpUrl(configured)) {
+    throw new Error(
+      "Public website base URL cannot be a raw IP address. Configure a valid domain in NEXT_PUBLIC_SITE_URL or NEXT_PUBLIC_APP_URL."
+    );
+  }
 
   return configured.replace(/\/+$/, "");
 }
