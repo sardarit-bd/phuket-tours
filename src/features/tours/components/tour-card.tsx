@@ -21,7 +21,7 @@ interface TourCardProps {
   className?: string;
 }
 
-export function TourCard({
+export const TourCard = React.memo(function TourCard({
   tour,
   isFavorite = false,
   onToggleFavorite,
@@ -509,4 +509,4 @@ export function TourCard({
       </div>
     </article>
   );
-}
+});

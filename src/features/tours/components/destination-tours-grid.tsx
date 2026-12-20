@@ -46,12 +46,17 @@ export function DestinationToursGrid({
     );
   }
 
+  const destinationContext = React.useMemo(
+    () => ({ slug: destinationSlug, name: destinationName }),
+    [destinationSlug, destinationName]
+  );
+
   return (
     <TourGrid
       tours={tours}
       favorites={favorites}
       onToggleFavorite={toggleFavorite}
-      destinationContext={{ slug: destinationSlug, name: destinationName }}
+      destinationContext={destinationContext}
     />
   );
 }
