@@ -9,7 +9,7 @@ import type { AdminServiceRecord } from "../../types/admin";
 
 const mockUseGetAdminServiceByIdQuery = vi.fn();
 const mockUseGetAdminTourCategoriesQuery = vi.fn();
-const mockUseGetAdminServicesQuery = vi.fn();
+const mockTriggerMinimalTours = vi.fn();
 const mockUseGetAdminTourDestinationsQuery = vi.fn();
 
 vi.mock("../../api/admin-api", () => ({
@@ -17,8 +17,7 @@ vi.mock("../../api/admin-api", () => ({
     mockUseGetAdminServiceByIdQuery(...args),
   useGetAdminTourCategoriesQuery: (...args: unknown[]) =>
     mockUseGetAdminTourCategoriesQuery(...args),
-  useGetAdminServicesQuery: (...args: unknown[]) =>
-    mockUseGetAdminServicesQuery(...args),
+  useLazyGetAdminMinimalToursQuery: () => [mockTriggerMinimalTours],
   useGetAdminTourDestinationsQuery: (...args: unknown[]) =>
     mockUseGetAdminTourDestinationsQuery(...args),
 }));
@@ -56,15 +55,22 @@ describe("Individual Tour & Category WhatsApp Sharing", () => {
       isError: false,
       refetch: vi.fn(),
     });
-    mockUseGetAdminServicesQuery.mockReturnValue({
-      data: {
+    mockTriggerMinimalTours.mockReturnValue({
+      unwrap: vi.fn().mockResolvedValue({
+        success: true,
         data: {
-          items: [baseTour],
+          items: [{ id: baseTour.id, name: baseTour.name, status: "PUBLISHED" }],
+          pagination: {
+            page: 1,
+            limit: 20,
+            total: 1,
+            totalPages: 1,
+            nextCursor: null,
+            hasMore: false,
+          },
         },
-      },
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
+      }),
+      abort: vi.fn(),
     });
     mockUseGetAdminTourDestinationsQuery.mockReturnValue({
       data: {

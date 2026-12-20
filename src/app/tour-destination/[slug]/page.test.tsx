@@ -118,10 +118,13 @@ describe("TourDestinationPage & generateMetadata", () => {
     );
 
     const viewDetailsLink = screen.getByTestId("tour-card-view-details-tour-1");
-    expect(viewDetailsLink).toHaveAttribute("href", "/tours/tour-1");
-
-    const bookNowLink = screen.getByTestId("tour-card-book-now-tour-1");
-    expect(bookNowLink).toHaveAttribute("href", "/checkout?tourId=tour-1");
+    expect(viewDetailsLink).toHaveAttribute(
+      "href",
+      "/tours/tour-1?fromDestination=jet-ski-phuket&destinationName=Jet%20Ski%20Phuket"
+    );
+    expect(
+      screen.queryByTestId("tour-card-book-now-tour-1")
+    ).not.toBeInTheDocument();
   });
 
   it("calls notFound() for missing or unpublished destinations", async () => {

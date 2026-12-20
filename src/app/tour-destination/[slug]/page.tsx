@@ -232,6 +232,7 @@ export default async function TourDestinationPage({
 
         <DestinationToursGrid
           tours={tours}
+          destinationSlug={destination.slug}
           destinationName={destination.name}
         />
       </main>

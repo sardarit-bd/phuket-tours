@@ -1972,6 +1972,37 @@ export const adminApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ["Category", "Tour", "AdminService"],
     }),
+    getAdminMinimalTours: builder.query<
+      {
+        success: boolean;
+        data: {
+          items: Array<{ id: string; name: string; status: string }>;
+          pagination: {
+            page: number;
+            limit: number;
+            total: number;
+            totalPages: number;
+            nextCursor?: string | null;
+            hasMore?: boolean;
+          };
+        };
+      },
+      {
+        page?: number;
+        limit?: number;
+        cursor?: string;
+        search?: string;
+        status?: "PUBLISHED" | "DRAFT" | "UNPUBLISHED" | "ALL";
+        ids?: string;
+      } | void
+    >({
+      query: (params) => ({
+        url: "/admin/tours/minimal",
+        method: "GET",
+        params: params || undefined,
+      }),
+      providesTags: ["AdminService"],
+    }),
     getAdminTourDestinations: builder.query<
       {
         success: boolean;
@@ -1991,11 +2022,12 @@ export const adminApi = baseApi.injectEndpoints({
           updatedAt: string;
         }>;
       },
-      void
+      { publishedOnly?: boolean; minimal?: boolean } | void
     >({
-      query: () => ({
+      query: (params) => ({
         url: "/admin/tour-destinations",
         method: "GET",
+        params: params || undefined,
       }),
       providesTags: ["AdminService"],
     }),
@@ -2258,6 +2290,8 @@ export const {
   useCreateAdminTourCategoryMutation,
   useRenameAdminTourCategoryMutation,
   useDeleteAdminTourCategoryMutation,
+  useGetAdminMinimalToursQuery,
+  useLazyGetAdminMinimalToursQuery,
   useGetAdminTourDestinationsQuery,
   useCreateAdminTourDestinationMutation,
   useUpdateAdminTourDestinationMutation,

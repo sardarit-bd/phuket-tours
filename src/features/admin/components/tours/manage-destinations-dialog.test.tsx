@@ -5,7 +5,7 @@ import { ManageDestinationsDialog } from "./manage-destinations-dialog";
 import * as cloudinaryUploadModule from "../../utils/cloudinary-upload";
 
 const mockUseGetAdminTourDestinationsQuery = vi.fn();
-const mockUseGetAdminServicesQuery = vi.fn();
+const mockUseGetAdminMinimalToursQuery = vi.fn();
 const mockCreateDestination = vi.fn();
 const mockUpdateDestination = vi.fn();
 const mockDeleteDestination = vi.fn();
@@ -15,8 +15,8 @@ const mockConfirmMedia = vi.fn();
 vi.mock("../../api/admin-api", () => ({
   useGetAdminTourDestinationsQuery: (...args: unknown[]) =>
     mockUseGetAdminTourDestinationsQuery(...args),
-  useGetAdminServicesQuery: (...args: unknown[]) =>
-    mockUseGetAdminServicesQuery(...args),
+  useGetAdminMinimalToursQuery: (...args: unknown[]) =>
+    mockUseGetAdminMinimalToursQuery(...args),
   useCreateAdminTourDestinationMutation: () => [
     mockCreateDestination,
     { isLoading: false },
@@ -67,16 +67,18 @@ describe("ManageDestinationsDialog (Simplified UX + Image Upload + Collapsed SEO
       isError: false,
       refetch: vi.fn(),
     });
-    mockUseGetAdminServicesQuery.mockReturnValue({
+    mockUseGetAdminMinimalToursQuery.mockReturnValue({
       data: {
         data: {
           items: [
             { id: "tour-1", name: "5-Island Jet Ski", status: "PUBLISHED" },
             { id: "tour-2", name: "7-Island Jet Ski", status: "PUBLISHED" },
           ],
+          pagination: { page: 1, limit: 10, total: 1000, totalPages: 100 },
         },
       },
       isLoading: false,
+      isFetching: false,
     });
     mockCreateDestination.mockReturnValue({
       unwrap: vi.fn().mockResolvedValue({ success: true }),

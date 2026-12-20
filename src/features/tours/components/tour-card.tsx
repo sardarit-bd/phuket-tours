@@ -17,6 +17,7 @@ interface TourCardProps {
   isFavorite?: boolean;
   onToggleFavorite?: (id: string) => void;
   showBookNow?: boolean;
+  destinationContext?: { slug: string; name: string };
   className?: string;
 }
 
@@ -25,6 +26,7 @@ export function TourCard({
   isFavorite = false,
   onToggleFavorite,
   showBookNow = false,
+  destinationContext,
   className = "",
 }: TourCardProps) {
   const [imgError, setImgError] = React.useState(false);
@@ -50,7 +52,9 @@ export function TourCard({
     }
   };
 
-  const tourHref = `/tours/${tour.id}`;
+  const tourHref = destinationContext?.slug
+    ? `/tours/${tour.id}?fromDestination=${encodeURIComponent(destinationContext.slug)}&destinationName=${encodeURIComponent(destinationContext.name)}`
+    : `/tours/${tour.id}`;
 
   const formatCurrencyAmount = (amount: number, currencyOverride?: string): string => {
     const currency = currencyOverride || tour.price.currency;
@@ -461,7 +465,17 @@ export function TourCard({
           </div>
 
           {/* CTA buttons */}
-          {showBookNow ? (
+          {destinationContext ? (
+            <Link
+              href={tourHref}
+              data-testid={`tour-card-view-details-${tour.id}`}
+              className="inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-primary-dark group-hover:bg-primary-dark"
+              aria-label={`View details for ${tour.title}`}
+            >
+              <span>View Details</span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
+            </Link>
+          ) : showBookNow ? (
             <div className="grid grid-cols-2 gap-2">
               <Link
                 href={tourHref}

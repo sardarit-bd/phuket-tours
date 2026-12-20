@@ -6,6 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { TourStatusBadge } from "./tour-status-badge";
 import { resolveTourPricing } from "@/lib/pricing";
+import { mapAdminTourCardData } from "../../utils/admin-tour-card-mapper";
 import type {
   AdminServiceRecord,
   AdminServiceStatus,
@@ -70,9 +71,11 @@ export function ToursCardGrid({
           (typeof metadata.featuredImage === "string" && metadata.featuredImage) ||
           images[0] ||
           null;
-        const destination =
-          (typeof metadata.destination === "string" && metadata.destination) ||
-          "Phuket";
+        const {
+          location: destination,
+          provider: providerName,
+          availability,
+        } = mapAdminTourCardData(tour);
 
         return (
           <article
@@ -136,21 +139,35 @@ export function ToursCardGrid({
                   </p>
                 )}
 
-                {/* Destination & Provider */}
-                <div className="mt-3 space-y-1 text-xs text-[#5C6C6E]">
-                  <div className="flex items-center gap-1.5 truncate">
-                    <MapPin className="h-3.5 w-3.5 shrink-0 text-[#8A9A9C]" />
-                    <span className="truncate">{destination}</span>
+                {/* Destination & Provider (only shown when present) */}
+                {(destination || providerName) && (
+                  <div className="mt-3 space-y-1 text-xs text-[#5C6C6E]">
+                    {destination && (
+                      <div className="flex items-center gap-1.5 truncate">
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-[#8A9A9C]" />
+                        <span
+                          className="truncate"
+                          data-testid={`tour-card-location-${tour.id}`}
+                        >
+                          {destination}
+                        </span>
+                      </div>
+                    )}
+                    {providerName && (
+                      <div className="flex items-center gap-1.5 truncate">
+                        <span className="text-[11px] font-medium text-[#8A9A9C]">
+                          Provider:
+                        </span>
+                        <span
+                          className="truncate font-medium text-[#18282A]"
+                          data-testid={`tour-card-provider-${tour.id}`}
+                        >
+                          {providerName}
+                        </span>
+                      </div>
+                    )}
                   </div>
-                  <div className="flex items-center gap-1.5 truncate">
-                    <span className="text-[11px] font-medium text-[#8A9A9C]">
-                      Provider:
-                    </span>
-                    <span className="truncate font-medium text-[#18282A]">
-                      {tour.providerName || "Unassigned"}
-                    </span>
-                  </div>
-                </div>
+                )}
               </div>
 
               {/* Footer: Pricing, Availability & Actions */}
@@ -177,15 +194,20 @@ export function ToursCardGrid({
                       </span>
                     )}
 
-                    {/* Availability Summary */}
-                    <div className="mt-1 flex items-center gap-1 text-[11px] text-[#74818A]">
-                      <CalendarCheck className="h-3 w-3 shrink-0 text-[#8A9A9C]" />
-                      <span>
-                        {tour.availabilitySummary
-                          ? `${tour.availabilitySummary.availableDateCount} available dates`
-                          : "No availability"}
-                      </span>
-                    </div>
+                    {/* Availability Summary (only shown when configured) */}
+                    {availability && (
+                      <div
+                        className={`mt-1 flex items-center gap-1 text-[11px] ${
+                          availability.tone === "full"
+                            ? "font-medium text-amber-700"
+                            : "text-[#176779]"
+                        }`}
+                        data-testid={`tour-card-availability-${tour.id}`}
+                      >
+                        <CalendarCheck className="h-3 w-3 shrink-0 text-[#8A9A9C]" />
+                        <span>{availability.label}</span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Actions */}

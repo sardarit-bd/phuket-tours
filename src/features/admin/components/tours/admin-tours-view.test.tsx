@@ -47,6 +47,26 @@ vi.mock("@/features/admin/api/admin-api", () => {
       isError: false,
       refetch: vi.fn(),
     })),
+    useGetAdminMinimalToursQuery: vi.fn(() => ({
+      data: { success: true, data: { items: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 1, nextCursor: null, hasMore: false } } },
+      isLoading: false,
+      isFetching: false,
+    })),
+    useLazyGetAdminMinimalToursQuery: vi.fn(() => [
+      vi.fn().mockReturnValue({
+        unwrap: vi.fn().mockResolvedValue({ success: true, data: { items: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 1, nextCursor: null, hasMore: false } } }),
+        abort: vi.fn(),
+      }),
+    ]),
+    useGetAdminTourDestinationsQuery: vi.fn(() => ({
+      data: { success: true, data: [] },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    })),
+    useCreateAdminTourDestinationMutation: vi.fn(() => [vi.fn(), { isLoading: false }]),
+    useUpdateAdminTourDestinationMutation: vi.fn(() => [vi.fn(), { isLoading: false }]),
+    useDeleteAdminTourDestinationMutation: vi.fn(() => [vi.fn(), { isLoading: false }]),
     useDeleteAdminServiceMutation: vi.fn(() => [
       vi.fn().mockReturnValue({ unwrap: vi.fn().mockResolvedValue({ success: true, data: { id: "tour-101", name: "Similan Islands Tour" } }) }),
       { isLoading: false },
@@ -60,6 +80,8 @@ vi.mock("@/features/admin/api/admin-media-api", () => {
       data: { data: { items: [], pagination: {} } },
       isLoading: false,
     })),
+    useCreateUploadSignatureMutation: vi.fn(() => [vi.fn(), { isLoading: false }]),
+    useConfirmUploadedMediaMutation: vi.fn(() => [vi.fn(), { isLoading: false }]),
   };
 });
 

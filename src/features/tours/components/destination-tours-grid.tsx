@@ -9,11 +9,13 @@ import { useTourFavorites } from "../hooks/use-tour-favorites";
 
 export interface DestinationToursGridProps {
   tours: Tour[];
+  destinationSlug: string;
   destinationName: string;
 }
 
 export function DestinationToursGrid({
   tours,
+  destinationSlug,
   destinationName,
 }: DestinationToursGridProps) {
   const { favorites, toggleFavorite } = useTourFavorites();
@@ -49,7 +51,7 @@ export function DestinationToursGrid({
       tours={tours}
       favorites={favorites}
       onToggleFavorite={toggleFavorite}
-      showBookNow={true}
+      destinationContext={{ slug: destinationSlug, name: destinationName }}
     />
   );
 }

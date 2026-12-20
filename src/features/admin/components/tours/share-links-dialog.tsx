@@ -9,14 +9,14 @@ import {
   Tag,
   Compass,
   MapPin,
-  Loader2,
   AlertCircle,
+  Loader2,
 } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import {
   useGetAdminTourCategoriesQuery,
-  useGetAdminServicesQuery,
+  useLazyGetAdminMinimalToursQuery,
   useGetAdminTourDestinationsQuery,
 } from "../../api/admin-api";
 import {
@@ -36,49 +36,231 @@ export interface ShareLinksDialogProps {
 
 type ShareTab = "categories" | "tours" | "destinations";
 
+interface MinimalTour {
+  id: string;
+  name: string;
+  status: string;
+}
+
+const TOURS_BATCH_SIZE = 20;
+
+function ListSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="space-y-2" data-testid="share-links-skeleton">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div
+          key={i}
+          className="flex items-center justify-between gap-3 rounded-xl border border-[#E5EAED] bg-white p-3 animate-pulse"
+        >
+          <div className="flex-1 space-y-1.5">
+            <div className="h-3.5 w-44 rounded bg-[#E5EAED]" />
+            <div className="h-2.5 w-64 rounded bg-[#F1F5F9]" />
+          </div>
+          <div className="flex gap-2">
+            <div className="h-7 w-20 rounded-lg bg-[#E5EAED]" />
+            <div className="h-7 w-28 rounded-lg bg-[#E5EAED]" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function ShareLinksDialog({ isOpen, onClose }: ShareLinksDialogProps) {
   const [activeTab, setActiveTab] = React.useState<ShareTab>("categories");
   const [search, setSearch] = React.useState("");
+  const [debouncedTourSearch, setDebouncedTourSearch] = React.useState("");
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
 
+  // Infinite scroll state for Published Tours (cursor-based)
+  const [tourItems, setTourItems] = React.useState<MinimalTour[]>([]);
+  const [nextCursor, setNextCursor] = React.useState<string | null>(null);
+  const [hasMoreTours, setHasMoreTours] = React.useState<boolean>(false);
+  const [totalTours, setTotalTours] = React.useState<number | null>(null);
+  const [isToursInitialLoading, setIsToursInitialLoading] =
+    React.useState<boolean>(false);
+  const [isToursLoadingMore, setIsToursLoadingMore] =
+    React.useState<boolean>(false);
+  const [toursError, setToursError] = React.useState<boolean>(false);
+
+  const listContainerRef = React.useRef<HTMLDivElement | null>(null);
+  const sentinelRef = React.useRef<HTMLDivElement | null>(null);
+  const inFlightRef = React.useRef<boolean>(false);
+  const requestVersionRef = React.useRef<number>(0);
+  const loadedQueryKeyRef = React.useRef<string | null>(null);
+  const activeQueryRef = React.useRef<{ abort?: () => void } | null>(null);
+
+  const [triggerMinimalTours] = useLazyGetAdminMinimalToursQuery();
+
+  // Debounce server-side search for Published Tours (350ms)
+  React.useEffect(() => {
+    if (activeTab !== "tours") return;
+    const timer = setTimeout(() => {
+      setDebouncedTourSearch(search.trim());
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [search, activeTab]);
+
+  // Lazy-load Categories & Destinations only when their tab is active
   const {
     data: categoriesResponse,
     isLoading: isCategoriesLoading,
     isError: isCategoriesError,
     refetch: refetchCategories,
   } = useGetAdminTourCategoriesQuery(undefined, {
-    skip: !isOpen,
+    skip: !isOpen || activeTab !== "categories",
   });
-
-  const {
-    data: toursResponse,
-    isLoading: isToursLoading,
-    isError: isToursError,
-    refetch: refetchTours,
-  } = useGetAdminServicesQuery(
-    { type: "TOUR", status: "PUBLISHED", limit: 100, page: 1 },
-    { skip: !isOpen }
-  );
 
   const {
     data: destinationsResponse,
     isLoading: isDestinationsLoading,
     isError: isDestinationsError,
     refetch: refetchDestinations,
-  } = useGetAdminTourDestinationsQuery(undefined, {
-    skip: !isOpen,
-  });
+  } = useGetAdminTourDestinationsQuery(
+    { publishedOnly: true, minimal: true },
+    { skip: !isOpen || activeTab !== "destinations" }
+  );
+
+  const fetchToursBatch = React.useCallback(
+    async (opts: { cursor?: string | null; search: string; reset: boolean }) => {
+      if (!opts.reset && inFlightRef.current) return;
+
+      if (opts.reset && activeQueryRef.current?.abort) {
+        activeQueryRef.current.abort();
+      }
+
+      const version = ++requestVersionRef.current;
+      inFlightRef.current = true;
+      setToursError(false);
+
+      if (opts.reset) {
+        setIsToursInitialLoading(true);
+        setIsToursLoadingMore(false);
+      } else {
+        setIsToursLoadingMore(true);
+      }
+
+      try {
+        const queryHandle = triggerMinimalTours(
+          {
+            limit: TOURS_BATCH_SIZE,
+            cursor: opts.cursor || undefined,
+            search: opts.search || undefined,
+            status: "PUBLISHED",
+          },
+          true
+        );
+        activeQueryRef.current = queryHandle;
+
+        const res = await queryHandle.unwrap();
+
+        // Ignore stale responses if a newer search or close happened
+        if (version !== requestVersionRef.current) return;
+
+        const incoming = res?.data?.items ?? [];
+        const pagination = res?.data?.pagination;
+
+        setTourItems((prev) => {
+          if (opts.reset) return incoming;
+          const seen = new Set(prev.map((t) => t.id));
+          const uniqueIncoming = incoming.filter((t) => !seen.has(t.id));
+          return [...prev, ...uniqueIncoming];
+        });
+        setNextCursor(pagination?.nextCursor ?? null);
+        setHasMoreTours(Boolean(pagination?.hasMore));
+        setTotalTours(
+          typeof pagination?.total === "number" ? pagination.total : incoming.length
+        );
+        loadedQueryKeyRef.current = opts.search;
+      } catch (err: any) {
+        if (version !== requestVersionRef.current) return;
+        if (err?.name === "AbortError") return;
+        setToursError(true);
+      } finally {
+        if (version === requestVersionRef.current) {
+          inFlightRef.current = false;
+          setIsToursInitialLoading(false);
+          setIsToursLoadingMore(false);
+        }
+      }
+    },
+    [triggerMinimalTours]
+  );
+
+  // Trigger initial fetch when Published Tours tab is active and query changed
+  React.useEffect(() => {
+    if (!isOpen || activeTab !== "tours") return;
+    if (loadedQueryKeyRef.current === debouncedTourSearch && tourItems.length > 0) {
+      return;
+    }
+    fetchToursBatch({
+      cursor: null,
+      search: debouncedTourSearch,
+      reset: true,
+    });
+  }, [isOpen, activeTab, debouncedTourSearch, fetchToursBatch, tourItems.length]);
+
+  // Abort pending requests when modal closes
+  React.useEffect(() => {
+    if (!isOpen) {
+      requestVersionRef.current += 1;
+      inFlightRef.current = false;
+      if (activeQueryRef.current?.abort) {
+        activeQueryRef.current.abort();
+      }
+    }
+  }, [isOpen]);
+
+  // IntersectionObserver sentinel for infinite scrolling
+  React.useEffect(() => {
+    if (!isOpen || activeTab !== "tours") return;
+    if (!hasMoreTours || isToursInitialLoading || isToursLoadingMore || toursError) {
+      return;
+    }
+    if (typeof IntersectionObserver === "undefined") return;
+
+    const sentinel = sentinelRef.current;
+    const root = listContainerRef.current;
+    if (!sentinel) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (
+          entry?.isIntersecting &&
+          hasMoreTours &&
+          nextCursor &&
+          !inFlightRef.current
+        ) {
+          fetchToursBatch({
+            cursor: nextCursor,
+            search: debouncedTourSearch,
+            reset: false,
+          });
+        }
+      },
+      {
+        root: root || null,
+        rootMargin: "120px",
+        threshold: 0,
+      }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [
+    isOpen,
+    activeTab,
+    hasMoreTours,
+    nextCursor,
+    isToursInitialLoading,
+    isToursLoadingMore,
+    toursError,
+    debouncedTourSearch,
+    fetchToursBatch,
+  ]);
 
   const categories = categoriesResponse?.data ?? [];
-  const publishedTours = React.useMemo(
-    () =>
-      (toursResponse?.data?.items ?? []).filter(
-        (t) =>
-          t.status === "PUBLISHED" &&
-          !(t as { archivedAt?: string | null }).archivedAt
-      ),
-    [toursResponse]
-  );
   const publishedDestinations = React.useMemo(
     () => (destinationsResponse?.data ?? []).filter((d) => d.isPublished),
     [destinationsResponse]
@@ -93,14 +275,6 @@ export function ShareLinksDialog({ isOpen, onClose }: ShareLinksDialogProps) {
         cat.name.toLowerCase().includes(q) || cat.slug.toLowerCase().includes(q)
     );
   }, [categories, q]);
-
-  const filteredTours = React.useMemo(() => {
-    if (!q) return publishedTours;
-    return publishedTours.filter(
-      (tour) =>
-        tour.name.toLowerCase().includes(q) || tour.id.toLowerCase().includes(q)
-    );
-  }, [publishedTours, q]);
 
   const filteredDestinations = React.useMemo(() => {
     if (!q) return publishedDestinations;
@@ -125,6 +299,14 @@ export function ShareLinksDialog({ isOpen, onClose }: ShareLinksDialogProps) {
     }
   };
 
+  const handleTabChange = (tab: ShareTab) => {
+    setActiveTab(tab);
+    setSearch("");
+    if (tab === "tours") {
+      setDebouncedTourSearch("");
+    }
+  };
+
   const tabButtonClass = (tab: ShareTab) =>
     `inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
       activeTab === tab
@@ -134,7 +316,7 @@ export function ShareLinksDialog({ isOpen, onClose }: ShareLinksDialogProps) {
 
   const searchPlaceholder =
     activeTab === "tours"
-      ? "Filter published tours..."
+      ? "Search published tours..."
       : activeTab === "destinations"
         ? "Filter published destinations..."
         : "Filter categories...";
@@ -159,17 +341,14 @@ export function ShareLinksDialog({ isOpen, onClose }: ShareLinksDialogProps) {
             role="tab"
             aria-selected={activeTab === "tours"}
             data-testid="share-links-tours-tab"
-            onClick={() => {
-              setActiveTab("tours");
-              setSearch("");
-            }}
+            onClick={() => handleTabChange("tours")}
             className={tabButtonClass("tours")}
           >
             <Compass className="h-3.5 w-3.5" />
             <span>Published Tours</span>
-            {!isToursLoading && (
+            {totalTours !== null && (
               <span className="ml-0.5 rounded-full bg-white/80 px-1.5 py-0.5 text-[10px] font-bold text-[#176779]">
-                {publishedTours.length}
+                {totalTours}
               </span>
             )}
           </button>
@@ -179,15 +358,12 @@ export function ShareLinksDialog({ isOpen, onClose }: ShareLinksDialogProps) {
             role="tab"
             aria-selected={activeTab === "categories"}
             data-testid="share-links-categories-tab"
-            onClick={() => {
-              setActiveTab("categories");
-              setSearch("");
-            }}
+            onClick={() => handleTabChange("categories")}
             className={tabButtonClass("categories")}
           >
             <Tag className="h-3.5 w-3.5" />
             <span>Categories</span>
-            {!isCategoriesLoading && (
+            {categoriesResponse && (
               <span className="ml-0.5 rounded-full bg-white/80 px-1.5 py-0.5 text-[10px] font-bold text-[#176779]">
                 {categories.length}
               </span>
@@ -199,15 +375,12 @@ export function ShareLinksDialog({ isOpen, onClose }: ShareLinksDialogProps) {
             role="tab"
             aria-selected={activeTab === "destinations"}
             data-testid="share-links-destinations-tab"
-            onClick={() => {
-              setActiveTab("destinations");
-              setSearch("");
-            }}
+            onClick={() => handleTabChange("destinations")}
             className={tabButtonClass("destinations")}
           >
             <MapPin className="h-3.5 w-3.5" />
             <span>Destinations</span>
-            {!isDestinationsLoading && (
+            {destinationsResponse && (
               <span className="ml-0.5 rounded-full bg-white/80 px-1.5 py-0.5 text-[10px] font-bold text-[#176779]">
                 {publishedDestinations.length}
               </span>
@@ -229,17 +402,15 @@ export function ShareLinksDialog({ isOpen, onClose }: ShareLinksDialogProps) {
           />
         </div>
 
-        {/* Tab Content */}
-        <div className="max-h-[360px] overflow-y-auto space-y-2 pr-1">
+        {/* Scrollable List Container */}
+        <div
+          ref={listContainerRef}
+          className="max-h-[380px] overflow-y-auto overscroll-contain space-y-2 pr-1"
+          data-testid="share-links-scroll-container"
+        >
           {activeTab === "categories" &&
             (isCategoriesLoading ? (
-              <div
-                className="flex items-center justify-center gap-2 py-10 text-xs text-[#74818A]"
-                data-testid="share-links-loading"
-              >
-                <Loader2 className="h-4 w-4 animate-spin text-[#176779]" />
-                <span>Loading categories...</span>
-              </div>
+              <ListSkeleton rows={4} />
             ) : isCategoriesError ? (
               <div
                 className="flex flex-col items-center justify-center gap-2 rounded-xl border border-red-100 bg-red-50/50 py-8 text-center"
@@ -339,15 +510,9 @@ export function ShareLinksDialog({ isOpen, onClose }: ShareLinksDialogProps) {
             ))}
 
           {activeTab === "tours" &&
-            (isToursLoading ? (
-              <div
-                className="flex items-center justify-center gap-2 py-10 text-xs text-[#74818A]"
-                data-testid="share-tours-loading"
-              >
-                <Loader2 className="h-4 w-4 animate-spin text-[#176779]" />
-                <span>Loading published tours...</span>
-              </div>
-            ) : isToursError ? (
+            (isToursInitialLoading ? (
+              <ListSkeleton rows={5} />
+            ) : toursError && tourItems.length === 0 ? (
               <div
                 className="flex flex-col items-center justify-center gap-2 rounded-xl border border-red-100 bg-red-50/50 py-8 text-center"
                 data-testid="share-tours-error"
@@ -360,90 +525,145 @@ export function ShareLinksDialog({ isOpen, onClose }: ShareLinksDialogProps) {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => refetchTours()}
+                  onClick={() =>
+                    fetchToursBatch({
+                      cursor: null,
+                      search: debouncedTourSearch,
+                      reset: true,
+                    })
+                  }
                   className="rounded-lg text-xs cursor-pointer"
                 >
                   Retry
                 </Button>
               </div>
-            ) : filteredTours.length === 0 ? (
+            ) : tourItems.length === 0 ? (
               <div
                 className="rounded-xl border border-[#E5EAED] bg-[#F8FAFB] py-8 text-center text-xs text-[#74818A]"
                 data-testid="share-tours-empty"
               >
-                {publishedTours.length === 0
-                  ? "No published tours available to share."
-                  : "No published tours match your search."}
+                {debouncedTourSearch
+                  ? "No published tours match your search."
+                  : "No published tours available to share."}
               </div>
             ) : (
-              filteredTours.map((tour) => {
-                const tourUrl = buildTourUrl(tour.id);
-                const whatsappUrl = buildWhatsAppShareUrl(
-                  buildTourShareMessage(tour.name),
-                  tourUrl
-                );
-                const isCopied = copiedId === `tour-${tour.id}`;
+              <>
+                {tourItems.map((tour) => {
+                  const tourUrl = buildTourUrl(tour.id);
+                  const whatsappUrl = buildWhatsAppShareUrl(
+                    buildTourShareMessage(tour.name),
+                    tourUrl
+                  );
+                  const isCopied = copiedId === `tour-${tour.id}`;
 
-                return (
+                  return (
+                    <div
+                      key={tour.id}
+                      data-testid={`share-tour-row-${tour.id}`}
+                      className="flex flex-col gap-2 rounded-xl border border-[#E5EAED] bg-white p-3 sm:flex-row sm:items-center sm:justify-between hover:border-[#C9D6D8] transition-colors"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <span className="block truncate text-xs font-semibold text-[#18282A]">
+                          {tour.name}
+                        </span>
+                        <p
+                          className="mt-0.5 truncate text-[11px] text-[#74818A]"
+                          title={tourUrl}
+                        >
+                          {tourUrl}
+                        </p>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleCopy(`tour-${tour.id}`, tourUrl)}
+                          data-testid={`copy-tour-url-${tour.id}`}
+                          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#18282A] hover:bg-[#F5F8F9] cursor-pointer"
+                        >
+                          {isCopied ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-600" />
+                          ) : (
+                            <Link2 className="h-3.5 w-3.5 text-[#74818A]" />
+                          )}
+                          <span>{isCopied ? "Copied!" : "Copy URL"}</span>
+                        </Button>
+
+                        <a
+                          href={whatsappUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          data-testid={`whatsapp-tour-${tour.id}`}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          <span>Share via WhatsApp</span>
+                        </a>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {/* Infinite Scroll Sentinel */}
+                {hasMoreTours && (
                   <div
-                    key={tour.id}
-                    data-testid={`share-tour-row-${tour.id}`}
-                    className="flex flex-col gap-2 rounded-xl border border-[#E5EAED] bg-white p-3 sm:flex-row sm:items-center sm:justify-between hover:border-[#C9D6D8] transition-colors"
+                    ref={sentinelRef}
+                    data-testid="share-tours-sentinel"
+                    className="h-2 w-full"
+                    aria-hidden="true"
+                  />
+                )}
+
+                {isToursLoadingMore && (
+                  <div
+                    className="flex items-center justify-center gap-2 py-3 text-xs text-[#74818A]"
+                    data-testid="share-tours-loading-more"
                   >
-                    <div className="min-w-0 flex-1">
-                      <span className="block truncate text-xs font-semibold text-[#18282A]">
-                        {tour.name}
-                      </span>
-                      <p
-                        className="mt-0.5 truncate text-[11px] text-[#74818A]"
-                        title={tourUrl}
-                      >
-                        {tourUrl}
-                      </p>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleCopy(`tour-${tour.id}`, tourUrl)}
-                        data-testid={`copy-tour-url-${tour.id}`}
-                        className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#18282A] hover:bg-[#F5F8F9] cursor-pointer"
-                      >
-                        {isCopied ? (
-                          <Check className="h-3.5 w-3.5 text-emerald-600" />
-                        ) : (
-                          <Link2 className="h-3.5 w-3.5 text-[#74818A]" />
-                        )}
-                        <span>{isCopied ? "Copied!" : "Copy URL"}</span>
-                      </Button>
-
-                      <a
-                        href={whatsappUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        data-testid={`whatsapp-tour-${tour.id}`}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
-                      >
-                        <MessageCircle className="h-3.5 w-3.5" />
-                        <span>Share via WhatsApp</span>
-                      </a>
-                    </div>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#176779]" />
+                    <span>Loading more tours...</span>
                   </div>
-                );
-              })
+                )}
+
+                {toursError && tourItems.length > 0 && (
+                  <div
+                    className="flex items-center justify-center gap-2 rounded-xl border border-red-100 bg-red-50/50 py-2.5 text-xs text-red-700"
+                    data-testid="share-tours-load-more-error"
+                  >
+                    <span>Failed to load more tours.</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        fetchToursBatch({
+                          cursor: nextCursor,
+                          search: debouncedTourSearch,
+                          reset: false,
+                        })
+                      }
+                      className="font-semibold underline cursor-pointer"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                )}
+
+                {!hasMoreTours && !isToursLoadingMore && !toursError && (
+                  <p
+                    className="py-2 text-center text-[11px] text-[#8A9A9C]"
+                    data-testid="share-tours-end-of-list"
+                  >
+                    All {totalTours ?? tourItems.length} published{" "}
+                    {(totalTours ?? tourItems.length) === 1 ? "tour" : "tours"}{" "}
+                    loaded
+                  </p>
+                )}
+              </>
             ))}
 
           {activeTab === "destinations" &&
             (isDestinationsLoading ? (
-              <div
-                className="flex items-center justify-center gap-2 py-10 text-xs text-[#74818A]"
-                data-testid="share-destinations-loading"
-              >
-                <Loader2 className="h-4 w-4 animate-spin text-[#176779]" />
-                <span>Loading published destinations...</span>
-              </div>
+              <ListSkeleton rows={4} />
             ) : isDestinationsError ? (
               <div
                 className="flex flex-col items-center justify-center gap-2 rounded-xl border border-red-100 bg-red-50/50 py-8 text-center"

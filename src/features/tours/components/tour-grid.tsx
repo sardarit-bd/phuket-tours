@@ -14,6 +14,7 @@ interface TourGridProps {
   favorites: string[];
   onToggleFavorite: (id: string) => void;
   showBookNow?: boolean;
+  destinationContext?: { slug: string; name: string };
 }
 
 export function TourGrid({
@@ -23,6 +24,7 @@ export function TourGrid({
   favorites,
   onToggleFavorite,
   showBookNow = false,
+  destinationContext,
 }: TourGridProps) {
   if (isLoading) {
     return (
@@ -56,6 +58,7 @@ export function TourGrid({
           isFavorite={favorites.includes(tour.id)}
           onToggleFavorite={onToggleFavorite}
           showBookNow={showBookNow}
+          destinationContext={destinationContext}
         />
       ))}
     </div>
