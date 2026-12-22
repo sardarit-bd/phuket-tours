@@ -4,6 +4,7 @@ import * as React from "react";
 import { Filter } from "lucide-react";
 import { TourFilterGroup } from "./tour-filter-group";
 import { TourPriceFilter } from "./tour-price-filter";
+import { TourAffiliatePromoCard } from "./tour-affiliate-promo-card";
 import { TourFilterState, FilterGroup } from "../types/tour";
 
 interface TourFiltersSidebarProps {
@@ -19,6 +20,8 @@ interface TourFiltersSidebarProps {
   categoryGroup?: FilterGroup | null;
   /** Dynamic max price from backend data. Defaults to 500. */
   dynamicMaxPrice?: number;
+  /** Optional callback fired when navigating from sidebar promotional links (e.g. closing mobile drawer). */
+  onPromoNavigate?: () => void;
   className?: string;
 }
 
@@ -32,6 +35,7 @@ export function TourFiltersSidebar({
   destinationGroup,
   categoryGroup,
   dynamicMaxPrice = 500,
+  onPromoNavigate,
   className = "",
 }: TourFiltersSidebarProps) {
   return (
@@ -88,6 +92,11 @@ export function TourFiltersSidebar({
         defaultOpen={true}
         maxLimit={dynamicMaxPrice}
       />
+
+      {/* Affiliate Program Promotional Card */}
+      <div className="pt-2">
+        <TourAffiliatePromoCard onNavigate={onPromoNavigate} />
+      </div>
     </aside>
   );
 }

@@ -123,6 +123,7 @@ export function TourMobileFilterDrawer({
               destinationGroup={destinationGroup}
               categoryGroup={categoryGroup}
               dynamicMaxPrice={dynamicMaxPrice}
+              onPromoNavigate={() => setIsOpen(false)}
             />
           </div>
 
