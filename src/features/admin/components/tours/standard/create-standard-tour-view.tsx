@@ -245,13 +245,19 @@ export function CreateStandardTourView({
       });
 
       if (tour.packages && tour.packages.length > 0) {
+        const childPriceMap = (meta.packageChildPrices || {}) as Record<string, number>;
         setPackages(
-          tour.packages.map((pkg: any) => ({
+          tour.packages.map((pkg: any, idx: number) => ({
             id: pkg.id,
             name: pkg.name,
             description: pkg.description || "",
             priceAdult: pkg.sellingPrice || 0,
-            priceChild: pkg.netPrice || 0,
+            priceChild:
+              childPriceMap[pkg.id] ??
+              childPriceMap[pkg.name] ??
+              childPriceMap[String(idx)] ??
+              0,
+            netPrice: pkg.netPrice != null ? Number(pkg.netPrice) : null,
             isActive: pkg.isActive ?? true,
           }))
         );
@@ -395,6 +401,9 @@ export function CreateStandardTourView({
         pricingTiers: pricing.pricingTiers,
         scheduleDetails: availability.scheduleDetails,
         operator: basicInfo.providerName || "PhuketTours",
+        packageChildPrices: Object.fromEntries(
+          packages.map((pkg, idx) => [pkg.name || String(idx), pkg.priceChild])
+        ),
         editorType: "TOUR_PACKAGE",
       };
 
@@ -426,7 +435,7 @@ export function CreateStandardTourView({
           minPax: 1,
           maxCapacity: 30,
           sellingPrice: pkg.priceAdult,
-          netPrice: pkg.priceChild,
+          netPrice: (pkg as { netPrice?: number | null }).netPrice ?? undefined,
           currency: pricing.currency || "THB",
           isActive: true,
           sortOrder: idx,

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Input } from "@/components/ui/input";
 import { TourCategoriesField } from "./tour-categories-field";
+import { OperatorSelectField } from "../operator-select-field";
 import type { BuilderDraftData, BuilderPackageType } from "../../../types/product-builder";
 import { RichTextEditor } from "./rich-text-editor";
 import { DurationPickerField } from "@/features/tours/components/duration-picker-field";
@@ -16,6 +17,16 @@ export const PACKAGE_NAME_PLACEHOLDERS: Record<BuilderPackageType, string> = {
   BUGGY: "e.g., Karon Jungle Buggy Tour",
   SIREY_ELEPHANTS: "e.g., Sirey Elephant Feed and Care Experience",
   CATAMARAN: "e.g., Luxury Catamaran Island Charter Phuket",
+};
+
+export const GROUP_SIZE_PLACEHOLDERS: Record<BuilderPackageType, string> = {
+  TOUR_PACKAGE: "e.g., 1 to 25 Travelers",
+  AQUATHRILL: "e.g., 1 to 6 Travelers per Boat",
+  JETSKI: "e.g., 1 to 2 Riders per Jetski",
+  ATV: "e.g., 1 to 2 Riders per ATV",
+  BUGGY: "e.g., 1 to 2 Guests per Buggy",
+  SIREY_ELEPHANTS: "e.g., 1 to 20 Guests per Session",
+  CATAMARAN: "e.g., Private Charter up to 20 Guests",
 };
 
 export interface TourInfoSectionProps {
@@ -98,6 +109,61 @@ export function TourInfoSection({
             });
           }}
         />
+
+        {/* Operator / Provider & Group Size across all Package Builders */}
+        <div className="grid grid-cols-1 gap-4 pt-4 border-t border-[#EEF2F3] sm:grid-cols-2">
+          <div className="space-y-2">
+            <label
+              htmlFor="builder-tour-provider"
+              className="block text-sm font-semibold text-[#18282A]"
+            >
+              Operator / Provider
+            </label>
+            <OperatorSelectField
+              id="builder-tour-provider"
+              providerName={data.providerName ?? ""}
+              providerId={data.providerId ?? ""}
+              onChange={({ providerName, providerId }) =>
+                onChange({ providerName, providerId })
+              }
+              placeholder="e.g., Andaman Speedboats Co."
+              testId="input-tour-provider"
+            />
+            <p className="text-xs text-[#74818A]">
+              Assigned tour operator or supplier displayed in Admin Tour Details.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <label
+              htmlFor="builder-tour-group-size"
+              className="block text-sm font-semibold text-[#18282A]"
+            >
+              Group Size
+            </label>
+            <Input
+              id="builder-tour-group-size"
+              value={(data.metadata?.groupSize as string) ?? ""}
+              onChange={(e) =>
+                onChange({
+                  metadata: {
+                    ...data.metadata,
+                    groupSize: e.target.value,
+                  },
+                })
+              }
+              placeholder={
+                GROUP_SIZE_PLACEHOLDERS[packageType] ||
+                GROUP_SIZE_PLACEHOLDERS.TOUR_PACKAGE
+              }
+              data-testid="input-tour-group-size"
+              className="h-11 rounded-xl border-[#E5EAED] focus:border-[#176779] focus:ring-[#176779]/15"
+            />
+            <p className="text-xs text-[#74818A]">
+              Standard or private group capacity shown to guests and admins.
+            </p>
+          </div>
+        </div>
 
         {/* User-friendly Duration for General Tour Packages */}
         {packageType === "TOUR_PACKAGE" && (

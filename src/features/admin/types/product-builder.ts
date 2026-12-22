@@ -297,6 +297,7 @@ export interface BuilderPricingData {
   currency: string;
   basePrice: number;
   discountedPrice?: number | null;
+  netPrice?: number | null;
   taxRate: number;
 }
 
@@ -388,9 +389,11 @@ export interface BuilderAvailabilityDate {
 }
 
 export interface BuilderDraftData {
-  // Step 1: Basic Information (strictly Package Name + Description)
+  // Step 1: Basic Information (Package Name, Description, Operator/Provider)
   name: string;
   description: string;
+  providerName?: string;
+  providerId?: string;
 
   // Step 2: Itinerary (Service.metadata.itineraryContent — rich text; legacy metadata.itinerary preserved)
   itineraryContent: string;

@@ -126,6 +126,24 @@ export function PricingSection({
           </div>
           <div>
             <label className="block text-xs font-semibold text-[#18282A] mb-1">
+              Net Cost ({currency}){" "}
+              <span className="text-[10px] font-medium text-amber-600">(Admin Internal)</span>
+            </label>
+            <Input
+              type="number"
+              min={0}
+              placeholder="Optional operator net cost"
+              data-testid="input-tour-package-net-price"
+              value={pricing.netPrice ?? ""}
+              onChange={(e) =>
+                onChangePricing({
+                  netPrice: e.target.value === "" ? null : Math.max(0, Number(e.target.value) || 0),
+                })
+              }
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#18282A] mb-1">
               Discounted Adult Price ({currency}, optional)
             </label>
             <Input

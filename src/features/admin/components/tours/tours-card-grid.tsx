@@ -8,6 +8,7 @@ import { TourStatusBadge } from "./tour-status-badge";
 import { resolveTourPricing } from "@/lib/pricing";
 import { mapAdminTourCardData } from "../../utils/admin-tour-card-mapper";
 import { getCardImageUrl } from "../../utils/cloudinary-url";
+import { resolveAdminTourNetCostSummary } from "../../utils/tour-net-cost";
 import type {
   AdminServiceRecord,
   AdminServiceStatus,
@@ -77,6 +78,7 @@ export function ToursCardGrid({
           provider: providerName,
           availability,
         } = mapAdminTourCardData(tour);
+        const netCostSummary = resolveAdminTourNetCostSummary(tour);
 
         return (
           <article
@@ -196,6 +198,62 @@ export function ToursCardGrid({
                         Not configured
                       </span>
                     )}
+
+                    {/* Net Cost & Gross Profit (Admin & Authorized Staff) */}
+                    <div
+                      className="mt-1.5 space-y-0.5 text-[11px]"
+                      data-testid={`tour-card-net-cost-${tour.id}`}
+                    >
+                      {!netCostSummary.hasNetCost ? (
+                        <span className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-[#74818A]">
+                          Net Cost Not Set
+                        </span>
+                      ) : netCostSummary.items.length === 1 ? (
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span className="text-amber-800 font-medium">
+                            Net: {netCostSummary.currency}{" "}
+                            {netCostSummary.items[0].netCost.toLocaleString()}
+                          </span>
+                          {netCostSummary.items[0].grossProfit != null && (
+                            <span className="text-emerald-700 font-semibold">
+                              Profit: {netCostSummary.currency}{" "}
+                              {netCostSummary.items[0].grossProfit.toLocaleString()}
+                            </span>
+                          )}
+                          {netCostSummary.items[0].extraNote && (
+                            <span className="text-[#74818A]">
+                              ({netCostSummary.items[0].extraNote})
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="space-y-0.5">
+                          {netCostSummary.items.slice(0, 3).map((item, idx) => (
+                            <div
+                              key={idx}
+                              className="flex flex-wrap items-center gap-x-1.5 text-[10px]"
+                            >
+                              <span className="font-medium text-[#18282A] truncate max-w-[110px]">
+                                {item.label}:
+                              </span>
+                              <span className="text-amber-800 font-medium">
+                                Net {netCostSummary.currency} {item.netCost.toLocaleString()}
+                              </span>
+                              {item.grossProfit != null && (
+                                <span className="text-emerald-700 font-semibold">
+                                  (+{netCostSummary.currency} {item.grossProfit.toLocaleString()})
+                                </span>
+                              )}
+                            </div>
+                          ))}
+                          {netCostSummary.items.length > 3 && (
+                            <span className="text-[10px] text-[#74818A]">
+                              +{netCostSummary.items.length - 3} more tiers in Details
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
 
                     {/* Availability Summary (only shown when configured) */}
                     {availability && (

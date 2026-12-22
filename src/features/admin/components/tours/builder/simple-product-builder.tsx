@@ -232,6 +232,8 @@ function hydrateDraftFromRevision(
     ...EMPTY_DRAFT,
     name: raw.name ?? "",
     description: raw.description ?? "",
+    providerName: raw.providerName ?? "",
+    providerId: raw.providerId ?? "",
     itineraryContent:
       typeof raw.itineraryContent === "string"
         ? raw.itineraryContent
@@ -251,6 +253,10 @@ function hydrateDraftFromRevision(
       discountedPrice:
         raw.pricing?.discountedPrice !== undefined && raw.pricing?.discountedPrice !== null
           ? Number(raw.pricing.discountedPrice)
+          : null,
+      netPrice:
+        raw.pricing?.netPrice !== undefined && raw.pricing?.netPrice !== null
+          ? Number(raw.pricing.netPrice)
           : null,
       taxRate: Number(raw.pricing?.taxRate) || 0,
     },
@@ -704,8 +710,12 @@ export function SimpleProductBuilder({
           setIsDirty(false);
           setSaveState("saved");
         }
-      } catch {
-        setErrorMessage("Failed to load draft revision for this package.");
+      } catch (err: any) {
+        const msg =
+          err?.data?.message ||
+          err?.message ||
+          "Failed to load draft revision for this package.";
+        setErrorMessage(msg);
       } finally {
         setIsInitialLoading(false);
       }
@@ -770,7 +780,14 @@ export function SimpleProductBuilder({
             type: "TOUR",
             status: "DRAFT",
             pricingType: "PER_PACKAGE",
-            metadata: { editorType: effectivePackageType },
+            providerName: currentDraft.providerName?.trim() || undefined,
+            providerId: currentDraft.providerId?.trim() || undefined,
+            metadata: {
+              editorType: effectivePackageType,
+              ...(currentDraft.metadata?.groupSize
+                ? { groupSize: currentDraft.metadata.groupSize }
+                : {}),
+            },
           }).unwrap();
           activeServiceId = created.data.id;
           // Mark this newly created serviceId as already loaded so updating the URL

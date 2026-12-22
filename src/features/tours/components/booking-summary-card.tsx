@@ -489,7 +489,11 @@ export function BookingSummaryCard({ tour }: { tour: Tour }) {
             {tour.groupSize && (
               <div className="flex items-center gap-2 text-xs text-[#5C6C6E]">
                 <Users className="h-3.5 w-3.5 shrink-0 text-[#8A9A9C]" />
-                <span>Up to {tour.groupSize} guests</span>
+                <span>
+                  {/^\d+$/.test(tour.groupSize.trim())
+                    ? `Up to ${tour.groupSize.trim()} guests`
+                    : tour.groupSize}
+                </span>
               </div>
             )}
             {availabilityLabel && (
