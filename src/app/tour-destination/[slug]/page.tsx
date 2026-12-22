@@ -2,7 +2,7 @@ import * as React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight, MapPin, MessageCircle, Compass } from "lucide-react";
+import { ArrowLeft, ChevronRight, MapPin, MessageCircle, Compass } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { mapServiceToTour } from "@/features/tours/api/tours-api";
 import type { ServiceRecord } from "@/features/tours/types/tour";
@@ -150,6 +150,18 @@ export default async function TourDestinationPage({
         )}
 
         <div className="relative mx-auto max-w-[1280px] px-4 py-12 sm:px-6 sm:py-16 lg:py-20">
+          {/* Back to Destinations Link */}
+          <div className="mb-4">
+            <Link
+              href="/destinations"
+              data-testid="back-to-destinations-link"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-xs sm:text-sm font-medium text-white backdrop-blur-xs transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Back to Destinations</span>
+            </Link>
+          </div>
+
           {/* Breadcrumb */}
           <nav
             aria-label="Breadcrumb"
@@ -159,8 +171,8 @@ export default async function TourDestinationPage({
               Home
             </Link>
             <ChevronRight className="h-3.5 w-3.5 text-white/50" />
-            <Link href="/tours" className="hover:text-white transition-colors">
-              Tours
+            <Link href="/destinations" className="hover:text-white transition-colors">
+              Destinations
             </Link>
             <ChevronRight className="h-3.5 w-3.5 text-white/50" />
             <span className="text-white">{destination.name}</span>

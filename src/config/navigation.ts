@@ -46,6 +46,10 @@ export const mainNav: NavItem[] = [
     href: "/tours",
   },
   {
+    title: "Destinations",
+    href: "/destinations",
+  },
+  {
     title: "About",
     href: "/about",
   },

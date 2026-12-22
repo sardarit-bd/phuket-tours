@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { isValidDiscount } from "@/lib/pricing";
+import { resolveAdminTourNetCostSummary } from "../../utils/tour-net-cost";
 import { TourStatusBadge } from "./tour-status-badge";
 import { TourActionsMenu } from "./tour-actions-menu";
 import { mapAdminTourCardData } from "../../utils/admin-tour-card-mapper";
@@ -200,25 +201,62 @@ export function ToursTable({
 
                 {/* Pricing Summary */}
                 <td className="px-4 py-3.5 align-middle">
-                  {tour.pricingSummary ? (
-                    <div className="space-y-0.5">
-                      <div className="font-semibold text-[#18282A]">
-                        {tour.pricingSummary.currency}{" "}
-                        {tour.pricingSummary.basePrice.toLocaleString()}
-                      </div>
-                      {isValidDiscount(
-                        tour.pricingSummary.basePrice,
-                        tour.pricingSummary.discountedPrice
-                      ) && (
-                        <div className="text-[10px] font-medium text-[#0E7A67]">
-                          Sale: {tour.pricingSummary.currency}{" "}
-                          {tour.pricingSummary.discountedPrice!.toLocaleString()}
+                  {(() => {
+                    const netSummary = resolveAdminTourNetCostSummary(tour);
+                    return (
+                      <div className="space-y-1">
+                        {tour.pricingSummary ? (
+                          <div className="space-y-0.5">
+                            <div className="font-semibold text-[#18282A]">
+                              {tour.pricingSummary.currency}{" "}
+                              {tour.pricingSummary.basePrice.toLocaleString()}
+                            </div>
+                            {isValidDiscount(
+                              tour.pricingSummary.basePrice,
+                              tour.pricingSummary.discountedPrice
+                            ) && (
+                              <div className="text-[10px] font-medium text-[#0E7A67]">
+                                Sale: {tour.pricingSummary.currency}{" "}
+                                {tour.pricingSummary.discountedPrice!.toLocaleString()}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[#B0BCC2]">—</span>
+                        )}
+                        <div className="text-[10px]" data-testid={`tour-table-net-cost-${tour.id}`}>
+                          {!netSummary.hasNetCost ? (
+                            <span className="text-[#74818A]">Net Cost Not Set</span>
+                          ) : netSummary.items.length === 1 ? (
+                            <div className="flex flex-wrap items-center gap-x-1.5">
+                              <span className="text-amber-800 font-medium">
+                                Net: {netSummary.currency} {netSummary.items[0].netCost.toLocaleString()}
+                              </span>
+                              {netSummary.items[0].grossProfit != null && (
+                                <span className="text-emerald-700 font-semibold">
+                                  (+{netSummary.currency} {netSummary.items[0].grossProfit.toLocaleString()})
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="space-y-0.5">
+                              {netSummary.items.slice(0, 2).map((item, idx) => (
+                                <div key={idx} className="text-amber-800">
+                                  <span className="text-[#556972]">{item.label}:</span>{" "}
+                                  <strong>{netSummary.currency} {item.netCost.toLocaleString()}</strong>
+                                </div>
+                              ))}
+                              {netSummary.items.length > 2 && (
+                                <span className="text-[#74818A]">
+                                  +{netSummary.items.length - 2} more
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
-                  ) : (
-                    <span className="text-[#B0BCC2]">—</span>
-                  )}
+                      </div>
+                    );
+                  })()}
                 </td>
 
                 {/* Availability Summary */}

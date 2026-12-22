@@ -110,6 +110,17 @@ describe("TourDestinationPage & generateMetadata", () => {
     expect(screen.getByTestId("destination-title")).toHaveTextContent(
       "Jet Ski Phuket"
     );
+    expect(screen.getByTestId("back-to-destinations-link")).toHaveAttribute(
+      "href",
+      "/destinations"
+    );
+    const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(breadcrumb).toHaveTextContent("Home");
+    expect(breadcrumb).toHaveTextContent("Destinations");
+    expect(breadcrumb).toHaveTextContent("Jet Ski Phuket");
+    expect(
+      breadcrumb.querySelector('a[href="/destinations"]')
+    ).toBeInTheDocument();
     expect(screen.getByTestId("destination-description")).toHaveTextContent(
       "Guided jet ski adventures across Phuket's islands."
     );

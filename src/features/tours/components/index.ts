@@ -3,6 +3,7 @@ export * from "./tour-search-bar";
 export * from "./tour-category-tabs";
 export * from "./tour-filter-group";
 export * from "./tour-price-filter";
+export * from "./tour-affiliate-promo-card";
 export * from "./tour-filters-sidebar";
 export * from "./tour-mobile-filter-drawer";
 export * from "./tour-results-header";

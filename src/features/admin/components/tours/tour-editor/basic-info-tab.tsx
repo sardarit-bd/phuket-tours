@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Input } from "@/components/ui/input";
+import { OperatorSelectField } from "../operator-select-field";
 import { Textarea } from "@/components/ui/textarea";
 import { CustomSelect } from "@/components/ui/custom-select";
 
@@ -409,12 +410,15 @@ export function BasicInfoTab({
             >
               Tour Operator
             </label>
-            <Input
+            <OperatorSelectField
               id="tour-form-provider"
-              value={data.providerName}
-              onChange={(e) => onChange({ providerName: e.target.value })}
+              providerName={data.providerName}
+              providerId={data.providerId}
+              onChange={({ providerName, providerId }) =>
+                onChange({ providerName, providerId })
+              }
               placeholder="e.g. Phuket Island Travels"
-              data-testid="tour-form-provider-input"
+              testId="tour-form-provider-input"
             />
           </div>
 

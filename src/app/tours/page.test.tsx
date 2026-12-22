@@ -221,4 +221,21 @@ describe("ToursPage", () => {
       limit: 12,
     });
   });
+
+  it("renders the clickable Affiliate Program promotional card in the sidebar linking to /affiliate", async () => {
+    render(
+      <StoreProvider>
+        <ToursPage />
+      </StoreProvider>
+    );
+
+    await screen.findByText("James Bond Islands Tour");
+
+    const promoCard = screen.getByTestId("tour-sidebar-affiliate-card");
+    expect(promoCard).toBeInTheDocument();
+    expect(promoCard.tagName).toBe("A");
+    expect(promoCard).toHaveAttribute("href", "/affiliate");
+    expect(promoCard).toHaveTextContent("Grow With Us!");
+    expect(promoCard).toHaveTextContent("Join Our Affiliate Program");
+  });
 });

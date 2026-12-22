@@ -388,7 +388,13 @@ function AvailabilitySchedule({ tour }: { tour: Tour }) {
     rows.push({ label: "Departure times", value: schedule.timeSlots.join("  ·  ") });
   }
   if (tour.groupSize) {
-    rows.push({ label: "Guest capacity", value: `Up to ${tour.groupSize} guests` });
+    const trimmedGroupSize = tour.groupSize.trim();
+    rows.push({
+      label: "Guest capacity",
+      value: /^\d+$/.test(trimmedGroupSize)
+        ? `Up to ${trimmedGroupSize} guests`
+        : trimmedGroupSize,
+    });
   }
 
   if (rows.length === 0) return null;
