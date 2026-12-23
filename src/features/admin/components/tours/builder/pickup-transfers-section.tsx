@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { RotateCcw, MapPin, Clock, Plus, Trash2, CheckCircle2, Info, ArrowUp, ArrowDown, AlertTriangle, Navigation, ExternalLink } from "lucide-react";
+import { RotateCcw, MapPin, Clock, Plus, Trash2, CheckCircle2, Info, ArrowUp, ArrowDown, AlertTriangle, Navigation, ExternalLink, GripVertical } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { CustomSelect } from "@/components/ui/custom-select";
@@ -198,6 +198,10 @@ export function PickupTransfersSection({
   const [customPeriod, setCustomPeriod] = React.useState<"Morning" | "Afternoon">("Morning");
   const [customTime, setCustomTime] = React.useState("");
   const [confirmDeleteKey, setConfirmDeleteKey] = React.useState<string | null>(null);
+  const [draggedIndex, setDraggedIndex] = React.useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = React.useState<number | null>(null);
+  const touchDragFromRef = React.useRef<number | null>(null);
+  const pickupCardRefs = React.useRef<Map<number, HTMLDivElement>>(new Map());
   const autoAppliedRef = React.useRef(false);
 
   const incompleteCustomLocationNumbers = React.useMemo(
@@ -1104,6 +1108,136 @@ export function PickupTransfersSection({
     [globalZones, removedGlobalIdSet]
   );
 
+  type UnifiedPickupItem =
+    | {
+        kind: "custom";
+        key: string;
+        customIdx: number;
+        zone: BuilderCustomPickupZone;
+        sortOrder: number;
+        fallbackOrder: number;
+      }
+    | {
+        kind: "standard";
+        key: string;
+        zone: GlobalPickupZone;
+        assignment?: BuilderPickupAssignment;
+        sortOrder: number;
+        fallbackOrder: number;
+      };
+
+  const orderedPickupItems = React.useMemo<UnifiedPickupItem[]>(() => {
+    const customItems: UnifiedPickupItem[] = customPickupZones.map((zone, idx) => ({
+      kind: "custom",
+      key: `custom:${zone.id ?? idx}`,
+      customIdx: idx,
+      zone,
+      sortOrder: typeof zone.sortOrder === "number" ? zone.sortOrder : idx,
+      fallbackOrder: idx,
+    }));
+
+    const standardItems: UnifiedPickupItem[] = visibleGlobalZones.map((zone, idx) => {
+      const assignment = assignmentMap.get(zone.id);
+      return {
+        kind: "standard",
+        key: `std:${zone.id}`,
+        zone,
+        assignment,
+        sortOrder:
+          assignment && typeof assignment.sortOrder === "number"
+            ? assignment.sortOrder
+            : 10000 + idx,
+        fallbackOrder: 1000 + idx,
+      };
+    });
+
+    return [...customItems, ...standardItems].sort(
+      (a, b) => a.sortOrder - b.sortOrder || a.fallbackOrder - b.fallbackOrder
+    );
+  }, [customPickupZones, visibleGlobalZones, assignmentMap]);
+
+  const handleReorderPickupItems = (fromIndex: number, toIndex: number) => {
+    if (
+      fromIndex === toIndex ||
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= orderedPickupItems.length ||
+      toIndex >= orderedPickupItems.length
+    ) {
+      return;
+    }
+
+    const nextItems = [...orderedPickupItems];
+    const [moved] = nextItems.splice(fromIndex, 1);
+    nextItems.splice(toIndex, 0, moved);
+
+    const nextCustomZones: BuilderCustomPickupZone[] = [];
+    const nextAssignments: BuilderPickupAssignment[] = [];
+    const includedAssignmentIds = new Set<string>();
+
+    nextItems.forEach((item, idx) => {
+      if (item.kind === "custom") {
+        nextCustomZones.push({
+          ...item.zone,
+          sortOrder: idx,
+        });
+      } else if (item.assignment) {
+        includedAssignmentIds.add(item.assignment.pickupZoneId);
+        nextAssignments.push({
+          ...item.assignment,
+          sortOrder: idx,
+        });
+      }
+    });
+
+    for (const a of assignments) {
+      if (!includedAssignmentIds.has(a.pickupZoneId)) {
+        nextAssignments.push({
+          ...a,
+          sortOrder: nextItems.length + nextAssignments.length,
+        });
+      }
+    }
+
+    onChange(nextAssignments);
+    if (onChangeCustomPickupZones && customPickupZones.length > 0) {
+      onChangeCustomPickupZones(nextCustomZones);
+    }
+  };
+
+  const handleTouchDragStart = (index: number) => {
+    touchDragFromRef.current = index;
+    setDraggedIndex(index);
+    setDragOverIndex(index);
+  };
+
+  const handleTouchDragMove = (e: React.TouchEvent) => {
+    if (touchDragFromRef.current === null) return;
+    const touch = e.touches[0];
+    if (!touch) return;
+    const clientY = touch.clientY;
+    for (const [idx, el] of pickupCardRefs.current.entries()) {
+      const rect = el.getBoundingClientRect();
+      if (clientY >= rect.top && clientY <= rect.bottom) {
+        if (dragOverIndex !== idx) {
+          setDragOverIndex(idx);
+        }
+        break;
+      }
+    }
+  };
+
+  const handleTouchDragEnd = () => {
+    const fromIdx = touchDragFromRef.current;
+    const toIdx = dragOverIndex;
+    touchDragFromRef.current = null;
+    setDraggedIndex(null);
+    setDragOverIndex(null);
+    if (fromIdx !== null && toIdx !== null && fromIdx !== toIdx) {
+      handleReorderPickupItems(fromIdx, toIdx);
+    }
+  };
+
   const handleDeleteStandardZone = (zoneId: string) => {
     onChange(
       assignments
@@ -1139,9 +1273,21 @@ export function PickupTransfersSection({
       isActive: true,
       sortOrder: 0,
     };
-    onChangeCustomPickupZones(
-      [newDraft, ...customPickupZones].map((z, i) => ({ ...z, sortOrder: i }))
-    );
+    onChangeCustomPickupZones([
+      newDraft,
+      ...customPickupZones.map((z, i) => ({
+        ...z,
+        sortOrder: (typeof z.sortOrder === "number" ? z.sortOrder : i) + 1,
+      })),
+    ]);
+    if (assignments.length > 0) {
+      onChange(
+        assignments.map((a, i) => ({
+          ...a,
+          sortOrder: (typeof a.sortOrder === "number" ? a.sortOrder : i) + 1,
+        }))
+      );
+    }
   };
 
   const handleUpdateCustomZone = (
@@ -1365,41 +1511,44 @@ export function PickupTransfersSection({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F1F5F9]">
-                {customPickupZones.map((zone, idx) => (
-                  <tr
-                    key={zone.id ?? `custom-row-${idx}`}
-                    data-testid={`custom-summary-row-${idx}`}
-                    className={zone.isActive ? "bg-[#F7FBFC]" : "bg-white opacity-70"}
-                  >
-                    <td className="px-3.5 py-2.5 font-medium text-[#18282A]">
-                      <label className="inline-flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={zone.isActive}
-                          onChange={(e) =>
-                            handleUpdateCustomZone(idx, { isActive: e.target.checked })
-                          }
-                          className="h-3.5 w-3.5 rounded border-[#C9D6D8] accent-[#176779]"
-                        />
-                        <span>{zone.zoneName || "Untitled Location"}</span>
-                        <span className="rounded-full bg-[#E8F6F8] px-1.5 py-0.5 text-[10px] font-semibold text-[#176779]">
-                          Custom
-                        </span>
-                      </label>
-                    </td>
-                    <td className="px-3.5 py-2.5 text-[#18282A]">
-                      {zone.morningPickupTime || "—"}
-                    </td>
-                    <td className="px-3.5 py-2.5 text-[#18282A]">
-                      {zone.afternoonPickupTime || "—"}
-                    </td>
-                    <td className="px-3.5 py-2.5 text-right font-semibold text-[#176779]">
-                      {formatCustomZoneTransferLabel(zone)}
-                    </td>
-                  </tr>
-                ))}
-                {visibleGlobalZones.map((zone) => {
-                  const assigned = assignmentMap.get(zone.id);
+                {orderedPickupItems.map((item) => {
+                  if (item.kind === "custom") {
+                    const { zone, customIdx: idx } = item;
+                    return (
+                      <tr
+                        key={item.key}
+                        data-testid={`custom-summary-row-${idx}`}
+                        className={zone.isActive ? "bg-[#F7FBFC]" : "bg-white opacity-70"}
+                      >
+                        <td className="px-3.5 py-2.5 font-medium text-[#18282A]">
+                          <label className="inline-flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={zone.isActive}
+                              onChange={(e) =>
+                                handleUpdateCustomZone(idx, { isActive: e.target.checked })
+                              }
+                              className="h-3.5 w-3.5 rounded border-[#C9D6D8] accent-[#176779]"
+                            />
+                            <span>{zone.zoneName || "Untitled Location"}</span>
+                            <span className="rounded-full bg-[#E8F6F8] px-1.5 py-0.5 text-[10px] font-semibold text-[#176779]">
+                              Custom
+                            </span>
+                          </label>
+                        </td>
+                        <td className="px-3.5 py-2.5 text-[#18282A]">
+                          {zone.morningPickupTime || "—"}
+                        </td>
+                        <td className="px-3.5 py-2.5 text-[#18282A]">
+                          {zone.afternoonPickupTime || "—"}
+                        </td>
+                        <td className="px-3.5 py-2.5 text-right font-semibold text-[#176779]">
+                          {formatCustomZoneTransferLabel(zone)}
+                        </td>
+                      </tr>
+                    );
+                  }
+                  const { zone, assignment: assigned } = item;
                   const extra = pickupAssignmentExtras[zone.id];
                   const displayName = extra?.zoneNameOverride?.trim() || zone.zoneName;
                   const hasPackageOverride = Boolean(
@@ -1413,7 +1562,8 @@ export function PickupTransfersSection({
                   );
                   return (
                     <tr
-                      key={zone.id}
+                      key={item.key}
+                      data-testid={`standard-summary-row-${zone.id}`}
                       className={assigned ? "bg-[#F7FBFC]" : "bg-white opacity-70"}
                     >
                       <td className="px-3.5 py-2.5 font-medium text-[#18282A]">
@@ -1489,44 +1639,145 @@ export function PickupTransfersSection({
               </div>
             )}
 
-            {/* Newly Added Package-Specific Locations inside Customize */}
-            {customPickupZones.map((zone, idx) => {
-              const zoneKey = `custom:${zone.id ?? idx}`;
-              const isConfirmingDelete = confirmDeleteKey === zoneKey;
-              const isMissingName = !zone.zoneName || !zone.zoneName.trim();
-              const isUnsavedEmptyDraft =
-                isMissingName && (!zone.id || zone.id.startsWith("custom-"));
-              const hasNameError = showValidationErrors && isMissingName;
-              return (
-                <div
-                  key={zoneKey}
-                  data-testid={`custom-pickup-zone-${idx}`}
-                  className={`rounded-xl border p-4 space-y-3 ${
-                    hasNameError
-                      ? "border-red-300 bg-red-50/40"
-                      : zone.isActive
-                        ? "border-[#176779]/40 bg-[#F7FBFC]"
-                        : "border-[#E5EAED] bg-white opacity-75"
-                  }`}
+            {/* Drag-and-drop hint */}
+            {orderedPickupItems.length > 1 && (
+              <p className="text-[11px] text-[#74818A] flex items-center gap-1.5">
+                <GripVertical className="h-3.5 w-3.5 text-[#176779] shrink-0" />
+                <span>Drag the handle on any pickup location card (or use Up/Down arrow keys) to arrange display order for this package.</span>
+              </p>
+            )}
+
+            {/* Unified Drag-and-Drop Pickup Locations (Custom + Standard) */}
+            {orderedPickupItems.map((item, orderedIdx) => {
+              const isDragging = draggedIndex === orderedIdx;
+              const isDragTarget =
+                dragOverIndex === orderedIdx &&
+                draggedIndex !== null &&
+                draggedIndex !== orderedIdx;
+
+              const dndContainerProps = {
+                ref: (el: HTMLDivElement | null) => {
+                  if (el) pickupCardRefs.current.set(orderedIdx, el);
+                  else pickupCardRefs.current.delete(orderedIdx);
+                },
+                draggable: true,
+                onDragStart: (e: React.DragEvent<HTMLDivElement>) => {
+                  setDraggedIndex(orderedIdx);
+                  setDragOverIndex(orderedIdx);
+                  e.dataTransfer.effectAllowed = "move";
+                  try {
+                    e.dataTransfer.setData("text/plain", String(orderedIdx));
+                  } catch {
+                    // ignore in synthetic test environments
+                  }
+                },
+                onDragOver: (e: React.DragEvent<HTMLDivElement>) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                  if (dragOverIndex !== orderedIdx) {
+                    setDragOverIndex(orderedIdx);
+                  }
+                },
+                onDragEnter: (e: React.DragEvent<HTMLDivElement>) => {
+                  e.preventDefault();
+                  if (dragOverIndex !== orderedIdx) {
+                    setDragOverIndex(orderedIdx);
+                  }
+                },
+                onDrop: (e: React.DragEvent<HTMLDivElement>) => {
+                  e.preventDefault();
+                  const fromIdx =
+                    draggedIndex !== null
+                      ? draggedIndex
+                      : Number.parseInt(e.dataTransfer.getData("text/plain"), 10);
+                  if (Number.isFinite(fromIdx) && fromIdx !== orderedIdx) {
+                    handleReorderPickupItems(fromIdx, orderedIdx);
+                  }
+                  setDraggedIndex(null);
+                  setDragOverIndex(null);
+                },
+                onDragEnd: () => {
+                  setDraggedIndex(null);
+                  setDragOverIndex(null);
+                },
+              };
+
+              const dndVisualClass = isDragging
+                ? "opacity-50 ring-2 ring-[#176779]/50 scale-[0.99]"
+                : isDragTarget
+                  ? "ring-2 ring-[#176779] border-[#176779] bg-[#E8F6F8]/50"
+                  : "";
+
+              const renderDragHandle = (label: string, testId: string) => (
+                <button
+                  type="button"
+                  data-testid={testId}
+                  aria-label={`Drag to reorder ${label}. Use Up or Down arrow keys to move.`}
+                  title="Drag to reorder"
+                  onTouchStart={() => handleTouchDragStart(orderedIdx)}
+                  onTouchMove={handleTouchDragMove}
+                  onTouchEnd={handleTouchDragEnd}
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowUp" && orderedIdx > 0) {
+                      e.preventDefault();
+                      handleReorderPickupItems(orderedIdx, orderedIdx - 1);
+                    } else if (e.key === "ArrowDown" && orderedIdx < orderedPickupItems.length - 1) {
+                      e.preventDefault();
+                      handleReorderPickupItems(orderedIdx, orderedIdx + 1);
+                    }
+                  }}
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-transparent text-[#74818A] hover:border-[#C9D6D8] hover:bg-white hover:text-[#176779] focus:outline-none focus:ring-2 focus:ring-[#176779]/40 cursor-grab active:cursor-grabbing touch-none"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="flex items-center gap-2.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={zone.isActive}
-                        onChange={(e) =>
-                          handleUpdateCustomZone(idx, { isActive: e.target.checked })
-                        }
-                        data-testid={`custom-zone-active-${idx}`}
-                        className="h-4 w-4 rounded border-[#C9D6D8] accent-[#176779]"
-                      />
-                      <span className="text-sm font-semibold text-[#18282A]">
-                        {zone.zoneName || `New Pickup Location #${idx + 1}`}
-                      </span>
-                      <span className="rounded-full bg-[#E8F6F8] px-2 py-0.5 text-[10px] font-semibold text-[#176779]">
-                        {isUnsavedEmptyDraft ? "Unsaved Draft" : "Custom (This Package)"}
-                      </span>
-                    </label>
+                  <GripVertical className="h-4 w-4" />
+                </button>
+              );
+
+              if (item.kind === "custom") {
+                const { zone, customIdx: idx } = item;
+                const zoneKey = item.key;
+                const isConfirmingDelete = confirmDeleteKey === zoneKey;
+                const isMissingName = !zone.zoneName || !zone.zoneName.trim();
+                const isUnsavedEmptyDraft =
+                  isMissingName && (!zone.id || zone.id.startsWith("custom-"));
+                const hasNameError = showValidationErrors && isMissingName;
+                return (
+                  <div
+                    key={zoneKey}
+                    {...dndContainerProps}
+                    data-testid={`custom-pickup-zone-${idx}`}
+                    data-pickup-item-key={zoneKey}
+                    className={`rounded-xl border p-4 space-y-3 transition-all ${
+                      hasNameError
+                        ? "border-red-300 bg-red-50/40"
+                        : zone.isActive
+                          ? "border-[#176779]/40 bg-[#F7FBFC]"
+                          : "border-[#E5EAED] bg-white opacity-75"
+                    } ${dndVisualClass}`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        {renderDragHandle(
+                          zone.zoneName || `New Pickup Location #${idx + 1}`,
+                          `pickup-drag-handle-custom-${idx}`
+                        )}
+                        <label className="flex items-center gap-2.5 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={zone.isActive}
+                            onChange={(e) =>
+                              handleUpdateCustomZone(idx, { isActive: e.target.checked })
+                            }
+                            data-testid={`custom-zone-active-${idx}`}
+                            className="h-4 w-4 rounded border-[#C9D6D8] accent-[#176779]"
+                          />
+                          <span className="text-sm font-semibold text-[#18282A]">
+                            {zone.zoneName || `New Pickup Location #${idx + 1}`}
+                          </span>
+                          <span className="rounded-full bg-[#E8F6F8] px-2 py-0.5 text-[10px] font-semibold text-[#176779]">
+                            {isUnsavedEmptyDraft ? "Unsaved Draft" : "Custom (This Package)"}
+                          </span>
+                        </label>
+                      </div>
 
                     {isUnsavedEmptyDraft ? (
                       <button
@@ -1686,16 +1937,14 @@ export function PickupTransfersSection({
                       />
                     </div>
                   </div>
-                </div>
-              );
-            })}
+                  </div>
+                );
+              }
 
-            {/* Every Existing Standard Pickup Location (Fully Editable + Delete for This Package) */}
-            {visibleGlobalZones.map((zone) => {
-              const assigned = assignmentMap.get(zone.id);
+              const { zone, assignment: assigned } = item;
               const extra = pickupAssignmentExtras[zone.id];
               const effectiveTransferType = getEffectiveTransferType(zone, assigned);
-              const stdKey = `std:${zone.id}`;
+              const stdKey = item.key;
               const isConfirmingDelete = confirmDeleteKey === stdKey;
               const hasOverrides = Boolean(
                 assigned &&
@@ -1711,43 +1960,51 @@ export function PickupTransfersSection({
 
               return (
                 <div
-                  key={zone.id}
+                  key={stdKey}
+                  {...dndContainerProps}
                   data-testid={`pickup-zone-row-${zone.id}`}
-                  className={`rounded-xl border p-4 transition-colors ${
+                  data-pickup-item-key={stdKey}
+                  className={`rounded-xl border p-4 transition-all ${
                     assigned
                       ? "border-[#176779]/40 bg-[#F7FBFC]"
                       : "border-[#E5EAED] bg-white"
-                  }`}
+                  } ${dndVisualClass}`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <label className="flex items-center gap-3 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(assigned)}
-                        onChange={() => handleToggleZone(zone)}
-                        data-testid={`toggle-zone-${zone.id}`}
-                        className="h-4 w-4 rounded border-[#C9D6D8] accent-[#176779]"
-                      />
-                      <div>
-                        <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-[#18282A]">
-                          <MapPin className="h-3.5 w-3.5 text-[#176779]" />
-                          <span>{extra?.zoneNameOverride?.trim() || zone.zoneName}</span>
-                          {hasOverrides ? (
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                              Package Override
-                            </span>
-                          ) : (
-                            <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-semibold text-[#526069]">
-                              Shared Default
-                            </span>
-                          )}
+                    <div className="flex items-center gap-2">
+                      {renderDragHandle(
+                        extra?.zoneNameOverride?.trim() || zone.zoneName,
+                        `pickup-drag-handle-${zone.id}`
+                      )}
+                      <label className="flex items-center gap-3 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(assigned)}
+                          onChange={() => handleToggleZone(zone)}
+                          data-testid={`toggle-zone-${zone.id}`}
+                          className="h-4 w-4 rounded border-[#C9D6D8] accent-[#176779]"
+                        />
+                        <div>
+                          <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-[#18282A]">
+                            <MapPin className="h-3.5 w-3.5 text-[#176779]" />
+                            <span>{extra?.zoneNameOverride?.trim() || zone.zoneName}</span>
+                            {hasOverrides ? (
+                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                                Package Override
+                              </span>
+                            ) : (
+                              <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-semibold text-[#526069]">
+                                Shared Default
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-[#74818A] mt-0.5">
+                            Global defaults: AM {zone.morningPickupTime || "—"} · PM{" "}
+                            {zone.afternoonPickupTime || "—"} · {formatSurcharge(zone)}
+                          </p>
                         </div>
-                        <p className="text-xs text-[#74818A] mt-0.5">
-                          Global defaults: AM {zone.morningPickupTime || "—"} · PM{" "}
-                          {zone.afternoonPickupTime || "—"} · {formatSurcharge(zone)}
-                        </p>
-                      </div>
-                    </label>
+                      </label>
+                    </div>
 
                     <div className="flex flex-wrap items-center gap-2">
                       {assigned && hasOverrides && (
