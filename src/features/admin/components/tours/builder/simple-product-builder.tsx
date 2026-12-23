@@ -481,7 +481,11 @@ function serializeDraftForApi(
   const validCustomPickupZones = Array.isArray(draft.pickupZones)
     ? draft.pickupZones
         .filter((z) => typeof z?.zoneName === "string" && z.zoneName.trim().length > 0)
-        .map((z, idx) => ({ ...z, zoneName: z.zoneName.trim(), sortOrder: idx }))
+        .map((z, idx) => ({
+          ...z,
+          zoneName: z.zoneName.trim(),
+          sortOrder: typeof z.sortOrder === "number" ? z.sortOrder : idx,
+        }))
     : undefined;
 
   return {
