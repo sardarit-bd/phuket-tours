@@ -10,6 +10,7 @@ import {
   RotateCcw,
   AlertCircle,
   User,
+  MapPin,
 } from "lucide-react";
 import { ErrorAlert, SuccessAlert } from "@/components/ui/alert";
 import { formatErrorMessage } from "@/features/auth/utils/error-mapper";
@@ -30,6 +31,7 @@ import { WebhookSettingsTab } from "./webhook-settings-tab";
 import { CloudinarySettingsTab } from "./cloudinary-settings-tab";
 import { SmtpSettingsTab } from "./smtp-settings-tab";
 import { AdminProfileSettings } from "./admin-profile-settings";
+import { PickupLocationsSettingsTab } from "./pickup-locations-settings-tab";
 import type {
   UpdateGeneralSettingsInput,
   UpdatePaymentSettingsInput,
@@ -41,6 +43,7 @@ import type {
 type SettingsTab =
   | "profile"
   | "general"
+  | "pickup_locations"
   | "payment"
   | "webhook"
   | "cloudinary"
@@ -65,6 +68,12 @@ const SETTINGS_TABS: TabItem[] = [
     label: "General Settings",
     description: "Brand identity, support contacts & localization",
     icon: Sliders,
+  },
+  {
+    id: "pickup_locations",
+    label: "Pickup Locations",
+    description: "Global default pickup areas, times & transfer pricing",
+    icon: MapPin,
   },
   {
     id: "payment",
@@ -326,6 +335,11 @@ export function AdminSettingsView() {
       {/* Main Tab Content */}
       {activeTab === "profile" ? (
         <AdminProfileSettings />
+      ) : activeTab === "pickup_locations" ? (
+        <PickupLocationsSettingsTab
+          onSuccess={(message) => setFeedback({ type: "success", message })}
+          onError={(message) => setFeedback({ type: "error", message })}
+        />
       ) : isSettingsLoading ? (
         <div className="rounded-[12px] border border-[#E5EAED] bg-white p-12 text-center">
           <RotateCcw className="h-6 w-6 animate-spin mx-auto text-[#00A699] mb-3" />

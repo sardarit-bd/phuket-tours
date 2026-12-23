@@ -605,13 +605,82 @@ export const adminApi = baseApi.injectEndpoints({
 
     getGlobalPickupZones: builder.query<
       AdminApiResponse<GlobalPickupZone[]>,
+      { includeInactive?: boolean } | void
+    >({
+      query: (params) => ({
+        url: "/admin/pickup-zones/global",
+        method: "GET",
+        params: params?.includeInactive ? { includeInactive: "true" } : undefined,
+      }),
+      providesTags: [{ type: "AdminPickupZone" as const, id: "GLOBAL" }],
+    }),
+
+    createGlobalPickupZone: builder.mutation<
+      AdminApiResponse<GlobalPickupZone>,
+      {
+        zoneName: string;
+        morningPickupTime?: string | null;
+        afternoonPickupTime?: string | null;
+        surchargeAmount?: number;
+        hasPrivateTransfer?: boolean;
+        privateTransferCharge?: number | null;
+        isActive?: boolean;
+        sortOrder?: number;
+      }
+    >({
+      query: (body) => ({
+        url: "/admin/pickup-zones/global",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: [{ type: "AdminPickupZone" as const, id: "GLOBAL" }],
+    }),
+
+    updateGlobalPickupZone: builder.mutation<
+      AdminApiResponse<GlobalPickupZone>,
+      {
+        zoneId: string;
+        zoneName?: string;
+        morningPickupTime?: string | null;
+        afternoonPickupTime?: string | null;
+        surchargeAmount?: number;
+        hasPrivateTransfer?: boolean;
+        privateTransferCharge?: number | null;
+        isActive?: boolean;
+        sortOrder?: number;
+      }
+    >({
+      query: ({ zoneId, ...body }) => ({
+        url: `/admin/pickup-zones/global/${zoneId}`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: [{ type: "AdminPickupZone" as const, id: "GLOBAL" }],
+    }),
+
+    reorderGlobalPickupZones: builder.mutation<
+      AdminApiResponse<GlobalPickupZone[]>,
+      { orderedIds: string[] }
+    >({
+      query: (body) => ({
+        url: "/admin/pickup-zones/global/reorder",
+        method: "PUT",
+        body,
+      }),
+      invalidatesTags: [{ type: "AdminPickupZone" as const, id: "GLOBAL" }],
+    }),
+
+    restoreDefaultGlobalPickupZones: builder.mutation<
+      AdminApiResponse<GlobalPickupZone[]> & {
+        summary?: { created: number; skipped: number; finalGlobalCount: number };
+      },
       void
     >({
       query: () => ({
-        url: "/admin/pickup-zones/global",
-        method: "GET",
+        url: "/admin/pickup-zones/global/restore-defaults",
+        method: "POST",
       }),
-      providesTags: [{ type: "AdminPickupZone" as const, id: "GLOBAL" }],
+      invalidatesTags: [{ type: "AdminPickupZone" as const, id: "GLOBAL" }],
     }),
 
     setServicePickupAssignments: builder.mutation<
@@ -2278,6 +2347,10 @@ export const {
   useArchiveAdminServiceMutation,
   useRestoreAdminServiceMutation,
   useGetGlobalPickupZonesQuery,
+  useCreateGlobalPickupZoneMutation,
+  useUpdateGlobalPickupZoneMutation,
+  useReorderGlobalPickupZonesMutation,
+  useRestoreDefaultGlobalPickupZonesMutation,
   useSetServicePickupAssignmentsMutation,
   useGetCheckoutPaymentMethodsQuery,
   useUpdateCheckoutPaymentMethodsMutation,
