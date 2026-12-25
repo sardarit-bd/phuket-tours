@@ -50,12 +50,9 @@ export function DailyAccountingTable({
   }
 
   return (
-    <div className="rounded-2xl border border-border bg-card shadow-2xs overflow-hidden">
-      <div className="border-b border-border px-5 py-3.5">
-        <h2 className="text-base font-bold text-foreground">Daily Accounting Report</h2>
-        <p className="text-xs text-muted-foreground">
-          Grouped by Asia/Bangkok calendar day and currency. Opening and closing balances carry forward continuously from the backend ledger.
-        </p>
+    <div className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
+      <div className="border-b border-border px-4 py-2.5">
+        <h2 className="text-sm font-bold text-foreground">Daily Accounting Report</h2>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">

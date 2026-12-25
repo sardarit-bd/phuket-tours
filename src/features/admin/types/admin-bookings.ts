@@ -49,6 +49,7 @@ export interface OperationalBookingRecord {
   agentId?: string | null;
   createdById?: string | null;
   assignedStaffId: string | null;
+  operatorId?: string | null;
   currency?: string;
   finalPrice?: number | string;
   basePrice?: number | string;

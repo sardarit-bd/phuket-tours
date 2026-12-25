@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { PlusCircle, UserPlus, Info, X, AlertCircle } from "lucide-react";
+import { PlusCircle, UserPlus, X, AlertCircle } from "lucide-react";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { useGetAdminOperatorsQuery } from "@/features/admin/api/operators-api";
 import { useGetAdminOperationsBookingsQuery } from "@/features/admin/api/admin-api";
@@ -145,46 +145,28 @@ export function OperatorPayablesSection({
   }
 
   return (
-    <div className="space-y-4">
-      {/* Operator Role & Assignment Relationship Explanation */}
-      <div className="rounded-2xl border border-border bg-muted/30 p-4 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-        <div className="flex items-start gap-2.5 text-xs text-muted-foreground leading-relaxed">
-          <Info className="h-4 w-4 text-[#176779] shrink-0 mt-0.5" />
-          <div className="space-y-1">
-            <p className="text-foreground font-semibold">About Operators &amp; Assignments</p>
-            <p>
-              Operators are the tour/service providers responsible for fulfilling bookings. Assign an operator to track net service costs, payment allocations, and outstanding balances.
-            </p>
-            <p>
-              <strong>Booking-level vs. Service-level:</strong> Booking-level assignment links an existing booking directly to an operator for payables and payouts. Service-level assignment links the tour/service catalog record and does <em>not</em> automatically overwrite historical bookings.
-            </p>
-          </div>
-        </div>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-bold text-foreground">Operator Payables</h2>
         <button
           type="button"
           onClick={() => {
             setAssignError(null);
             setIsAssignModalOpen(true);
           }}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#176779] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125261]"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#176779] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#125261]"
         >
-          <UserPlus className="h-4 w-4" />
+          <UserPlus className="h-3.5 w-3.5" />
           Assign Operator
         </button>
       </div>
 
       {items.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+        <div className="rounded-xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">
           No operator payable balances for the selected date range.
         </div>
       ) : (
-        <div className="rounded-2xl border border-border bg-card shadow-2xs overflow-hidden">
-          <div className="border-b border-border px-5 py-3.5">
-            <h2 className="text-base font-bold text-foreground">Operator Payables (Booking Cohort)</h2>
-            <p className="text-xs text-muted-foreground">
-              Shows assigned booking costs and completed allocations (allocatedOperatorPaid) for bookings created in the selected range.
-            </p>
-          </div>
+        <div className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-muted/40 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -229,16 +211,7 @@ export function OperatorPayablesSection({
                       {formatAccountingMoney(row.operatorOutstandingBalance, row.currency)}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      {row.operatorId ? (
-                        <button
-                          type="button"
-                          onClick={() => onRecordPaymentForOperator(row.operatorId!, row.currency)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#176779]/30 bg-[#176779]/5 px-2.5 py-1 text-[11px] font-semibold text-[#176779] hover:bg-[#176779]/10"
-                        >
-                          <PlusCircle className="h-3.5 w-3.5" />
-                          Record Payment
-                        </button>
-                      ) : (
+                      {!row.operatorId ? (
                         <button
                           type="button"
                           onClick={() => {
@@ -250,6 +223,25 @@ export function OperatorPayablesSection({
                           <UserPlus className="h-3.5 w-3.5" />
                           Assign Operator
                         </button>
+                      ) : row.bookingsCount === 0 ? (
+                        <span className="text-[11px] text-muted-foreground">—</span>
+                      ) : row.operatorOutstandingBalance > 0.005 ? (
+                        <button
+                          type="button"
+                          onClick={() => onRecordPaymentForOperator(row.operatorId!, row.currency)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#176779]/30 bg-[#176779]/5 px-2.5 py-1 text-[11px] font-semibold text-[#176779] hover:bg-[#176779]/10"
+                        >
+                          <PlusCircle className="h-3.5 w-3.5" />
+                          Record Payment
+                        </button>
+                      ) : row.costedBookingsCount === 0 && row.uncostedBookingsCount > 0 ? (
+                        <span className="inline-flex items-center rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
+                          Missing Cost
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
+                          Fully Paid
+                        </span>
                       )}
                     </td>
                   </tr>

@@ -60,8 +60,8 @@ export function AccountingDateFilters({
   };
 
   return (
-    <div className="rounded-2xl border border-border bg-card p-4 shadow-2xs space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="rounded-xl border border-border bg-card p-3 shadow-2xs space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Date range presets">
           {PRESETS.map((p) => {
             const active = filters.preset === p.id && !filters.from && !filters.to;
@@ -83,13 +83,13 @@ export function AccountingDateFilters({
           })}
         </div>
 
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
           <Clock className="h-3.5 w-3.5 text-[#176779]" />
-          <span>Timezone: Asia/Bangkok (UTC+7)</span>
+          <span>Asia/Bangkok (UTC+7)</span>
         </div>
       </div>
 
-      <form onSubmit={handleCustomApply} className="flex flex-wrap items-end gap-3 border-t border-border pt-3">
+      <form onSubmit={handleCustomApply} className="flex flex-wrap items-end gap-2.5 border-t border-border pt-2.5">
         <div>
           <label htmlFor="acc-from-date" className="block text-[11px] font-semibold text-muted-foreground mb-1">
             From (Custom)

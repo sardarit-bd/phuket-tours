@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Plus, Trash2, Ban, CheckCircle2, AlertCircle, X } from "lucide-react";
+import { Plus, Trash2, Ban, CheckCircle2, AlertCircle, X, Eye } from "lucide-react";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { useGetAdminOperatorsQuery } from "@/features/admin/api/operators-api";
 import { useGetAdminOperationsBookingsQuery } from "@/features/admin/api/admin-api";
@@ -39,6 +39,7 @@ export function OperatorPaymentsSection({
   const [voidPayment, { isLoading: isVoiding }] = useVoidOperatorPaymentMutation();
 
   const [isRecordOpen, setIsRecordOpen] = React.useState(false);
+  const [detailsTarget, setDetailsTarget] = React.useState<OperatorPaymentRecord | null>(null);
   const [voidTarget, setVoidTarget] = React.useState<OperatorPaymentRecord | null>(null);
   const [voidReason, setVoidReason] = React.useState("");
   const [formError, setFormError] = React.useState<string | null>(null);
@@ -85,9 +86,17 @@ export function OperatorPaymentsSection({
     [operators]
   );
 
+  const eligibleBookings = React.useMemo(
+    () =>
+      operatorId
+        ? allBookings.filter((b) => b.operatorId !== null && b.operatorId === operatorId)
+        : [],
+    [allBookings, operatorId]
+  );
+
   const bookingOptions = React.useMemo(
     () =>
-      allBookings.map((b) => {
+      eligibleBookings.map((b) => {
         const ref = b.id.slice(0, 8).toUpperCase();
         const svc = b.service?.name || "Tour";
         const cust = b.customer?.name || "Guest";
@@ -97,8 +106,21 @@ export function OperatorPaymentsSection({
           label: `#${ref} — ${svc} — ${cust}${dateStr ? ` (${dateStr})` : ""} [${b.currency || "THB"}]`,
         };
       }),
-    [allBookings]
+    [eligibleBookings]
   );
+
+  const handleOperatorChange = (nextOperatorId: string) => {
+    setOperatorId(nextOperatorId);
+    const validIds = new Set(
+      allBookings
+        .filter((b) => b.operatorId !== null && b.operatorId === nextOperatorId)
+        .map((b) => b.id)
+    );
+    setAllocations((prev) => {
+      const kept = prev.filter((a) => a.bookingId && validIds.has(a.bookingId));
+      return kept.length > 0 ? kept : [{ bookingId: "", amount: "" }];
+    });
+  };
 
   const totalAllocated = React.useMemo(
     () =>
@@ -297,20 +319,30 @@ export function OperatorPaymentsSection({
                       )}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">{p.paidBy?.name}</td>
-                    <td className="px-4 py-3 text-right">
-                      {p.status === "COMPLETED" && (
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => {
-                            setVoidTarget(p);
-                            setVoidReason("");
-                            setFormError(null);
-                          }}
-                          className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+                          onClick={() => setDetailsTarget(p)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1 text-[11px] font-semibold text-foreground hover:bg-muted"
                         >
-                          Void
+                          <Eye className="h-3 w-3" />
+                          Details
                         </button>
-                      )}
+                        {p.status === "COMPLETED" && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setVoidTarget(p);
+                              setVoidReason("");
+                              setFormError(null);
+                            }}
+                            className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+                          >
+                            Void
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -361,7 +393,7 @@ export function OperatorPaymentsSection({
                     placeholder="Select operator..."
                     emptyMessage="No active operators found."
                     value={operatorId}
-                    onChange={(val) => setOperatorId(String(val))}
+                    onChange={(val) => handleOperatorChange(String(val))}
                     options={operatorOptions}
                   />
                 </div>
@@ -441,8 +473,9 @@ export function OperatorPaymentsSection({
                         usePortal
                         isLoading={isLoadingBookings}
                         searchPlaceholder="Search booking ref, service, or customer..."
-                        placeholder="Select booking..."
-                        emptyMessage="No bookings found."
+                        placeholder={operatorId ? "Select booking..." : "Select an operator first"}
+                        disabled={!operatorId}
+                        emptyMessage="No assigned bookings available for this operator."
                         value={alloc.bookingId}
                         onChange={(val) =>
                           setAllocations((prev) =>
@@ -513,6 +546,95 @@ export function OperatorPaymentsSection({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Payment Details Modal */}
+      {detailsTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Operator Payment Details"
+        >
+          <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-xl space-y-4">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <h3 className="text-base font-bold text-foreground">Payment Details</h3>
+              <button type="button" onClick={() => setDetailsTarget(null)} aria-label="Close details">
+                <X className="h-4 w-4 text-muted-foreground" />
+              </button>
+            </div>
+            <dl className="grid grid-cols-2 gap-2.5 text-xs">
+              <div>
+                <dt className="text-muted-foreground">Operator</dt>
+                <dd className="font-semibold text-foreground">{detailsTarget.operator?.name}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Amount</dt>
+                <dd className="font-bold text-foreground">
+                  {formatAccountingMoney(detailsTarget.amount, detailsTarget.currency)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Payment Date</dt>
+                <dd className="font-medium text-foreground">
+                  {new Date(detailsTarget.paymentDate).toLocaleDateString("en-CA")}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Method / Reference</dt>
+                <dd className="font-medium text-foreground">
+                  {detailsTarget.method}
+                  {detailsTarget.reference ? ` (${detailsTarget.reference})` : ""}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Status</dt>
+                <dd className="font-semibold text-foreground">{detailsTarget.status}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Recorded By</dt>
+                <dd className="font-medium text-foreground">{detailsTarget.paidBy?.name}</dd>
+              </div>
+              {detailsTarget.voidReason && (
+                <div className="col-span-2">
+                  <dt className="text-muted-foreground">Void Reason</dt>
+                  <dd className="font-medium text-rose-700">{detailsTarget.voidReason}</dd>
+                </div>
+              )}
+              {detailsTarget.notes && (
+                <div className="col-span-2">
+                  <dt className="text-muted-foreground">Notes</dt>
+                  <dd className="text-foreground">{detailsTarget.notes}</dd>
+                </div>
+              )}
+            </dl>
+            <div className="border-t border-border pt-3 space-y-1.5">
+              <p className="text-xs font-semibold text-foreground">Booking Allocations</p>
+              <ul className="space-y-1 text-xs">
+                {detailsTarget.allocations.map((a) => (
+                  <li key={a.id} className="flex justify-between rounded-lg bg-muted/40 px-3 py-1.5">
+                    <span className="font-mono font-semibold">
+                      #{a.bookingId.slice(0, 8).toUpperCase()}
+                      {a.booking?.service?.name ? ` — ${a.booking.service.name}` : ""}
+                    </span>
+                    <span className="font-semibold">
+                      {formatAccountingMoney(a.amount, detailsTarget.currency)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => setDetailsTarget(null)}
+                className="rounded-lg border border-border px-4 py-1.5 text-xs font-semibold"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}
