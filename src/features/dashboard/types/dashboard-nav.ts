@@ -24,6 +24,7 @@ import {
   Share2,
   History as HistoryIcon,
   MessageCircle,
+  Landmark,
 } from "lucide-react";
 
 import type { PermissionId } from "@/features/admin/types/admin-permissions";
@@ -235,6 +236,12 @@ export const adminNavConfig: DashboardNavConfig = {
       ],
     },
     {
+      title: "Accounting",
+      href: "/dashboard/admin/accounting",
+      icon: Landmark,
+      adminOnly: true,
+    },
+    {
       title: "Users Management",
       href: "/dashboard/admin/users",
       icon: Users,
@@ -311,6 +318,12 @@ export const staffNavConfig: DashboardNavConfig = {
       href: "/dashboard/staff/payments",
       icon: CreditCard,
       permission: "payments.view",
+    },
+    {
+      title: "Accounting",
+      href: "/dashboard/admin/accounting",
+      icon: Landmark,
+      adminOnly: true,
     },
     {
       title: "Users Management",
