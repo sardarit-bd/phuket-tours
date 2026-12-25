@@ -56,7 +56,7 @@ export function AccountingDashboardView() {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
+    <div className="w-full space-y-6">
       <header className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#176779]/10 text-[#176779]">
@@ -96,6 +96,15 @@ export function AccountingDashboardView() {
         onChange={setFilters}
         isLoading={summaryQuery.isFetching}
       />
+
+      {/* Concise Accounting Workflow Guidance */}
+      <div className="rounded-2xl border border-[#176779]/20 bg-[#176779]/5 px-4 py-3 text-xs text-foreground">
+        <span className="font-semibold text-[#176779]">Accounting Workflow:</span>{" "}
+        1. Assign operators to services or individual bookings → 2. Review assigned booking costs under{" "}
+        <strong>Operator Payables</strong> → 3. Record single, partial, or batch payments under{" "}
+        <strong>Operator Payments</strong> → 4. Verify balances in <strong>Daily Report</strong> &amp;{" "}
+        <strong>Reconciliation</strong>.
+      </div>
 
       {/* Section Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-border pb-2" role="tablist">
@@ -150,6 +159,8 @@ export function AccountingDashboardView() {
           isError={payablesQuery.isError}
           onRetry={() => payablesQuery.refetch()}
           onRecordPaymentForOperator={handleRecordFromPayables}
+          onSuccessFeedback={(msg) => setFeedback({ type: "success", message: msg })}
+          onErrorFeedback={(msg) => setFeedback({ type: "error", message: msg })}
         />
       )}
 

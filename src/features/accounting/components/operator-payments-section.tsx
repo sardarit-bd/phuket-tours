@@ -2,6 +2,9 @@
 
 import * as React from "react";
 import { Plus, Trash2, Ban, CheckCircle2, AlertCircle, X } from "lucide-react";
+import { CustomSelect } from "@/components/ui/custom-select";
+import { useGetAdminOperatorsQuery } from "@/features/admin/api/operators-api";
+import { useGetAdminOperationsBookingsQuery } from "@/features/admin/api/admin-api";
 import {
   useGetOperatorPaymentsQuery,
   useRecordOperatorPaymentMutation,
@@ -40,6 +43,16 @@ export function OperatorPaymentsSection({
   const [voidReason, setVoidReason] = React.useState("");
   const [formError, setFormError] = React.useState<string | null>(null);
 
+  // Fetch operators & bookings for Global Dropdowns when modal is open
+  const { data: operatorsRes, isLoading: isLoadingOps } = useGetAdminOperatorsQuery(
+    { includeInactive: false },
+    { skip: !isRecordOpen }
+  );
+  const { data: bookingsRes, isLoading: isLoadingBookings } = useGetAdminOperationsBookingsQuery(
+    { limit: 100 },
+    { skip: !isRecordOpen }
+  );
+
   // Record payment form state (supports single, partial, and multi-booking batch allocations)
   const [operatorId, setOperatorId] = React.useState(prefillOperatorId || "");
   const [currency, setCurrency] = React.useState(prefillCurrency || "THB");
@@ -59,6 +72,33 @@ export function OperatorPaymentsSection({
       setIsRecordOpen(true);
     }
   }, [openRecordTrigger, prefillOperatorId, prefillCurrency]);
+
+  const operators = operatorsRes?.data || [];
+  const allBookings = bookingsRes?.data?.items || [];
+
+  const operatorOptions = React.useMemo(
+    () =>
+      operators.map((op) => ({
+        value: op.id,
+        label: op.contactPhone ? `${op.name} (${op.contactPhone})` : op.name,
+      })),
+    [operators]
+  );
+
+  const bookingOptions = React.useMemo(
+    () =>
+      allBookings.map((b) => {
+        const ref = b.id.slice(0, 8).toUpperCase();
+        const svc = b.service?.name || "Tour";
+        const cust = b.customer?.name || "Guest";
+        const dateStr = b.createdAt ? new Date(b.createdAt).toLocaleDateString("en-CA") : "";
+        return {
+          value: b.id,
+          label: `#${ref} — ${svc} — ${cust}${dateStr ? ` (${dateStr})` : ""} [${b.currency || "THB"}]`,
+        };
+      }),
+    [allBookings]
+  );
 
   const totalAllocated = React.useMemo(
     () =>
@@ -82,7 +122,7 @@ export function OperatorPaymentsSection({
     setFormError(null);
 
     if (!operatorId.trim()) {
-      setFormError("Operator ID is required.");
+      setFormError("Please select an operator.");
       return;
     }
     const parsedAllocs = allocations.map((a) => ({
@@ -90,7 +130,7 @@ export function OperatorPaymentsSection({
       amount: Number(a.amount),
     }));
     if (parsedAllocs.some((a) => !a.bookingId || !Number.isFinite(a.amount) || a.amount <= 0)) {
-      setFormError("Every allocation must have a valid Booking ID and an amount greater than 0.");
+      setFormError("Every allocation must have a selected booking and an amount greater than 0.");
       return;
     }
     if (totalAllocated <= 0) {
@@ -154,20 +194,20 @@ export function OperatorPaymentsSection({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <label htmlFor="op-pay-status-filter" className="text-xs font-semibold text-muted-foreground">
-            Status:
-          </label>
-          <select
+        <div className="flex items-center gap-2 min-w-[180px]">
+          <span className="text-xs font-semibold text-muted-foreground">Status:</span>
+          <CustomSelect
             id="op-pay-status-filter"
+            size="sm"
+            aria-label="Filter operator payments by status"
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as "" | "COMPLETED" | "VOIDED")}
-            className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground"
-          >
-            <option value="">All</option>
-            <option value="COMPLETED">Completed</option>
-            <option value="VOIDED">Voided</option>
-          </select>
+            onChange={(val) => setStatusFilter(val as "" | "COMPLETED" | "VOIDED")}
+            options={[
+              { value: "", label: "All Statuses" },
+              { value: "COMPLETED", label: "Completed" },
+              { value: "VOIDED", label: "Voided" },
+            ]}
+          />
         </div>
 
         <button
@@ -280,12 +320,22 @@ export function OperatorPaymentsSection({
         </div>
       )}
 
-      {/* Record Operator Payment Modal (Single / Partial / Batch) */}
+      {/* Record Operator Payment Modal (Global CustomSelect Dropdowns) */}
       {isRecordOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Record Operator Payment">
-          <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Record Operator Payment"
+        >
+          <div className="w-full max-w-2xl rounded-2xl border border-border bg-card p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-border pb-3">
-              <h3 className="text-base font-bold text-foreground">Record Operator Payment</h3>
+              <div>
+                <h3 className="text-base font-bold text-foreground">Record Operator Payment</h3>
+                <p className="text-xs text-muted-foreground">
+                  Select an operator and allocate payment across one or more assigned bookings.
+                </p>
+              </div>
               <button type="button" onClick={() => setIsRecordOpen(false)} aria-label="Close modal">
                 <X className="h-4 w-4 text-muted-foreground" />
               </button>
@@ -298,56 +348,61 @@ export function OperatorPaymentsSection({
               </div>
             )}
 
-            <form onSubmit={handleRecordSubmit} className="space-y-3">
+            <form onSubmit={handleRecordSubmit} className="space-y-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="op-rec-operator" className="block text-xs font-semibold mb-1">Operator ID</label>
-                  <input
+                  <label className="block text-xs font-semibold mb-1.5">Operator</label>
+                  <CustomSelect
                     id="op-rec-operator"
-                    type="text"
+                    searchable
+                    usePortal
+                    isLoading={isLoadingOps}
+                    searchPlaceholder="Search operators..."
+                    placeholder="Select operator..."
+                    emptyMessage="No active operators found."
                     value={operatorId}
-                    onChange={(e) => setOperatorId(e.target.value)}
-                    placeholder="Operator UUID"
-                    required
-                    className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs"
+                    onChange={(val) => setOperatorId(String(val))}
+                    options={operatorOptions}
                   />
                 </div>
                 <div>
-                  <label htmlFor="op-rec-date" className="block text-xs font-semibold mb-1">Payment Date</label>
+                  <label htmlFor="op-rec-date" className="block text-xs font-semibold mb-1.5">Payment Date</label>
                   <input
                     id="op-rec-date"
                     type="date"
                     value={paymentDate}
                     onChange={(e) => setPaymentDate(e.target.value)}
                     required
-                    className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs"
+                    className="h-9.5 w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs sm:text-sm"
                   />
                 </div>
                 <div>
-                  <label htmlFor="op-rec-currency" className="block text-xs font-semibold mb-1">Currency</label>
-                  <select
+                  <label className="block text-xs font-semibold mb-1.5">Currency</label>
+                  <CustomSelect
                     id="op-rec-currency"
+                    usePortal
                     value={currency}
-                    onChange={(e) => setCurrency(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs"
-                  >
-                    <option value="THB">THB</option>
-                    <option value="USD">USD</option>
-                  </select>
+                    onChange={(val) => setCurrency(String(val))}
+                    options={[
+                      { value: "THB", label: "THB — Thai Baht" },
+                      { value: "USD", label: "USD — US Dollar" },
+                    ]}
+                  />
                 </div>
                 <div>
-                  <label htmlFor="op-rec-method" className="block text-xs font-semibold mb-1">Payment Method</label>
-                  <select
+                  <label className="block text-xs font-semibold mb-1.5">Payment Method</label>
+                  <CustomSelect
                     id="op-rec-method"
+                    usePortal
                     value={method}
-                    onChange={(e) => setMethod(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs"
-                  >
-                    <option value="BANK_TRANSFER">Bank Transfer</option>
-                    <option value="CASH">Cash</option>
-                    <option value="PROMPTPAY">PromptPay</option>
-                    <option value="OTHER">Other</option>
-                  </select>
+                    onChange={(val) => setMethod(String(val))}
+                    options={[
+                      { value: "BANK_TRANSFER", label: "Bank Transfer" },
+                      { value: "CASH", label: "Cash" },
+                      { value: "PROMPTPAY", label: "PromptPay" },
+                      { value: "OTHER", label: "Other" },
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -359,13 +414,15 @@ export function OperatorPaymentsSection({
                   value={reference}
                   onChange={(e) => setReference(e.target.value)}
                   placeholder="Bank transfer reference / slip number"
-                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs"
                 />
               </div>
 
-              <div className="space-y-2 border-t border-border pt-3">
+              <div className="space-y-2.5 border-t border-border pt-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold">Booking Allocations (Single or Batch)</span>
+                  <span className="text-xs font-semibold text-foreground">
+                    Booking Allocations (Single, Partial, or Batch)
+                  </span>
                   <button
                     type="button"
                     onClick={handleAddAllocationRow}
@@ -375,46 +432,55 @@ export function OperatorPaymentsSection({
                   </button>
                 </div>
                 {allocations.map((alloc, idx) => (
-                  <div key={idx} className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={alloc.bookingId}
-                      onChange={(e) =>
-                        setAllocations((prev) =>
-                          prev.map((a, i) => (i === idx ? { ...a, bookingId: e.target.value } : a))
-                        )
-                      }
-                      placeholder="Booking UUID"
-                      aria-label={`Booking ID ${idx + 1}`}
-                      className="flex-1 rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs"
-                    />
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0.01"
-                      value={alloc.amount}
-                      onChange={(e) =>
-                        setAllocations((prev) =>
-                          prev.map((a, i) => (i === idx ? { ...a, amount: e.target.value } : a))
-                        )
-                      }
-                      placeholder="Amount"
-                      aria-label={`Allocation Amount ${idx + 1}`}
-                      className="w-28 rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs"
-                    />
-                    {allocations.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveAllocationRow(idx)}
-                        aria-label="Remove allocation"
-                        className="text-rose-600 hover:text-rose-800"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    )}
+                  <div key={idx} className="flex flex-col sm:flex-row sm:items-center gap-2">
+                    <div className="flex-1 min-w-0">
+                      <CustomSelect
+                        id={`op-alloc-booking-${idx}`}
+                        size="sm"
+                        searchable
+                        usePortal
+                        isLoading={isLoadingBookings}
+                        searchPlaceholder="Search booking ref, service, or customer..."
+                        placeholder="Select booking..."
+                        emptyMessage="No bookings found."
+                        value={alloc.bookingId}
+                        onChange={(val) =>
+                          setAllocations((prev) =>
+                            prev.map((a, i) => (i === idx ? { ...a, bookingId: String(val) } : a))
+                          )
+                        }
+                        options={bookingOptions}
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        value={alloc.amount}
+                        onChange={(e) =>
+                          setAllocations((prev) =>
+                            prev.map((a, i) => (i === idx ? { ...a, amount: e.target.value } : a))
+                          )
+                        }
+                        placeholder={`Amount (${currency})`}
+                        aria-label={`Allocation Amount ${idx + 1}`}
+                        className="h-8 w-32 rounded-lg border border-border bg-background px-2.5 py-1 text-xs"
+                      />
+                      {allocations.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveAllocationRow(idx)}
+                          aria-label="Remove allocation"
+                          className="text-rose-600 hover:text-rose-800"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
-                <p className="text-xs font-semibold text-right text-foreground">
+                <p className="text-xs font-bold text-right text-foreground pt-1">
                   Total Payment: {formatAccountingMoney(totalAllocated, currency)}
                 </p>
               </div>
@@ -426,7 +492,7 @@ export function OperatorPaymentsSection({
                   rows={2}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs"
                 />
               </div>
 
@@ -453,7 +519,12 @@ export function OperatorPaymentsSection({
 
       {/* Void Operator Payment Modal */}
       {voidTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Void Operator Payment">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Void Operator Payment"
+        >
           <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-xl space-y-4">
             <h3 className="text-base font-bold text-foreground">Void Operator Payment</h3>
             <p className="text-xs text-muted-foreground">
@@ -477,7 +548,7 @@ export function OperatorPaymentsSection({
                   value={voidReason}
                   onChange={(e) => setVoidReason(e.target.value)}
                   placeholder="Explain why this payment is being voided..."
-                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs"
                 />
               </div>
               <div className="flex justify-end gap-2">

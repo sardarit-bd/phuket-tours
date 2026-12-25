@@ -80,6 +80,28 @@ export const accountingApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ["AdminPayment", "Booking"],
     }),
+    assignBookingOperator: builder.mutation<
+      { success: boolean; data: Record<string, unknown>; message?: string },
+      { bookingId: string; operatorId: string | null }
+    >({
+      query: ({ bookingId, operatorId }) => ({
+        url: `/admin/bookings/${bookingId}/operator`,
+        method: "PUT",
+        body: { operatorId },
+      }),
+      invalidatesTags: ["AdminPayment", "Booking"],
+    }),
+    assignServiceOperator: builder.mutation<
+      { success: boolean; data: Record<string, unknown>; message?: string },
+      { serviceId: string; operatorId: string | null }
+    >({
+      query: ({ serviceId, operatorId }) => ({
+        url: `/admin/services/${serviceId}/operator`,
+        method: "PUT",
+        body: { operatorId },
+      }),
+      invalidatesTags: ["Tour", "Booking"],
+    }),
   }),
   overrideExisting: false,
 });
@@ -92,4 +114,6 @@ export const {
   useGetOperatorPaymentsQuery,
   useRecordOperatorPaymentMutation,
   useVoidOperatorPaymentMutation,
+  useAssignBookingOperatorMutation,
+  useAssignServiceOperatorMutation,
 } = accountingApi;

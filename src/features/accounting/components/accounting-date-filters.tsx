@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Calendar, Clock, Filter } from "lucide-react";
+import { CustomSelect } from "@/components/ui/custom-select";
 import type { AccountingPreset, AccountingQueryParams } from "../types/accounting";
 
 interface AccountingDateFiltersProps {
@@ -122,26 +123,25 @@ export function AccountingDateFilters({
           Apply Range
         </button>
 
-        <div className="ml-auto flex items-center gap-2">
-          <Filter className="h-3.5 w-3.5 text-muted-foreground" />
-          <label htmlFor="acc-currency-filter" className="sr-only">
-            Filter by currency
-          </label>
-          <select
+        <div className="ml-auto flex items-center gap-2 min-w-[200px]">
+          <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+          <CustomSelect
             id="acc-currency-filter"
+            size="sm"
+            aria-label="Filter by currency"
             value={filters.currency || ""}
-            onChange={(e) =>
+            onChange={(val) =>
               onChange({
                 ...filters,
-                currency: e.target.value || undefined,
+                currency: val ? String(val) : undefined,
               })
             }
-            className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-[#176779]"
-          >
-            <option value="">All Currencies (Grouped)</option>
-            <option value="THB">THB Only</option>
-            <option value="USD">USD Only</option>
-          </select>
+            options={[
+              { value: "", label: "All Currencies (Grouped)" },
+              { value: "THB", label: "THB Only" },
+              { value: "USD", label: "USD Only" },
+            ]}
+          />
         </div>
       </form>
 
