@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Header } from "./header";
 import { Footer } from "./footer";
 import { AffiliateRefTracker } from "@/features/affiliate/components/affiliate-ref-tracker";
+import { FloatingWhatsAppButton } from "@/features/whatsapp/components/floating-whatsapp-button";
 
 interface PublicShellProps {
   children: React.ReactNode;
@@ -30,6 +31,7 @@ export function PublicShell({ children }: PublicShellProps) {
       <Header />
       <main className="flex-1">{children}</main>
       <Footer />
+      <FloatingWhatsAppButton />
     </>
   );
 }

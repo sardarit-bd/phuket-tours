@@ -18,6 +18,7 @@ import {
   useVerifyOmisePaymentMutation,
 } from "@/features/customer/api/customer-api";
 import { formatPrice } from "@/lib/utils";
+import { BookingWhatsAppContactButton } from "@/features/whatsapp/components/booking-whatsapp-contact-button";
 
 function OmiseReturnContent() {
   const router = useRouter();
@@ -151,6 +152,22 @@ function OmiseReturnContent() {
             )}
 
             <div className="pt-2 space-y-2">
+              {booking && (
+                <BookingWhatsAppContactButton
+                  bookingReference={booking.id.slice(0, 8).toUpperCase()}
+                  tourName={booking.service?.name || null}
+                  tourDate={
+                    booking.availability?.date
+                      ? new Date(booking.availability.date).toLocaleDateString("en-US", {
+                          year: "numeric",
+                          month: "long",
+                          day: "numeric",
+                        })
+                      : null
+                  }
+                  className="w-full"
+                />
+              )}
               {bookingId && (
                 <Link href={`/dashboard/bookings/${bookingId}`} className="block">
                   <Button className="w-full bg-[#176779] text-xs font-semibold text-white hover:bg-[#135664]">

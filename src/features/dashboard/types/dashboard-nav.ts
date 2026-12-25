@@ -23,6 +23,7 @@ import {
   FileBarChart,
   Share2,
   History as HistoryIcon,
+  MessageCircle,
 } from "lucide-react";
 
 import type { PermissionId } from "@/features/admin/types/admin-permissions";
@@ -238,6 +239,12 @@ export const adminNavConfig: DashboardNavConfig = {
       href: "/dashboard/admin/users",
       icon: Users,
       permission: "users.view",
+    },
+    {
+      title: "WhatsApp Management",
+      href: "/dashboard/admin/whatsapp",
+      icon: MessageCircle,
+      permission: "settings.view",
     },
     {
       title: "Settings",
