@@ -129,6 +129,7 @@ export interface OperatorPaymentAllocationRecord {
   createdAt: string;
   booking?: {
     id: string;
+    bookingNumber?: string | null;
     status: string;
     currency: string;
     netPriceSnapshot: string | number | null;

@@ -11,6 +11,7 @@ import {
 } from "../api/accounting-api";
 import type { OperatorPayableRow } from "../types/accounting";
 import { formatAccountingMoney } from "../utils/format-accounting-money";
+import { formatBookingRef } from "@/lib/format-booking-ref";
 import { formatErrorMessage } from "@/features/auth/utils/error-mapper";
 
 interface OperatorPayablesSectionProps {
@@ -67,13 +68,13 @@ export function OperatorPayablesSection({
   const bookingOptions = React.useMemo(
     () =>
       allBookings.map((b) => {
-        const ref = b.id.slice(0, 8).toUpperCase();
+        const ref = formatBookingRef(b.bookingNumber, b.id);
         const svc = b.service?.name || "Tour";
         const cust = b.customer?.name || "Guest";
         const dateStr = b.createdAt ? new Date(b.createdAt).toLocaleDateString("en-CA") : "";
         return {
           value: b.id,
-          label: `#${ref} — ${svc} — ${cust}${dateStr ? ` (${dateStr})` : ""}`,
+          label: `${ref} — ${svc} — ${cust}${dateStr ? ` (${dateStr})` : ""}`,
         };
       }),
     [allBookings]

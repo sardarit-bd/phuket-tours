@@ -221,7 +221,7 @@ export default function GuestItineraryPage({ params }: PageProps) {
                 Secure Guest Access
               </span>
               <span className="text-xs text-slate-400 font-mono">
-                Ref: #{booking.bookingReference.slice(0, 8).toUpperCase()}
+                Ref: #{booking.bookingReference.toUpperCase()}
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
@@ -338,7 +338,7 @@ export default function GuestItineraryPage({ params }: PageProps) {
               <div className="space-y-1">
                 <h4 className="text-sm font-bold text-slate-900">Need Help or Modifications?</h4>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  To reschedule, add passengers, or cancel your booking, contact our Phuket support team with your booking reference #{booking.bookingReference.slice(0, 8).toUpperCase()}.
+                  To reschedule, add passengers, or cancel your booking, contact our Phuket support team with your booking reference #{booking.bookingReference.toUpperCase()}.
                 </p>
                 <Button asChild variant="link" className="text-emerald-700 p-0 h-auto text-xs font-semibold">
                   <Link href="/contact">Contact Support &rarr;</Link>

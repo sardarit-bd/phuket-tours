@@ -42,6 +42,7 @@ export interface CreatorAttributionInfo {
 
 export interface OperationalBookingRecord {
   id: string;
+  bookingNumber?: string | null;
   status: OperationalBookingStatus | AdminUnifiedBookingStatus;
   fulfillmentStatus: FulfillmentStatusValue;
   paymentStatus: BookingPaymentStatus;

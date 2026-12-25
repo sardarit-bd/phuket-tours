@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { formatBookingRef } from "@/lib/format-booking-ref";
 import { LinkIcon, Copy, Check, Share2, AlertCircle, Loader2 } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ export interface PaymentLinkDialogProps {
   onClose: () => void;
   booking: {
     id: string;
+    bookingNumber?: string | null;
     finalPrice?: number | string | null;
     basePrice?: number | string | null;
     currency?: string;
@@ -87,7 +89,7 @@ export function PaymentLinkDialog({
   };
 
   const customerName = booking.customer?.name || "Customer";
-  const whatsappText = `Hello ${customerName}, here is your payment link for booking #${booking.id.slice(0, 8)} (${formatReportMoney(
+  const whatsappText = `Hello ${customerName}, here is your payment link for booking #${formatBookingRef(booking.bookingNumber, booking.id)} (${formatReportMoney(
     remainingBalance,
     currency
   )}): ${paymentUrl}`;
@@ -97,7 +99,7 @@ export function PaymentLinkDialog({
       isOpen={isOpen}
       onClose={onClose}
       title="Customer Payment Link"
-      description={`Generate and share a secure payment link for booking #${booking.id.slice(0, 8)}.`}
+      description={`Generate and share a secure payment link for booking #${formatBookingRef(booking.bookingNumber, booking.id)}.`}
       className="max-w-md p-6"
     >
       <div className="space-y-4 pt-2">

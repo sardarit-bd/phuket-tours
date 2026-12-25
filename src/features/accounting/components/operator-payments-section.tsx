@@ -12,6 +12,7 @@ import {
 } from "../api/accounting-api";
 import type { OperatorPaymentRecord } from "../types/accounting";
 import { formatAccountingMoney } from "../utils/format-accounting-money";
+import { formatBookingRef } from "@/lib/format-booking-ref";
 import { formatErrorMessage } from "@/features/auth/utils/error-mapper";
 
 interface OperatorPaymentsSectionProps {
@@ -97,13 +98,13 @@ export function OperatorPaymentsSection({
   const bookingOptions = React.useMemo(
     () =>
       eligibleBookings.map((b) => {
-        const ref = b.id.slice(0, 8).toUpperCase();
+        const ref = formatBookingRef(b.bookingNumber, b.id);
         const svc = b.service?.name || "Tour";
         const cust = b.customer?.name || "Guest";
         const dateStr = b.createdAt ? new Date(b.createdAt).toLocaleDateString("en-CA") : "";
         return {
           value: b.id,
-          label: `#${ref} — ${svc} — ${cust}${dateStr ? ` (${dateStr})` : ""} [${b.currency || "THB"}]`,
+          label: `${ref} — ${svc} — ${cust}${dateStr ? ` (${dateStr})` : ""} [${b.currency || "THB"}]`,
         };
       }),
     [eligibleBookings]
@@ -293,7 +294,7 @@ export function OperatorPaymentsSection({
                       <ul className="space-y-0.5">
                         {p.allocations.map((a) => (
                           <li key={a.id} className="text-[11px]">
-                            <span className="font-mono font-semibold">{a.bookingId.slice(0, 8).toUpperCase()}</span>:{" "}
+                            <span className="font-mono font-semibold">{formatBookingRef(a.booking?.bookingNumber, a.bookingId)}</span>:{" "}
                             {formatAccountingMoney(a.amount, p.currency)}
                           </li>
                         ))}
@@ -616,7 +617,7 @@ export function OperatorPaymentsSection({
                 {detailsTarget.allocations.map((a) => (
                   <li key={a.id} className="flex justify-between rounded-lg bg-muted/40 px-3 py-1.5">
                     <span className="font-mono font-semibold">
-                      #{a.bookingId.slice(0, 8).toUpperCase()}
+                      {formatBookingRef(a.booking?.bookingNumber, a.bookingId)}
                       {a.booking?.service?.name ? ` — ${a.booking.service.name}` : ""}
                     </span>
                     <span className="font-semibold">

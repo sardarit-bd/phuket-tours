@@ -19,6 +19,7 @@ import {
 } from "@/features/customer/api/customer-api";
 import { formatPrice } from "@/lib/utils";
 import { BookingWhatsAppContactButton } from "@/features/whatsapp/components/booking-whatsapp-contact-button";
+import { formatBookingRef } from "@/lib/format-booking-ref";
 
 function OmiseReturnContent() {
   const router = useRouter();
@@ -154,7 +155,10 @@ function OmiseReturnContent() {
             <div className="pt-2 space-y-2">
               {booking && (
                 <BookingWhatsAppContactButton
-                  bookingReference={booking.id.slice(0, 8).toUpperCase()}
+                  bookingReference={formatBookingRef(
+                    (booking as { bookingNumber?: string | null }).bookingNumber,
+                    booking.id
+                  )}
                   tourName={booking.service?.name || null}
                   tourDate={
                     booking.availability?.date

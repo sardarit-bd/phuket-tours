@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { formatBookingRef } from "@/lib/format-booking-ref";
 import { useRouter } from "next/navigation";
 import {
   useGetStaffCreatedBookingsQuery,
@@ -374,7 +375,7 @@ export function StaffBookingsView({ scope = "my" }: StaffBookingsViewProps = {})
                       {/* 1. Booking Reference */}
                       <td className="px-4 py-3.5 align-middle">
                         <div className="flex items-center gap-1.5 font-mono text-xs font-semibold text-[#18282A]">
-                          <span>#{b.id.slice(0, 8)}</span>
+                          <span>#{formatBookingRef((b as { bookingNumber?: string | null }).bookingNumber, b.id)}</span>
                           <button
                             type="button"
                             onClick={(e) => handleCopy(e, b.id, b.id)}
