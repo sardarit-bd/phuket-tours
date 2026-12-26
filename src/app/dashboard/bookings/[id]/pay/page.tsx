@@ -25,6 +25,7 @@ import {
   UnionPayLogo,
   OmiseLogo,
 } from "@/components/ui/payment-provider-logos";
+import { formatBookingRef } from "@/lib/format-booking-ref";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/utils";
 import {
@@ -287,7 +288,7 @@ export default function CustomerBookingPayPage() {
                     <span>Booking Ref</span>
                   </dt>
                   <dd className="font-mono text-[11px] font-semibold text-[#18282A]">
-                    {booking.id.slice(0, 8).toUpperCase()}
+                    {formatBookingRef((booking as { bookingNumber?: string | null }).bookingNumber, booking.id)}
                   </dd>
                 </div>
               </dl>

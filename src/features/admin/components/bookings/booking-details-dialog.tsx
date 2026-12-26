@@ -7,6 +7,7 @@ import {
 } from "@/features/tours/components/atv-pricing-snapshot-card";
 
 import * as React from "react";
+import { formatBookingRef } from "@/lib/format-booking-ref";
 import { BookingDetailsRouter } from "@/features/bookings/components/booking-details/BookingDetailsRouter";
 import { formatTourDuration } from "@/features/tours/utils/format-tour-duration";
 import {
@@ -702,7 +703,7 @@ export function BookingDetailsDialog({
                       </Button>
                       <a
                         href={`https://wa.me/?text=${encodeURIComponent(
-                          `Hello ${booking.customer?.name || "Customer"}, here is your payment link for booking #${booking.id.slice(0, 8)} (${formatReportMoney(
+                          `Hello ${booking.customer?.name || "Customer"}, here is your payment link for booking #${formatBookingRef(booking.bookingNumber, booking.id)} (${formatReportMoney(
                             remainingBalance,
                             booking.currency
                           )}): ${generatedPaymentUrl}`

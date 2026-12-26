@@ -23,6 +23,8 @@ import {
   FileBarChart,
   Share2,
   History as HistoryIcon,
+  MessageCircle,
+  Landmark,
 } from "lucide-react";
 
 import type { PermissionId } from "@/features/admin/types/admin-permissions";
@@ -234,10 +236,22 @@ export const adminNavConfig: DashboardNavConfig = {
       ],
     },
     {
+      title: "Accounting",
+      href: "/dashboard/admin/accounting",
+      icon: Landmark,
+      adminOnly: true,
+    },
+    {
       title: "Users Management",
       href: "/dashboard/admin/users",
       icon: Users,
       permission: "users.view",
+    },
+    {
+      title: "WhatsApp Management",
+      href: "/dashboard/admin/whatsapp",
+      icon: MessageCircle,
+      permission: "settings.view",
     },
     {
       title: "Settings",
@@ -304,6 +318,12 @@ export const staffNavConfig: DashboardNavConfig = {
       href: "/dashboard/staff/payments",
       icon: CreditCard,
       permission: "payments.view",
+    },
+    {
+      title: "Accounting",
+      href: "/dashboard/admin/accounting",
+      icon: Landmark,
+      adminOnly: true,
     },
     {
       title: "Users Management",

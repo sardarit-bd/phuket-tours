@@ -26,6 +26,7 @@ import {
   UnionPayLogo,
   OmiseLogo,
 } from "@/components/ui/payment-provider-logos";
+import { formatBookingRef } from "@/lib/format-booking-ref";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/utils";
 import {
@@ -326,7 +327,7 @@ export default function PublicPaymentPage({ params }: PageProps) {
                   </div>
                   <div className="flex items-center gap-2 text-[#465D61]">
                     <Receipt className="h-4 w-4 text-[#176779]" />
-                    <span>ID: {details.bookingId.slice(0, 8)}...</span>
+                    <span>Ref: {formatBookingRef((details as { bookingNumber?: string | null }).bookingNumber, details.bookingId)}</span>
                   </div>
                 </div>
 

@@ -23,6 +23,7 @@ import {
   TourItinerarySection,
 } from "@/features/tours/components/tour-details-content";
 import { useTourFavorites } from "@/features/tours/hooks/use-tour-favorites";
+import { TourWhatsAppEnquiryButton } from "@/features/whatsapp/components/tour-whatsapp-enquiry-button";
 
 /**
  * Public Tour Details page.
@@ -230,8 +231,9 @@ export default function TourDetailsPage() {
               onImageClick={setLightboxIndex}
             />
           </div>
-          <div className="min-w-0 max-w-full lg:sticky lg:top-6 lg:self-start">
+          <div className="min-w-0 max-w-full space-y-3 lg:sticky lg:top-6 lg:self-start">
             <BookingSummaryCard tour={tour} />
+            <TourWhatsAppEnquiryButton tourName={tour.title} />
           </div>
         </div>
 

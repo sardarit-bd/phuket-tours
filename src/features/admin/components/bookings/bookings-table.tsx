@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { formatBookingRef } from "@/lib/format-booking-ref";
 import {
   Calendar,
   Phone,
@@ -205,7 +206,7 @@ export function BookingsTable({
         <tbody className="divide-y divide-[#E5EAED] bg-white">
           {bookings.map((booking) => {
             const isCopied = copiedId === booking.id;
-            const shortId = booking.id.length > 8 ? `${booking.id.slice(0, 8)}…` : booking.id;
+            const shortId = formatBookingRef(booking.bookingNumber, booking.id);
             const rawPrice = booking.finalPrice ?? booking.basePrice;
             const amountNum =
               rawPrice !== null && rawPrice !== undefined && rawPrice !== ""

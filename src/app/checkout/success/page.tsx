@@ -26,6 +26,8 @@ import {
 import { useAppSelector } from "@/store/hooks";
 import { selectCurrentUser } from "@/features/auth/slices/auth-slice";
 import { OrderReceivedInstructionsSection } from "@/features/checkout/components/order-received-instructions-section";
+import { BookingWhatsAppContactButton } from "@/features/whatsapp/components/booking-whatsapp-contact-button";
+import { formatBookingRef } from "@/lib/format-booking-ref";
 import {
   AtvPricingSnapshotCard,
   type AtvPricingSnapshotData,
@@ -181,7 +183,9 @@ function CheckoutSuccessContent() {
           <div className="mt-6 rounded-xl border border-[#E5EAED] bg-[#F8FAFB] p-4 text-left space-y-2 text-xs">
             <div className="flex justify-between">
               <span className="text-[#74818A]">Booking Reference</span>
-              <span className="font-semibold text-[#18282A]">{bookingId.slice(0, 8)}…</span>
+              <span className="font-semibold text-[#18282A]">
+                {formatBookingRef((booking as { bookingNumber?: string | null } | undefined)?.bookingNumber, bookingId)}
+              </span>
             </div>
             <div className="flex justify-between">
               <span className="text-[#74818A]">Tour</span>
@@ -332,7 +336,29 @@ function CheckoutSuccessContent() {
             </>
           )}
 
-          <div className="mt-6 border-t border-[#E5EAED] pt-4">
+          <div className="mt-6 border-t border-[#E5EAED] pt-4 flex flex-col items-center gap-3">
+            {booking && (
+              <BookingWhatsAppContactButton
+                bookingReference={formatBookingRef(
+                  (booking as { bookingNumber?: string | null }).bookingNumber,
+                  booking.id
+                )}
+                tourName={
+                  ("title" in (booking.service || {})
+                    ? (booking.service as { title?: string }).title
+                    : (booking.service as { name?: string })?.name) || null
+                }
+                tourDate={
+                  booking.availability?.date
+                    ? new Date(booking.availability.date).toLocaleDateString("en-US", {
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric",
+                      })
+                    : null
+                }
+              />
+            )}
             <Link
               href={`/dashboard/bookings/${bookingId}`}
               className="text-xs text-[#176779] hover:underline font-medium inline-flex items-center gap-1"
