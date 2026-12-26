@@ -26,6 +26,8 @@ import {
   MessageCircle,
   Landmark,
   Star,
+  HelpCircle,
+  BookOpen,
 } from "lucide-react";
 
 import type { PermissionId } from "@/features/admin/types/admin-permissions";
@@ -265,6 +267,12 @@ export const adminNavConfig: DashboardNavConfig = {
       href: "/dashboard/admin/homepage-categories",
       icon: Layers,
       permission: "tours.view",
+    },
+    {
+      title: "FAQ Management",
+      href: "/dashboard/admin/faq",
+      icon: HelpCircle,
+      adminOnly: true,
     },
     {
       title: "Settings",

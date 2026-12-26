@@ -225,6 +225,8 @@ export const baseApi = createApi({
     "Notification",
     "NotificationPreference",
     "HomepageCategory",
+    "Faq",
+    "Blog",
   ],
   endpoints: () => ({}),
 });
