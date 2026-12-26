@@ -261,6 +261,12 @@ export const adminNavConfig: DashboardNavConfig = {
       permission: "tours.view",
     },
     {
+      title: "Homepage Categories",
+      href: "/dashboard/admin/homepage-categories",
+      icon: Layers,
+      permission: "tours.view",
+    },
+    {
       title: "Settings",
       href: "/dashboard/admin/settings",
       icon: Sliders,
