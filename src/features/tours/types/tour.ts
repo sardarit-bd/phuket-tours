@@ -194,6 +194,7 @@ export interface TourFilterParams {
   minPrice?: number;
   maxPrice?: number;
   sortBy?: TourSortOption;
+  isFeatured?: boolean;
   page?: number;
   limit?: number;
 }
@@ -240,6 +241,7 @@ export interface ServiceRecord {
   description: string | null;
   type: "HOTEL" | "PACKAGE" | "TOUR";
   status: "DRAFT" | "PUBLISHED" | "UNPUBLISHED";
+  isFeatured?: boolean;
   pricingType?: "PER_PERSON" | "PER_PACKAGE";
   providerName: string | null;
   providerId: string | null;
@@ -299,6 +301,7 @@ export interface GetServicesParams {
   maxPrice?: number;
   sortBy?: string;
   sortOrder?: "asc" | "desc";
+  isFeatured?: boolean;
 }
 
 /**

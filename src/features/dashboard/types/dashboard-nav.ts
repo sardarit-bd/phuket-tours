@@ -25,6 +25,7 @@ import {
   History as HistoryIcon,
   MessageCircle,
   Landmark,
+  Star,
 } from "lucide-react";
 
 import type { PermissionId } from "@/features/admin/types/admin-permissions";
@@ -252,6 +253,12 @@ export const adminNavConfig: DashboardNavConfig = {
       href: "/dashboard/admin/whatsapp",
       icon: MessageCircle,
       permission: "settings.view",
+    },
+    {
+      title: "Featured Tours",
+      href: "/dashboard/admin/featured-tours",
+      icon: Star,
+      permission: "tours.view",
     },
     {
       title: "Settings",

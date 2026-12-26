@@ -22,6 +22,7 @@ import type {
   BulkUpdateServiceStatusInput,
   BulkUpdateServiceStatusResult,
   UpdateServiceStatusInput,
+  UpdateServiceFeaturedInput,
   CreateAdminServiceInput,
   UpdateAdminServiceInput,
   AdminServicePackage,
@@ -173,13 +174,14 @@ export const adminApi = baseApi.injectEndpoints({
       GetAdminServicesParams | void
     >({
       query: (params) => {
-        const queryParams: Record<string, string | number> = {
+        const queryParams: Record<string, string | number | boolean> = {
           type: "TOUR",
         };
         if (params?.page !== undefined) queryParams.page = params.page;
         if (params?.limit !== undefined) queryParams.limit = params.limit;
         if (params?.type !== undefined) queryParams.type = params.type;
         if (params?.status) queryParams.status = params.status;
+        if (params?.isFeatured !== undefined) queryParams.isFeatured = params.isFeatured;
         if (params?.search && params.search.trim()) queryParams.search = params.search.trim();
         if (params?.q && params.q.trim()) queryParams.q = params.q.trim();
         if (params?.sortBy) queryParams.sortBy = params.sortBy;
@@ -253,6 +255,23 @@ export const adminApi = baseApi.injectEndpoints({
         url: `/admin/services/${serviceId}/status`,
         method: "PATCH",
         body: { status },
+      }),
+      invalidatesTags: (_result, _error, { serviceId }) => [
+        { type: "AdminService", id: serviceId },
+        { type: "AdminService", id: "LIST" },
+        { type: "Tour", id: serviceId },
+        { type: "Tour", id: "LIST" },
+      ],
+    }),
+
+    updateAdminServiceFeatured: builder.mutation<
+      AdminApiResponse<AdminServiceRecord>,
+      UpdateServiceFeaturedInput
+    >({
+      query: ({ serviceId, isFeatured }) => ({
+        url: `/admin/services/${serviceId}/featured`,
+        method: "PATCH",
+        body: { isFeatured },
       }),
       invalidatesTags: (_result, _error, { serviceId }) => [
         { type: "AdminService", id: serviceId },
@@ -2209,6 +2228,7 @@ export const {
   useCreateAdminServiceMutation,
   useUpdateAdminServiceMutation,
   useUpdateAdminServiceStatusMutation,
+  useUpdateAdminServiceFeaturedMutation,
   useBulkUpdateAdminServiceStatusMutation,
   useDeleteAdminServiceMutation,
   useGetAdminServicePricingQuery,

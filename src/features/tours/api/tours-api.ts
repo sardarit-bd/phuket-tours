@@ -82,6 +82,10 @@ export const toursApi = baseApi.injectEndpoints({
             backendParams.sortBy = params.sortBy;
           }
 
+          if (params?.isFeatured !== undefined) {
+            backendParams.isFeatured = params.isFeatured;
+          }
+
           // Execute the HTTP request
           const response = await baseQuery({
             url: "/services",
@@ -440,7 +444,7 @@ export function mapServiceToTour(
     languages: metadata.languages as string[] | undefined,
     badge,
     badgeVariant,
-    isFeatured: metadata.isFeatured as boolean | undefined,
+    isFeatured: record.isFeatured ?? (metadata.isFeatured as boolean | undefined),
     providerName: record.providerName || undefined,
     price,
     pricingTiers,
