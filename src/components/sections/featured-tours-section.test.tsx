@@ -1,78 +1,79 @@
 import * as React from "react";
-import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { FeaturedToursSection } from "./featured-tours-section";
 
+const mockUseGetToursQuery = vi.fn();
+
+vi.mock("@/features/tours/api/tours-api", () => ({
+  useGetToursQuery: (...args: unknown[]) => mockUseGetToursQuery(...args),
+}));
+
 describe("FeaturedToursSection component", () => {
-  it("renders the eyebrow, heading, and description", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("queries only featured tours and renders live cards linking to /tours/[id]", () => {
+    mockUseGetToursQuery.mockReturnValue({
+      isLoading: false,
+      data: {
+        data: [
+          {
+            id: "tour-1",
+            title: "Phi Phi Island Speedboat Tour",
+            categoryName: "Island Hopping",
+            duration: "Full Day",
+            images: ["/images/phi-phi.jpg"],
+            featuredImage: "/images/phi-phi.jpg",
+            price: { amount: 2500, currency: "THB" },
+            isFeatured: true,
+          },
+          {
+            id: "tour-2",
+            title: "Similan Islands Snorkelling",
+            categoryName: "Snorkelling",
+            duration: "Full Day",
+            images: ["/images/similan.jpg"],
+            featuredImage: "/images/similan.jpg",
+            price: { amount: 3200, currency: "THB" },
+            isFeatured: true,
+          },
+        ],
+      },
+    });
+
     render(<FeaturedToursSection />);
 
+    expect(mockUseGetToursQuery).toHaveBeenCalledWith({
+      isFeatured: true,
+      limit: 50,
+    });
     expect(screen.getByText(/featured tours/i)).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: /explore our phuket tours/i, level: 2 })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/find your next phuket experience\. browse available tours/i)
-    ).toBeInTheDocument();
-  });
+    expect(screen.getByText("Phi Phi Island Speedboat Tour")).toBeInTheDocument();
+    expect(screen.getByText("Similan Islands Snorkelling")).toBeInTheDocument();
 
-  it("renders the See All Tours CTA linking to /tours", () => {
-    render(<FeaturedToursSection />);
-
-    const cta = screen.getByRole("link", { name: /see all tours/i });
-    expect(cta).toBeInTheDocument();
-    expect(cta).toHaveAttribute("href", "/tours");
-  });
-
-  it("renders all three featured tour cards with categories, titles, and metadata", () => {
-    render(<FeaturedToursSection />);
-
-    // Categories
-    expect(screen.getByText("ISLAND TOUR")).toBeInTheDocument();
-    expect(screen.getByText("ISLAND TOUR · SNORKELLING")).toBeInTheDocument();
-    expect(screen.getByText("ISLAND TOUR · MULTI-DAY")).toBeInTheDocument();
-
-    // Titles
-    expect(
-      screen.getByRole("heading", { name: "Khai Islands Tour Premium", level: 3 })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", {
-        name: "Similan Islands One Day Tour Snorkelling Package",
-        level: 3,
-      })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", {
-        name: "Similan Islands 2 Days 1 Night Tent Snorkelling Package",
-        level: 3,
-      })
-    ).toBeInTheDocument();
-
-    // Duration & price rows
-    const durationPriceLabels = screen.getAllByText(/duration & price/i);
-    expect(durationPriceLabels).toHaveLength(3);
-
-    const availableOptions = screen.getAllByText(/see available options/i);
-    expect(availableOptions).toHaveLength(3);
-  });
-
-  it("renders View Tour links for all three cards", () => {
-    render(<FeaturedToursSection />);
-
-    const viewTourLinks = screen.getAllByRole("link", { name: /view tour/i });
-    expect(viewTourLinks).toHaveLength(3);
-    viewTourLinks.forEach((link) => {
-      expect(link.getAttribute("href")).toContain("/tours");
+    const link1 = screen.getByRole("link", {
+      name: /view tour details for phi phi island speedboat tour/i,
     });
+    expect(link1).toHaveAttribute("href", "/tours/tour-1");
+
+    const link2 = screen.getByRole("link", {
+      name: /view tour details for similan islands snorkelling/i,
+    });
+    expect(link2).toHaveAttribute("href", "/tours/tour-2");
   });
 
-  it("applies the reference shadow box-shadow: 0px 16px 45px 0px rgba(20, 52, 55, 0.08) to all tour cards", () => {
-    const { container } = render(<FeaturedToursSection />);
-    const cards = container.querySelectorAll("article");
-    expect(cards).toHaveLength(3);
-    cards.forEach((card) => {
-      expect(card).toHaveClass("shadow-[0px_16px_45px_0px_rgba(20,52,55,0.08)]");
+  it("renders empty state when no featured tours exist", () => {
+    mockUseGetToursQuery.mockReturnValue({
+      isLoading: false,
+      data: { data: [] },
     });
+
+    render(<FeaturedToursSection />);
+
+    expect(
+      screen.getByText(/no featured tours are currently highlighted/i)
+    ).toBeInTheDocument();
   });
 });

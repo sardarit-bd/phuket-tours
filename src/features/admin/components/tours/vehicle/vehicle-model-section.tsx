@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useIsAdminRole } from "@/features/auth/hooks/use-is-admin";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,6 +51,7 @@ export function VehicleModelSection({
   onChange,
   currency,
 }: VehicleModelSectionProps) {
+  const isAdmin = useIsAdminRole();
   const unitLabel = editorType === "ATV" ? "ATV" : "Buggy";
 
   const handleAddModel = () => {
@@ -241,18 +243,20 @@ export function VehicleModelSection({
                   className="w-full"
                 />
               </div>
-              <div className="min-w-0">
-                <label className="text-[11px] font-semibold text-[#18282A] block mb-1">
-                  Net Cost ({currency})
-                </label>
-                <Input
-                  type="number"
-                  min={0}
-                  value={item.netPrice}
-                  onChange={(e) => handleUpdate(item.id, { netPrice: Math.max(0, Number(e.target.value) || 0) })}
-                  className="w-full"
-                />
-              </div>
+              {isAdmin && (
+                <div className="min-w-0">
+                  <label className="text-[11px] font-semibold text-[#18282A] block mb-1">
+                    Net Cost ({currency})
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={item.netPrice}
+                    onChange={(e) => handleUpdate(item.id, { netPrice: Math.max(0, Number(e.target.value) || 0) })}
+                    className="w-full"
+                  />
+                </div>
+              )}
 
               {item.pricingMode !== "PER_VEHICLE" && (
                 <>

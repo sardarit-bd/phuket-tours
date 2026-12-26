@@ -43,9 +43,11 @@ export interface AdminServiceAvailabilitySummary {
 export interface AdminServiceRecord {
   id: string;
   name: string;
+  slug?: string | null;
   description: string | null;
   type: AdminServiceType;
   status: AdminServiceStatus;
+  isFeatured?: boolean;
   pricingType?: PricingModelType;
   providerName: string | null;
   providerId: string | null;
@@ -74,6 +76,7 @@ export interface GetAdminServicesParams {
   limit?: number;
   type?: AdminServiceType;
   status?: AdminServiceStatus;
+  isFeatured?: boolean;
   search?: string;
   q?: string;
   sortBy?: AdminServiceSortField;
@@ -96,6 +99,11 @@ export interface BulkUpdateServiceStatusResult {
 export interface UpdateServiceStatusInput {
   serviceId: string;
   status: AdminServiceStatus;
+}
+
+export interface UpdateServiceFeaturedInput {
+  serviceId: string;
+  isFeatured: boolean;
 }
 
 export interface AdminServicePricingRecord {

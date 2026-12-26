@@ -82,6 +82,10 @@ export const toursApi = baseApi.injectEndpoints({
             backendParams.sortBy = params.sortBy;
           }
 
+          if (params?.isFeatured !== undefined) {
+            backendParams.isFeatured = params.isFeatured;
+          }
+
           // Execute the HTTP request
           const response = await baseQuery({
             url: "/services",
@@ -406,13 +410,11 @@ export function mapServiceToTour(
     | "new"
     | undefined;
 
-  // Build a slug from the name (or use metadata.slug if provided)
+  // Prefer persisted backend slug; leave empty if not yet assigned so links fall back safely to UUID
   const slug =
-    (metadata.slug as string) ||
-    record.name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
+    (typeof record.slug === "string" && record.slug.trim()) ||
+    (typeof metadata.slug === "string" && metadata.slug.trim()) ||
+    "";
 
   return {
     id: record.id,
@@ -440,7 +442,7 @@ export function mapServiceToTour(
     languages: metadata.languages as string[] | undefined,
     badge,
     badgeVariant,
-    isFeatured: metadata.isFeatured as boolean | undefined,
+    isFeatured: record.isFeatured ?? (metadata.isFeatured as boolean | undefined),
     providerName: record.providerName || undefined,
     price,
     pricingTiers,

@@ -2,7 +2,7 @@ import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { Provider } from "react-redux";
-import TourDetailsPage from "./page";
+import TourDetailsPage from "./tour-details-client";
 import type { Tour } from "@/features/tours/types/tour";
 import { makeStore, type AppStore } from "@/store";
 

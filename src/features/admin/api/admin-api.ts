@@ -22,6 +22,7 @@ import type {
   BulkUpdateServiceStatusInput,
   BulkUpdateServiceStatusResult,
   UpdateServiceStatusInput,
+  UpdateServiceFeaturedInput,
   CreateAdminServiceInput,
   UpdateAdminServiceInput,
   AdminServicePackage,
@@ -173,13 +174,14 @@ export const adminApi = baseApi.injectEndpoints({
       GetAdminServicesParams | void
     >({
       query: (params) => {
-        const queryParams: Record<string, string | number> = {
+        const queryParams: Record<string, string | number | boolean> = {
           type: "TOUR",
         };
         if (params?.page !== undefined) queryParams.page = params.page;
         if (params?.limit !== undefined) queryParams.limit = params.limit;
         if (params?.type !== undefined) queryParams.type = params.type;
         if (params?.status) queryParams.status = params.status;
+        if (params?.isFeatured !== undefined) queryParams.isFeatured = params.isFeatured;
         if (params?.search && params.search.trim()) queryParams.search = params.search.trim();
         if (params?.q && params.q.trim()) queryParams.q = params.q.trim();
         if (params?.sortBy) queryParams.sortBy = params.sortBy;
@@ -253,6 +255,23 @@ export const adminApi = baseApi.injectEndpoints({
         url: `/admin/services/${serviceId}/status`,
         method: "PATCH",
         body: { status },
+      }),
+      invalidatesTags: (_result, _error, { serviceId }) => [
+        { type: "AdminService", id: serviceId },
+        { type: "AdminService", id: "LIST" },
+        { type: "Tour", id: serviceId },
+        { type: "Tour", id: "LIST" },
+      ],
+    }),
+
+    updateAdminServiceFeatured: builder.mutation<
+      AdminApiResponse<AdminServiceRecord>,
+      UpdateServiceFeaturedInput
+    >({
+      query: ({ serviceId, isFeatured }) => ({
+        url: `/admin/services/${serviceId}/featured`,
+        method: "PATCH",
+        body: { isFeatured },
       }),
       invalidatesTags: (_result, _error, { serviceId }) => [
         { type: "AdminService", id: serviceId },
@@ -1974,6 +1993,20 @@ export const adminApi = baseApi.injectEndpoints({
           usageCount?: number;
           createdAt: string;
           updatedAt: string;
+          showOnHomepage?: boolean;
+          homepageOrder?: number;
+          homepageTitle?: string;
+          homepageDescription?: string;
+          homepageImage?: string;
+          destinationId?: string | null;
+          destination?: {
+            id: string;
+            name: string;
+            slug: string;
+            isPublished: boolean;
+            heroImage?: string;
+            description?: string;
+          } | null;
         }>;
       },
       void
@@ -2039,7 +2072,87 @@ export const adminApi = baseApi.injectEndpoints({
         url: `/admin/tour-categories/${categoryId}`,
         method: "DELETE",
       }),
-      invalidatesTags: ["Category", "Tour", "AdminService"],
+      invalidatesTags: ["Category", "HomepageCategory", "Tour", "AdminService"],
+    }),
+    updateAdminCategoryHomepage: builder.mutation<
+      {
+        success: boolean;
+        data: {
+          id: string;
+          slug: string;
+          name: string;
+          showOnHomepage?: boolean;
+          homepageTitle?: string;
+          homepageDescription?: string;
+          homepageImage?: string;
+          destinationId?: string | null;
+          destination?: {
+            id: string;
+            name: string;
+            slug: string;
+            isPublished: boolean;
+            heroImage?: string;
+            description?: string;
+          } | null;
+          createdAt: string;
+          updatedAt: string;
+        };
+      },
+      {
+        categoryId: string;
+        body: {
+          showOnHomepage?: boolean;
+          homepageTitle?: string;
+          homepageDescription?: string;
+          homepageImage?: string;
+          destinationId?: string | null;
+        };
+      }
+    >({
+      query: ({ categoryId, body }) => ({
+        url: `/admin/tour-categories/${categoryId}/homepage`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["Category", "HomepageCategory"],
+    }),
+    reorderAdminHomepageCategories: builder.mutation<
+      { success: boolean; data: unknown[] },
+      { categoryIds: string[] }
+    >({
+      query: (body) => ({
+        url: "/admin/tour-categories/homepage-order",
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["Category", "HomepageCategory"],
+    }),
+    getAdminHomepageExperienceSection: builder.query<
+      {
+        success: boolean;
+        data: { eyebrow: string; heading: string; description: string };
+      },
+      void
+    >({
+      query: () => ({
+        url: "/admin/homepage-experience-section",
+        method: "GET",
+      }),
+      providesTags: ["HomepageCategory"],
+    }),
+    updateAdminHomepageExperienceSection: builder.mutation<
+      {
+        success: boolean;
+        data: { eyebrow: string; heading: string; description: string };
+      },
+      { eyebrow?: string; heading?: string; description?: string }
+    >({
+      query: (body) => ({
+        url: "/admin/homepage-experience-section",
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["HomepageCategory"],
     }),
     getAdminMinimalTours: builder.query<
       {
@@ -2175,7 +2288,7 @@ export const adminApi = baseApi.injectEndpoints({
         method: "PATCH",
         body,
       }),
-      invalidatesTags: ["AdminService"],
+      invalidatesTags: ["AdminService", "HomepageCategory", "Category"],
     }),
     deleteAdminTourDestination: builder.mutation<
       {
@@ -2188,7 +2301,7 @@ export const adminApi = baseApi.injectEndpoints({
         url: `/admin/tour-destinations/${destinationId}`,
         method: "DELETE",
       }),
-      invalidatesTags: ["AdminService"],
+      invalidatesTags: ["AdminService", "HomepageCategory", "Category"],
     }),
   }),
 });
@@ -2209,6 +2322,7 @@ export const {
   useCreateAdminServiceMutation,
   useUpdateAdminServiceMutation,
   useUpdateAdminServiceStatusMutation,
+  useUpdateAdminServiceFeaturedMutation,
   useBulkUpdateAdminServiceStatusMutation,
   useDeleteAdminServiceMutation,
   useGetAdminServicePricingQuery,
@@ -2363,6 +2477,10 @@ export const {
   useCreateAdminTourCategoryMutation,
   useRenameAdminTourCategoryMutation,
   useDeleteAdminTourCategoryMutation,
+  useUpdateAdminCategoryHomepageMutation,
+  useReorderAdminHomepageCategoriesMutation,
+  useGetAdminHomepageExperienceSectionQuery,
+  useUpdateAdminHomepageExperienceSectionMutation,
   useGetAdminMinimalToursQuery,
   useLazyGetAdminMinimalToursQuery,
   useGetAdminTourDestinationsQuery,

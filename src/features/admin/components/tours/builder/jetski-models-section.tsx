@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useIsAdminRole } from "@/features/auth/hooks/use-is-admin";
 import { Plus, Trash2, ArrowUp, ArrowDown, Lock, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,6 +40,7 @@ export function JetskiModelsSection({
   onChangeInsuranceConfig,
   onChange,
 }: JetskiModelsSectionProps) {
+  const isAdmin = useIsAdminRole();
   const isAtv = packageType === "ATV";
   const isBuggy = packageType === "BUGGY";
   const isTourPackage = packageType === "TOUR_PACKAGE";
@@ -398,8 +400,8 @@ export function JetskiModelsSection({
                   />
                 </div>
 
-                {/* Internal Cost */}
-                {!isTourPackage && (
+                {/* Internal Cost — ADMIN only */}
+                {isAdmin && !isTourPackage && (
                   <div className="space-y-1.5 min-w-0">
                     <label className="flex items-center gap-1 text-xs font-semibold text-[#74818A]">
                       <Lock className="h-3 w-3 text-[#176779] shrink-0" />

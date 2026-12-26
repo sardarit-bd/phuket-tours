@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useIsAdminRole } from "@/features/auth/hooks/use-is-admin";
 import { Input } from "@/components/ui/input";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { deriveJetskiDisplayPrice } from "@/lib/pricing";
@@ -62,6 +63,7 @@ export function PricingSection({
   onChangeAquaThrillConfig,
   onChangeTourPackagePricing,
 }: PricingSectionProps) {
+  const isAdmin = useIsAdminRole();
   const isAtv = packageType === "ATV";
   const isBuggy = packageType === "BUGGY";
   const isSirey = packageType === "SIREY_ELEPHANTS";
@@ -124,24 +126,26 @@ export function PricingSection({
               onChange={(e) => updateTp({ childPrice: Math.max(0, Number(e.target.value) || 0) })}
             />
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-[#18282A] mb-1">
-              Net Cost ({currency}){" "}
-              <span className="text-[10px] font-medium text-amber-600">(Admin Internal)</span>
-            </label>
-            <Input
-              type="number"
-              min={0}
-              placeholder="Optional operator net cost"
-              data-testid="input-tour-package-net-price"
-              value={pricing.netPrice ?? ""}
-              onChange={(e) =>
-                onChangePricing({
-                  netPrice: e.target.value === "" ? null : Math.max(0, Number(e.target.value) || 0),
-                })
-              }
-            />
-          </div>
+          {isAdmin && (
+            <div>
+              <label className="block text-xs font-semibold text-[#18282A] mb-1">
+                Net Cost ({currency}){" "}
+                <span className="text-[10px] font-medium text-amber-600">(Admin Internal)</span>
+              </label>
+              <Input
+                type="number"
+                min={0}
+                placeholder="Optional operator net cost"
+                data-testid="input-tour-package-net-price"
+                value={pricing.netPrice ?? ""}
+                onChange={(e) =>
+                  onChangePricing({
+                    netPrice: e.target.value === "" ? null : Math.max(0, Number(e.target.value) || 0),
+                  })
+                }
+              />
+            </div>
+          )}
           <div>
             <label className="block text-xs font-semibold text-[#18282A] mb-1">
               Discounted Adult Price ({currency}, optional)

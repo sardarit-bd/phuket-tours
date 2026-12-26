@@ -224,6 +224,9 @@ export const baseApi = createApi({
     "AdminAffiliatePayouts",
     "Notification",
     "NotificationPreference",
+    "HomepageCategory",
+    "Faq",
+    "Blog",
   ],
   endpoints: () => ({}),
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useIsAdminRole } from "@/features/auth/hooks/use-is-admin";
 import { Plus, Trash2, Ship, Clock, Users, DollarSign, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -76,6 +77,7 @@ export function AquaThrillBoatSection({
   onChange,
   currency,
 }: AquaThrillBoatSectionProps) {
+  const isAdmin = useIsAdminRole();
   const [modalOpen, setModalOpen] = React.useState(false);
   const [editingId, setEditingId] = React.useState<string | null>(null);
 
@@ -426,21 +428,23 @@ export function AquaThrillBoatSection({
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-[#18282A] mb-1">
-                Net Cost Price (THB)
-              </label>
-              <Input
-                type="number"
-                min={0}
-                step={50}
-                value={formData.netPrice}
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, netPrice: Number(e.target.value) }))
-                }
-                className="h-9 text-xs"
-              />
-            </div>
+            {isAdmin && (
+              <div>
+                <label className="block text-xs font-semibold text-[#18282A] mb-1">
+                  Net Cost Price (THB)
+                </label>
+                <Input
+                  type="number"
+                  min={0}
+                  step={50}
+                  value={formData.netPrice}
+                  onChange={(e) =>
+                    setFormData((prev) => ({ ...prev, netPrice: Number(e.target.value) }))
+                  }
+                  className="h-9 text-xs"
+                />
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-2 pt-2">
