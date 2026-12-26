@@ -7,6 +7,7 @@ import { ArrowRight, Compass } from "lucide-react";
 import { Container } from "@/components/layout/container";
 import { Button } from "@/components/ui/button";
 import { useGetToursQuery } from "@/features/tours/api/tours-api";
+import { getTourHref } from "@/lib/tour-url";
 import type { Tour } from "@/features/tours/types/tour";
 
 function formatFeaturedDurationPrice(tour: Tour): string {
@@ -133,7 +134,7 @@ function TourCard({
 }) {
   const [imgError, setImgError] = React.useState(false);
   const imageSrc = tour.featuredImage || tour.images?.[0] || "";
-  const href = `/tours/${tour.id}`;
+  const href = getTourHref(tour);
   const categoryLabel = tour.categoryName || tour.tourType || "Tour";
 
   return (

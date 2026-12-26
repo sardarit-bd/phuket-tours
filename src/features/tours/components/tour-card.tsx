@@ -53,8 +53,8 @@ export const TourCard = React.memo(function TourCard({
   };
 
   const tourHref = destinationContext?.slug
-    ? `/tours/${tour.id}?fromDestination=${encodeURIComponent(destinationContext.slug)}&destinationName=${encodeURIComponent(destinationContext.name)}`
-    : `/tours/${tour.id}`;
+    ? `/tours/${tour.slug || tour.id}?fromDestination=${encodeURIComponent(destinationContext.slug)}&destinationName=${encodeURIComponent(destinationContext.name)}`
+    : `/tours/${tour.slug || tour.id}`;
 
   const formatCurrencyAmount = (amount: number, currencyOverride?: string): string => {
     const currency = currencyOverride || tour.price.currency;

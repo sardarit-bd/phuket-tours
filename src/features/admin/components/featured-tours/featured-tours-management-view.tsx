@@ -551,7 +551,7 @@ export function FeaturedToursManagementView() {
                   {previewTour.status === "PUBLISHED" && (
                     <Button asChild variant="outline" size="sm">
                       <Link
-                        href={`/tours/${previewTour.id}`}
+                        href={`/tours/${previewTour.slug || previewTour.id}`}
                         target="_blank"
                         rel="noopener noreferrer"
                       >

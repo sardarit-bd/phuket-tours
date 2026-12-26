@@ -1756,7 +1756,7 @@ function CheckoutContent() {
         {/* Breadcrumb / Back button */}
         <div className="mb-6">
           <Link
-            href={`/tours/${tour.id}`}
+            href={`/tours/${tour.slug || tour.id}`}
             className="inline-flex items-center gap-1.5 text-xs font-medium text-[#74818A] hover:text-[#176779] transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" />

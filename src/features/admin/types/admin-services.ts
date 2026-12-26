@@ -43,6 +43,7 @@ export interface AdminServiceAvailabilitySummary {
 export interface AdminServiceRecord {
   id: string;
   name: string;
+  slug?: string | null;
   description: string | null;
   type: AdminServiceType;
   status: AdminServiceStatus;
