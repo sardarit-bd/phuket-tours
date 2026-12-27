@@ -8,6 +8,7 @@ import {
   useSendGuestBookingMessageMutation,
 } from "../api/messages-api";
 import { usePageVisibility } from "../hooks/use-page-visibility";
+import { useMessageSocket } from "../hooks/use-message-socket";
 import { ACTIVE_CONVERSATION_POLLING_INTERVAL_MS } from "./admin-staff-messages-inbox";
 import {
   ConversationHeader,
@@ -26,6 +27,14 @@ export function GuestBookingMessages({ token }: GuestBookingMessagesProps) {
   const [sendError, setSendError] = React.useState<string | null>(null);
   const lastMarkedRef = React.useRef<string | null>(null);
 
+  const { isConnected: isSocketConnected } = useMessageSocket({
+    enabled: Boolean(token),
+    mode: "guest",
+    guestToken: token,
+  });
+
+  const shouldFallbackPoll = isTabVisible && !isSocketConnected;
+
   const {
     data: response,
     isLoading,
@@ -36,7 +45,7 @@ export function GuestBookingMessages({ token }: GuestBookingMessagesProps) {
     { token, page: 1, limit: 100 },
     {
       skip: !token,
-      pollingInterval: isTabVisible ? ACTIVE_CONVERSATION_POLLING_INTERVAL_MS : 0,
+      pollingInterval: shouldFallbackPoll ? ACTIVE_CONVERSATION_POLLING_INTERVAL_MS : 0,
       skipPollingIfUnfocused: true,
     },
   );

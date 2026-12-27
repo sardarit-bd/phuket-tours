@@ -20,6 +20,7 @@ import {
   useSendBookingMessageMutation,
 } from "../api/messages-api";
 import { usePageVisibility } from "../hooks/use-page-visibility";
+import { useMessageSocket } from "../hooks/use-message-socket";
 import {
   ConversationHeader,
   ConversationList,
@@ -52,6 +53,14 @@ export function AdminStaffMessagesInbox() {
 
   const lastMarkedRef = React.useRef<string | null>(null);
 
+  const { isConnected: isSocketConnected } = useMessageSocket({
+    enabled: hasAccess,
+    mode: "user",
+    activeBookingId: selectedBookingId,
+  });
+
+  const shouldFallbackPoll = isTabVisible && !isSocketConnected;
+
   React.useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchInput.trim());
@@ -79,14 +88,14 @@ export function AdminStaffMessagesInbox() {
     },
     {
       skip: !hasAccess,
-      pollingInterval: isTabVisible ? INBOX_POLLING_INTERVAL_MS : 0,
+      pollingInterval: shouldFallbackPoll ? INBOX_POLLING_INTERVAL_MS : 0,
       skipPollingIfUnfocused: true,
     },
   );
 
   const { data: unreadCountRes } = useGetUnreadMessageCountQuery(undefined, {
     skip: !hasAccess,
-    pollingInterval: isTabVisible ? UNREAD_COUNT_POLLING_INTERVAL_MS : 0,
+    pollingInterval: shouldFallbackPoll ? UNREAD_COUNT_POLLING_INTERVAL_MS : 0,
     skipPollingIfUnfocused: true,
   });
 
@@ -99,7 +108,7 @@ export function AdminStaffMessagesInbox() {
     { bookingId: selectedBookingId || "", page: 1, limit: 100 },
     {
       skip: !hasAccess || !selectedBookingId,
-      pollingInterval: isTabVisible ? ACTIVE_CONVERSATION_POLLING_INTERVAL_MS : 0,
+      pollingInterval: shouldFallbackPoll ? ACTIVE_CONVERSATION_POLLING_INTERVAL_MS : 0,
       skipPollingIfUnfocused: true,
     },
   );

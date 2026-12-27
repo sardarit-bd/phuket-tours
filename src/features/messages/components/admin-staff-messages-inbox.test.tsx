@@ -14,6 +14,10 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
+vi.mock("../hooks/use-message-socket", () => ({
+  useMessageSocket: vi.fn(() => ({ isConnected: false })),
+}));
+
 vi.mock("../api/messages-api", () => ({
   useGetConversationsQuery: vi.fn(),
   useGetUnreadMessageCountQuery: vi.fn(),

@@ -5,6 +5,10 @@ import { GuestBookingMessages } from "./guest-booking-messages";
 import { ACTIVE_CONVERSATION_POLLING_INTERVAL_MS } from "./admin-staff-messages-inbox";
 import * as messagesApi from "../api/messages-api";
 
+vi.mock("../hooks/use-message-socket", () => ({
+  useMessageSocket: vi.fn(() => ({ isConnected: false })),
+}));
+
 vi.mock("../api/messages-api", () => ({
   useGetGuestBookingMessagesQuery: vi.fn(),
   useSendGuestBookingMessageMutation: vi.fn(),
