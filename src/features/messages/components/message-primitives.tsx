@@ -618,6 +618,7 @@ export interface MessageComposerProps {
   placeholder: string;
   ariaLabel: string;
   error: string | null;
+  errorTitle?: string | null;
 }
 
 export function MessageComposer({
@@ -630,6 +631,7 @@ export function MessageComposer({
   placeholder,
   ariaLabel,
   error,
+  errorTitle,
 }: MessageComposerProps) {
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -664,7 +666,15 @@ export function MessageComposer({
             aria-label={ariaLabel}
             className="w-full resize-none rounded-lg border border-[#E5EAED] bg-[#FAFCFD] px-3 py-2 text-sm text-[#18282A] placeholder:text-[#9AA5AC] transition-colors focus:border-[#176779] focus:bg-white focus:outline-none"
           />
-          {error && <p className="text-xs text-rose-600">{error}</p>}
+          {error && (
+            <div
+              role="alert"
+              className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
+            >
+              {errorTitle && <p className="font-semibold text-rose-800">{errorTitle}</p>}
+              <p>{error}</p>
+            </div>
+          )}
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] tabular-nums text-[#74818A]">
               {value.length} / {MAX_MESSAGE_LENGTH}

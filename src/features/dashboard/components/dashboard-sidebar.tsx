@@ -68,6 +68,28 @@ export function DashboardSidebar({
     });
   }, [config.items, isAdmin, permissions, hasPermission]);
 
+  const hasGroups = React.useMemo(
+    () => visibleItems.some((item) => Boolean(item.group)),
+    [visibleItems],
+  );
+
+  const groupedSections = React.useMemo(() => {
+    if (!hasGroups) {
+      return [{ label: "Menu", items: visibleItems }];
+    }
+    const sections: Array<{ label: string; items: typeof visibleItems }> = [];
+    for (const item of visibleItems) {
+      const label = item.group || "Menu";
+      const last = sections[sections.length - 1];
+      if (last && last.label === label) {
+        last.items.push(item);
+      } else {
+        sections.push({ label, items: [item] });
+      }
+    }
+    return sections;
+  }, [hasGroups, visibleItems]);
+
   const displayName =
     user?.name ||
     (isViewAdmin
@@ -146,21 +168,25 @@ export function DashboardSidebar({
         className="flex-1 flex flex-col overflow-y-auto px-3 py-4"
         aria-label="Dashboard Menu"
       >
-        <div className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-[1.5px] text-[#74818A]">
-          Menu
-        </div>
-        <ul className="space-y-1">
-          {visibleItems.map((item) => {
-            const hasChildren = Boolean(item.children && item.children.length > 0);
-            const isRouteActive = isNavItemActive(pathname, item);
-            const isSubmenuExplicitlyOpen = openSubmenus[item.href];
-            const isExpanded = isSubmenuExplicitlyOpen ?? isRouteActive;
-            const Icon = item.icon;
+        {groupedSections.map((section, sectionIdx) => (
+          <div key={section.label} className={sectionIdx === 0 ? "" : "mt-5"}>
+            <div className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-[1.4px] text-[#74818A]">
+              {section.label}
+            </div>
+            <ul className="space-y-1">
+              {section.items.map((item) => {
+                const hasChildren = Boolean(item.children && item.children.length > 0);
+                const isRouteActive = isNavItemActive(pathname, item);
+                const isChildActive = Boolean(
+                  item.children?.some((child) => isNavItemActive(pathname, child)),
+                );
+                const isSubmenuExplicitlyOpen = openSubmenus[item.href];
+                const isExpanded = isSubmenuExplicitlyOpen ?? (isRouteActive || isChildActive);
+                const Icon = item.icon;
 
-            if (hasChildren && item.children) {
-              const submenuId = `sidebar-submenu-${item.href.replace(/[\/]/g, "-")}`;
-              const isChildActive = item.children.some((child) => isNavItemActive(pathname, child));
-              const isRowActive = isRouteActive || isChildActive;
+                if (hasChildren && item.children) {
+                  const submenuId = `sidebar-submenu-${item.href.replace(/[\/]/g, "-")}`;
+                  const isRowActive = isRouteActive || isChildActive;
 
               return (
                 <li key={item.href} className="space-y-1">
@@ -290,7 +316,9 @@ export function DashboardSidebar({
               </li>
             );
           })}
-        </ul>
+            </ul>
+          </div>
+        ))}
 
         {config.role === "user" && (
           <div className="mt-auto pt-4">
