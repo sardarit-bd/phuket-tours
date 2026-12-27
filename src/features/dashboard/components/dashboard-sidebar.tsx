@@ -165,7 +165,10 @@ export function DashboardSidebar({
 
       {/* Navigation List */}
       <nav
-        className="flex-1 flex flex-col overflow-y-auto px-3 py-4"
+        className={cn(
+          "flex-1 flex flex-col overflow-y-auto px-3 py-4",
+          isViewAdmin && "admin-sidebar-scroll"
+        )}
         aria-label="Dashboard Menu"
       >
         {groupedSections.map((section, sectionIdx) => (
