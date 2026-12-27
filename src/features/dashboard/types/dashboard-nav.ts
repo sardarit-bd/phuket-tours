@@ -102,6 +102,11 @@ export const userNavConfig: DashboardNavConfig = {
       icon: CalendarCheck,
     },
     {
+      title: "Messages",
+      href: "/dashboard/messages",
+      icon: MessageCircle,
+    },
+    {
       title: "Payment History",
       href: "/dashboard/payments",
       icon: CreditCard,
@@ -176,6 +181,12 @@ export const adminNavConfig: DashboardNavConfig = {
           icon: CalendarCheck,
         },
       ],
+    },
+    {
+      title: "Messages",
+      href: "/dashboard/admin/messages",
+      icon: MessageCircle,
+      permission: "bookings.view",
     },
     {
       title: "Payments Management",
@@ -332,6 +343,12 @@ export const staffNavConfig: DashboardNavConfig = {
       title: "Operations Schedule",
       href: "/dashboard/staff/schedule",
       icon: CalendarCheck,
+      permission: "bookings.view",
+    },
+    {
+      title: "Messages",
+      href: "/dashboard/staff/messages",
+      icon: MessageCircle,
       permission: "bookings.view",
     },
     {
@@ -504,6 +521,7 @@ export const staffAdminRouteRules: StaffAdminRouteRule[] = [
   { href: "/dashboard/staff/bookings/all", permissions: ["bookings.view"] },
   { href: "/dashboard/staff/bookings", permissions: ["bookings.view"] },
   { href: "/dashboard/staff/schedule", permissions: ["bookings.view"] },
+  { href: "/dashboard/staff/messages", permissions: ["bookings.view"] },
   { href: "/dashboard/staff/payments", permissions: ["payments.view"] },
   {
     // Commissions is Admin-only and is not present in the Staff portal, so the

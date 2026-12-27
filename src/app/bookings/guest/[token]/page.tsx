@@ -33,6 +33,7 @@ import {
   useGetPublicGuestBookingQuery,
   useClaimGuestBookingMutation,
 } from "@/features/customer/api/customer-api";
+import { GuestBookingMessages } from "@/features/messages/components/guest-booking-messages";
 import { useAppSelector } from "@/store/hooks";
 import { selectCurrentUser, selectIsAuthenticated } from "@/features/auth/slices/auth-slice";
 
@@ -406,6 +407,9 @@ export default function GuestItineraryPage({ params }: PageProps) {
             </div>
           </div>
         </div>
+
+        {/* Phase 4: Guest Booking Messages */}
+        <GuestBookingMessages token={token} />
       </div>
     </div>
   );

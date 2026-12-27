@@ -297,14 +297,27 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
 
   return (
     <div className="space-y-6" data-testid="customer-booking-detail">
-      {/* Back navigation */}
-      <Link
-        href="/dashboard/bookings"
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#74818A] transition-colors hover:text-[#176779]"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        <span>Back to My Bookings</span>
-      </Link>
+      {/* Back navigation & Contact Support action */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          href="/dashboard/bookings"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#74818A] transition-colors hover:text-[#176779]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>Back to My Bookings</span>
+        </Link>
+
+        <Button
+          asChild
+          size="sm"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#176779] text-white hover:bg-[#125362]"
+        >
+          <Link href={`/dashboard/messages?bookingId=${encodeURIComponent(booking.id)}`}>
+            <MessageSquare className="h-3.5 w-3.5" />
+            <span>Contact Support</span>
+          </Link>
+        </Button>
+      </div>
 
       {/* Main Reservation Card */}
       <div className="overflow-hidden rounded-2xl border border-[#E5EAED] bg-white shadow-xs">

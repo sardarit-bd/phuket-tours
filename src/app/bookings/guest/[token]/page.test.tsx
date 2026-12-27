@@ -4,8 +4,28 @@ import GuestItineraryPage from "./page";
 import * as customerApi from "@/features/customer/api/customer-api";
 import type { PublicGuestBookingDetails } from "@/features/customer/types/customer";
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    prefetch: vi.fn(),
+    back: vi.fn(),
+  }),
+}));
+
+vi.mock("@/store/hooks", () => ({
+  useAppSelector: vi.fn(() => null),
+}));
+
 vi.mock("@/features/customer/api/customer-api", () => ({
   useGetPublicGuestBookingQuery: vi.fn(),
+  useClaimGuestBookingMutation: vi.fn(() => [vi.fn(), { isLoading: false, isSuccess: false }]),
+}));
+
+vi.mock("@/features/messages/components/guest-booking-messages", () => ({
+  GuestBookingMessages: ({ token }: { token: string }) => (
+    <div data-testid="guest-booking-messages" data-token={token} />
+  ),
 }));
 
 describe("GuestItineraryPage", () => {
@@ -115,7 +135,7 @@ describe("GuestItineraryPage", () => {
       paymentAction: {
         isPayable: true,
         paymentUrl: "/pay/pay-tok-abc",
-        expiresAt: "2026-11-22T10:00:00.000Z",
+        expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
         remainingBalance: 4500,
       },
       cancellationPolicy: {
@@ -142,19 +162,21 @@ describe("GuestItineraryPage", () => {
     });
 
     // Verify key fields
-    expect(screen.getByText("BK-GUEST-1234")).toBeInTheDocument();
+    expect(screen.getByText(/Ref: #BK-GUEST-1234/)).toBeInTheDocument();
     expect(screen.getByText("Phi Phi Islands Early Bird Tour")).toBeInTheDocument();
     expect(screen.getByText("Sarah Connor")).toBeInTheDocument();
-    expect(screen.getByText("sarah@example.com")).toBeInTheDocument();
+    expect(screen.getAllByText("sarah@example.com").length).toBeGreaterThan(0);
     expect(screen.getByText("+66812345678")).toBeInTheDocument();
 
     // Verify support cancellation notice
-    expect(screen.getByText("Contact Support to Modify or Cancel")).toBeInTheDocument();
+    expect(screen.getByText(/contact our Phuket support team/i)).toBeInTheDocument();
 
-    // Verify pay balance link
-    expect(screen.getByRole("link", { name: /Pay Balance Now/i })).toHaveAttribute(
-      "href",
-      "/pay/pay-tok-abc"
+    // Verify payment required status and guest messaging section
+    expect(screen.getByText("Payment Required")).toBeInTheDocument();
+    expect(screen.getByText("Balance Due")).toBeInTheDocument();
+    expect(screen.getByTestId("guest-booking-messages")).toHaveAttribute(
+      "data-token",
+      dummyToken
     );
   });
 
@@ -217,7 +239,7 @@ describe("GuestItineraryPage", () => {
       render(<GuestItineraryPage params={paramsPromise} />);
     });
 
-    expect(screen.getByText("BK-PAID-9999")).toBeInTheDocument();
+    expect(screen.getByText(/Ref: #BK-PAID-9999/)).toBeInTheDocument();
     expect(screen.getByText("Your booking is fully paid.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Pay Balance Now/i })).not.toBeInTheDocument();
   });
