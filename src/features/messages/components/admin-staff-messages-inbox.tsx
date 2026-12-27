@@ -90,6 +90,7 @@ export function AdminStaffMessagesInbox() {
       skip: !hasAccess,
       pollingInterval: shouldFallbackPoll ? INBOX_POLLING_INTERVAL_MS : 0,
       skipPollingIfUnfocused: true,
+      refetchOnMountOrArgChange: true,
     },
   );
 
@@ -110,6 +111,7 @@ export function AdminStaffMessagesInbox() {
       skip: !hasAccess || !selectedBookingId,
       pollingInterval: shouldFallbackPoll ? ACTIVE_CONVERSATION_POLLING_INTERVAL_MS : 0,
       skipPollingIfUnfocused: true,
+      refetchOnMountOrArgChange: true,
     },
   );
 

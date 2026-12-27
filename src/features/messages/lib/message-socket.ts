@@ -67,7 +67,9 @@ export function createMessageSocket(options: {
   return io(url, {
     path: "/socket.io",
     withCredentials: true,
-    transports: ["websocket", "polling"],
+    // Start with HTTP long-polling (works through any HTTPS reverse proxy)
+    // and upgrade to WebSocket automatically when the proxy supports upgrades.
+    transports: ["polling", "websocket"],
     reconnection: true,
     reconnectionAttempts: Infinity,
     reconnectionDelay: 1000,
