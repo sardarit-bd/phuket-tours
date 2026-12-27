@@ -185,8 +185,8 @@ describe("CustomerMessagesInbox", () => {
       expect(mockMarkRead).toHaveBeenCalledWith({ bookingId: "booking-own-1" });
     });
 
-    expect(screen.getByText("Admin")).toBeInTheDocument();
-    expect(screen.getByText("Customer")).toBeInTheDocument();
+    expect(screen.queryByText("Admin")).not.toBeInTheDocument();
+    expect(screen.queryByText("Customer")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Close Conversation/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Reopen Conversation/i })).not.toBeInTheDocument();
 
@@ -264,5 +264,95 @@ describe("CustomerMessagesInbox", () => {
       expect.any(Object),
       expect.objectContaining({ pollingInterval: 0 }),
     );
+  });
+
+  it("displays empty inbox state with View My Bookings CTA when no conversations exist", () => {
+    vi.mocked(messagesApi.useGetConversationsQuery).mockReturnValue({
+      data: {
+        success: true,
+        message: "OK",
+        data: {
+          conversations: [],
+          pagination: { page: 1, limit: 50, total: 0, totalPages: 0 },
+        },
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as any);
+
+    render(<CustomerMessagesInbox />);
+
+    expect(screen.getByText("No conversations yet")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /View My Bookings/i })).toHaveAttribute(
+      "href",
+      "/dashboard/bookings",
+    );
+  });
+
+  it("shows Start a Conversation state when a booking has 0 messages and sends the first message lazily", async () => {
+    const sendTrigger = vi.fn().mockReturnValue({ unwrap: mockSendUnwrap });
+    vi.mocked(messagesApi.useSendBookingMessageMutation).mockReturnValue([
+      sendTrigger,
+      { isLoading: false },
+    ] as any);
+    vi.mocked(messagesApi.useGetBookingMessagesQuery).mockReturnValue({
+      data: {
+        ...sampleMessagesResponse,
+        data: {
+          ...sampleMessagesResponse.data,
+          messages: [],
+          pagination: { page: 1, limit: 100, total: 0, totalPages: 0 },
+        },
+      },
+      isLoading: false,
+      isError: false,
+      error: undefined,
+      refetch: vi.fn(),
+    } as any);
+
+    render(<CustomerMessagesInbox />);
+    fireEvent.click(screen.getByText("DTP1010"));
+
+    expect(screen.getByText("Start a Conversation")).toBeInTheDocument();
+    expect(sendTrigger).not.toHaveBeenCalled();
+
+    const textarea = screen.getByLabelText("Message body");
+    fireEvent.change(textarea, { target: { value: "Hello, I have a question about pickup." } });
+    fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
+
+    await waitFor(() => {
+      expect(sendTrigger).toHaveBeenCalledWith({
+        bookingId: "booking-own-1",
+        body: "Hello, I have a question about pickup.",
+      });
+    });
+  });
+
+  it("supports Enter to send and Shift+Enter for newline in MessageComposer", async () => {
+    const sendTrigger = vi.fn().mockReturnValue({ unwrap: mockSendUnwrap });
+    vi.mocked(messagesApi.useSendBookingMessageMutation).mockReturnValue([
+      sendTrigger,
+      { isLoading: false },
+    ] as any);
+
+    render(<CustomerMessagesInbox />);
+    fireEvent.click(screen.getByText("DTP1010"));
+
+    const textarea = screen.getByLabelText("Message body");
+    fireEvent.change(textarea, { target: { value: "Line 1" } });
+
+    // Shift+Enter should NOT submit
+    fireEvent.keyDown(textarea, { key: "Enter", shiftKey: true });
+    expect(sendTrigger).not.toHaveBeenCalled();
+
+    // Plain Enter should submit
+    fireEvent.keyDown(textarea, { key: "Enter", shiftKey: false });
+    await waitFor(() => {
+      expect(sendTrigger).toHaveBeenCalledWith({
+        bookingId: "booking-own-1",
+        body: "Line 1",
+      });
+    });
   });
 });

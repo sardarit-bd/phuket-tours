@@ -5,6 +5,7 @@ export interface BookingMessageItem {
   bookingId: string;
   senderRole: MessageSenderRole;
   senderName: string;
+  senderAvatarUrl?: string | null;
   body: string;
   isReadByAdmin: boolean;
   isReadByCustomer: boolean;
@@ -16,6 +17,7 @@ export interface ConversationLastMessage {
   id: string;
   senderRole: MessageSenderRole;
   senderName: string;
+  senderAvatarUrl?: string | null;
   body: string;
   createdAt: string;
 }
@@ -26,6 +28,7 @@ export interface ConversationSummary {
   serviceName: string;
   bookingStatus: string;
   customerName: string;
+  customerAvatarUrl?: string | null;
   isGuest: boolean;
   isClosed: boolean;
   unreadCount: number;
@@ -38,6 +41,7 @@ export interface ConversationBookingInfo {
   serviceName: string;
   status: string;
   customerName: string;
+  customerAvatarUrl?: string | null;
   isGuest: boolean;
   isClosed: boolean;
 }

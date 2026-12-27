@@ -101,8 +101,8 @@ describe("GuestBookingMessages", () => {
 
     expect(screen.getByText("Hello, can we confirm hotel pickup?")).toBeInTheDocument();
     expect(screen.getByText("Yes, pickup is at 7:45 AM from the lobby.")).toBeInTheDocument();
-    expect(screen.getByText("Guest")).toBeInTheDocument();
-    expect(screen.getByText("Staff")).toBeInTheDocument();
+    expect(screen.queryByText("Guest")).not.toBeInTheDocument();
+    expect(screen.queryByText("Staff")).not.toBeInTheDocument();
 
     const textarea = screen.getByLabelText("Guest message body");
     fireEvent.change(textarea, { target: { value: "Great, thank you!" } });

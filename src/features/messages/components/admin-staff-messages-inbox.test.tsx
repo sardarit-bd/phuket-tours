@@ -266,8 +266,9 @@ describe("AdminStaffMessagesInbox", () => {
     });
 
     expect(screen.getByText("Pickup is at 7:30 AM.")).toBeInTheDocument();
-    expect(screen.getByText("Staff")).toBeInTheDocument();
-    expect(screen.getByText("Customer")).toBeInTheDocument();
+    // No redundant role badges above message bubbles
+    expect(screen.queryByText("Staff")).not.toBeInTheDocument();
+    expect(screen.queryByText("Customer")).not.toBeInTheDocument();
     // Admin sees Close Conversation button
     expect(screen.getByRole("button", { name: /Close Conversation/i })).toBeInTheDocument();
 
