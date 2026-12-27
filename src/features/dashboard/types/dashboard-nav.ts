@@ -48,6 +48,8 @@ export interface DashboardNavItem {
   icon: React.ComponentType<{ className?: string }>;
   badge?: string;
   exact?: boolean;
+  /** Optional uppercase sidebar section heading for logical grouping. */
+  group?: string;
   /** Any one of these permissions grants visibility (admin always bypasses). */
   permission?: PermissionId | PermissionId[];
   /** Every one of these permissions is required for visibility (admin always bypasses). */
@@ -129,29 +131,29 @@ export const adminNavConfig: DashboardNavConfig = {
   roleLabel: "Admin Portal",
   portalTitle: "PhuketTours Admin",
   items: [
+    // OVERVIEW
     {
-      title: "Overview",
+      title: "Dashboard",
       href: "/dashboard/admin",
       icon: LayoutDashboard,
       exact: true,
+      group: "OVERVIEW",
       permissions: ADMIN_OVERVIEW_PERMISSIONS,
     },
+
+    // OPERATIONS
     {
       title: "Tours Management",
       href: "/dashboard/admin/tours",
       icon: Compass,
+      group: "OPERATIONS",
       permission: "tours.view",
-    },
-    {
-      title: "Media Library",
-      href: "/dashboard/admin/media",
-      icon: ImageIcon,
-      permission: "media.view",
     },
     {
       title: "Bookings Management",
       href: "/dashboard/admin/bookings",
       icon: ClipboardList,
+      group: "OPERATIONS",
       permission: "bookings.view",
       children: [
         {
@@ -186,24 +188,46 @@ export const adminNavConfig: DashboardNavConfig = {
       title: "Messages",
       href: "/dashboard/admin/messages",
       icon: MessageCircle,
+      group: "OPERATIONS",
       permission: "bookings.view",
     },
+    {
+      title: "Media Library",
+      href: "/dashboard/admin/media",
+      icon: ImageIcon,
+      group: "OPERATIONS",
+      permission: "media.view",
+    },
+
+    // FINANCE
     {
       title: "Payments Management",
       href: "/dashboard/admin/payments",
       icon: CreditCard,
+      group: "FINANCE",
       permission: "payments.view",
     },
     {
       title: "Commissions Management",
       href: "/dashboard/admin/commissions",
       icon: Percent,
+      group: "FINANCE",
       adminOnly: true,
     },
+    {
+      title: "Accounting",
+      href: "/dashboard/admin/accounting",
+      icon: Landmark,
+      group: "FINANCE",
+      adminOnly: true,
+    },
+
+    // MARKETING & GROWTH
     {
       title: "Affiliate Management",
       href: "/dashboard/admin/affiliates",
       icon: Share2,
+      group: "MARKETING & GROWTH",
       adminOnly: true,
       children: [
         {
@@ -249,46 +273,49 @@ export const adminNavConfig: DashboardNavConfig = {
         },
       ],
     },
-    {
-      title: "Accounting",
-      href: "/dashboard/admin/accounting",
-      icon: Landmark,
-      adminOnly: true,
-    },
-    {
-      title: "Users Management",
-      href: "/dashboard/admin/users",
-      icon: Users,
-      permission: "users.view",
-    },
-    {
-      title: "WhatsApp Management",
-      href: "/dashboard/admin/whatsapp",
-      icon: MessageCircle,
-      permission: "settings.view",
-    },
+    // CONTENT & SUPPORT
     {
       title: "Featured Tours",
       href: "/dashboard/admin/featured-tours",
       icon: Star,
+      group: "CONTENT & SUPPORT",
       permission: "tours.view",
     },
     {
       title: "Homepage Categories",
       href: "/dashboard/admin/homepage-categories",
       icon: Layers,
+      group: "CONTENT & SUPPORT",
       permission: "tours.view",
+    },
+    {
+      title: "WhatsApp Management",
+      href: "/dashboard/admin/whatsapp",
+      icon: MessageCircle,
+      group: "CONTENT & SUPPORT",
+      permission: "settings.view",
     },
     {
       title: "FAQ Management",
       href: "/dashboard/admin/faq",
       icon: HelpCircle,
+      group: "CONTENT & SUPPORT",
       adminOnly: true,
+    },
+
+    // SYSTEM
+    {
+      title: "Users Management",
+      href: "/dashboard/admin/users",
+      icon: Users,
+      group: "SYSTEM",
+      permission: "users.view",
     },
     {
       title: "Settings",
       href: "/dashboard/admin/settings",
       icon: Sliders,
+      group: "SYSTEM",
       permission: "settings.view",
     },
   ],
