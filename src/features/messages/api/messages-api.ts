@@ -99,6 +99,42 @@ export const messagesApi = baseApi.injectEndpoints({
         { type: "Message", id: "LIST" },
       ],
     }),
+
+    // Phase 4: Guest token-based messaging endpoints
+    getGuestBookingMessages: builder.query<
+      BookingMessagesResponse,
+      { token: string; page?: number; limit?: number }
+    >({
+      query: ({ token, page = 1, limit = 100 }) =>
+        `/bookings/guest/${encodeURIComponent(token)}/messages?page=${page}&limit=${limit}`,
+      providesTags: (_result, _error, { token }) => [
+        { type: "Message", id: `GUEST:${token}` },
+      ],
+    }),
+
+    sendGuestBookingMessage: builder.mutation<
+      SendMessageResponse,
+      { token: string; body: string }
+    >({
+      query: ({ token, body }) => ({
+        url: `/bookings/guest/${encodeURIComponent(token)}/messages`,
+        method: "POST",
+        body: { body },
+      }),
+      invalidatesTags: (_result, _error, { token }) => [
+        { type: "Message", id: `GUEST:${token}` },
+      ],
+    }),
+
+    markGuestBookingMessagesRead: builder.mutation<MarkReadResponse, { token: string }>({
+      query: ({ token }) => ({
+        url: `/bookings/guest/${encodeURIComponent(token)}/messages/read`,
+        method: "POST",
+      }),
+      invalidatesTags: (_result, _error, { token }) => [
+        { type: "Message", id: `GUEST:${token}` },
+      ],
+    }),
   }),
 });
 
@@ -110,4 +146,7 @@ export const {
   useMarkBookingMessagesReadMutation,
   useCloseConversationMutation,
   useReopenConversationMutation,
+  useGetGuestBookingMessagesQuery,
+  useSendGuestBookingMessageMutation,
+  useMarkGuestBookingMessagesReadMutation,
 } = messagesApi;
