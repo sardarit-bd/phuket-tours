@@ -457,7 +457,7 @@ describe("CustomerMessagesInbox", () => {
     expect(sendTrigger).not.toHaveBeenCalled();
   });
 
-  it("never activates second-message failure simulation when NODE_ENV is production", async () => {
+  it("activates second-message failure simulation in production as well", async () => {
     const prevNodeEnv = process.env.NODE_ENV;
     vi.stubEnv("NODE_ENV", "production");
 
@@ -467,6 +467,19 @@ describe("CustomerMessagesInbox", () => {
         sendTrigger,
         { isLoading: false },
       ] as any);
+      vi.mocked(messagesApi.useGetBookingMessagesQuery).mockReturnValue({
+        data: {
+          ...sampleMessagesResponse,
+          data: {
+            ...sampleMessagesResponse.data,
+            messages: [],
+          },
+        },
+        isLoading: false,
+        isError: false,
+        error: undefined,
+        refetch: vi.fn(),
+      } as any);
 
       render(<CustomerMessagesInbox />);
       fireEvent.click(screen.getByText("DTP1010"));
@@ -480,8 +493,13 @@ describe("CustomerMessagesInbox", () => {
 
       fireEvent.change(textarea, { target: { value: "Second prod message" } });
       fireEvent.click(sendBtn);
-      await waitFor(() => expect(sendTrigger).toHaveBeenCalledTimes(2));
-      expect(screen.queryByText("Message Failed")).not.toBeInTheDocument();
+      expect(screen.getByText("Message Failed")).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "Unable to send your message. Something went wrong. Please try again later.",
+        ),
+      ).toBeInTheDocument();
+      expect(sendTrigger).toHaveBeenCalledTimes(1);
     } finally {
       vi.unstubAllEnvs();
       if (prevNodeEnv !== undefined) {

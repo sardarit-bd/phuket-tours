@@ -28,7 +28,7 @@ import {
 } from "./message-primitives";
 
 export function isSecondCustomerMessageFailureSimulationEnabled(): boolean {
-  return process.env.NODE_ENV !== "production";
+  return true;
 }
 
 export function CustomerMessagesInbox() {
