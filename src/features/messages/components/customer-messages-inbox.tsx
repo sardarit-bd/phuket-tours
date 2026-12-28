@@ -27,10 +27,6 @@ import {
   type ReadFilter,
 } from "./message-primitives";
 
-export function isSecondCustomerMessageFailureSimulationEnabled(): boolean {
-  return true;
-}
-
 export function CustomerMessagesInbox() {
   const isTabVisible = usePageVisibility();
   const searchParams = useSearchParams();
@@ -44,10 +40,8 @@ export function CustomerMessagesInbox() {
   );
   const [draftBody, setDraftBody] = React.useState("");
   const [sendError, setSendError] = React.useState<string | null>(null);
-  const [sendErrorTitle, setSendErrorTitle] = React.useState<string | null>(null);
 
   const lastMarkedRef = React.useRef<string | null>(null);
-  const sentCountByBookingRef = React.useRef<Map<string, number>>(new Map());
 
   const { isConnected: isSocketConnected } = useMessageSocket({
     enabled: true,
@@ -169,30 +163,11 @@ export function CustomerMessagesInbox() {
     }
 
     setSendError(null);
-    setSendErrorTitle(null);
-
-    // Controlled non-production simulation: after 1st customer message for a booking
-    // (either already persisted in activeMessages or sent in this session), intercept
-    // every subsequent attempt client-side without calling the backend API.
-    const existingCustomerMessageCount = activeMessages.filter(
-      (m) => m.senderRole === "CUSTOMER",
-    ).length;
-    const priorSessionSentCount = sentCountByBookingRef.current.get(selectedBookingId) ?? 0;
-    const totalCustomerMessages = Math.max(existingCustomerMessageCount, priorSessionSentCount);
-
-    if (isSecondCustomerMessageFailureSimulationEnabled() && totalCustomerMessages >= 1) {
-      setSendErrorTitle("Message Failed");
-      setSendError("Unable to send your message. Something went wrong. Please try again later.");
-      return;
-    }
-
     try {
       await sendBookingMessage({ bookingId: selectedBookingId, body: trimmed }).unwrap();
-      sentCountByBookingRef.current.set(selectedBookingId, totalCustomerMessages + 1);
       setDraftBody("");
     } catch (err: unknown) {
       const apiErr = err as { data?: { message?: string } };
-      setSendErrorTitle(null);
       setSendError(apiErr?.data?.message || "Failed to send message. Please try again.");
     }
   };
@@ -352,10 +327,7 @@ export function CustomerMessagesInbox() {
                 value={draftBody}
                 onChange={(val) => {
                   setDraftBody(val);
-                  if (sendError) {
-                    setSendError(null);
-                    setSendErrorTitle(null);
-                  }
+                  if (sendError) setSendError(null);
                 }}
                 onSubmit={handleSendMessage}
                 isSending={isSending}
@@ -364,7 +336,6 @@ export function CustomerMessagesInbox() {
                 placeholder="Write a message about your booking..."
                 ariaLabel="Message body"
                 error={sendError}
-                errorTitle={sendErrorTitle}
               />
             </>
           )}

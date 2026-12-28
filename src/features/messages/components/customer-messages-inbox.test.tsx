@@ -386,25 +386,12 @@ describe("CustomerMessagesInbox", () => {
     });
   });
 
-  it("automatically simulates failure on 2nd and subsequent customer messages in non-production without calling API", async () => {
+  it("allows customers to send multiple consecutive messages (1st, 2nd, 3rd) through the API", async () => {
     const sendTrigger = vi.fn().mockReturnValue({ unwrap: mockSendUnwrap });
     vi.mocked(messagesApi.useSendBookingMessageMutation).mockReturnValue([
       sendTrigger,
       { isLoading: false },
     ] as any);
-    vi.mocked(messagesApi.useGetBookingMessagesQuery).mockReturnValue({
-      data: {
-        ...sampleMessagesResponse,
-        data: {
-          ...sampleMessagesResponse.data,
-          messages: [],
-        },
-      },
-      isLoading: false,
-      isError: false,
-      error: undefined,
-      refetch: vi.fn(),
-    } as any);
 
     render(<CustomerMessagesInbox />);
     fireEvent.click(screen.getByText("DTP1010"));
@@ -412,99 +399,46 @@ describe("CustomerMessagesInbox", () => {
     const textarea = screen.getByLabelText("Message body");
     const sendBtn = screen.getByRole("button", { name: /^Send$/i });
 
-    // 1st message succeeds
-    fireEvent.change(textarea, { target: { value: "First message" } });
-    fireEvent.click(sendBtn);
-    await waitFor(() => {
-      expect(sendTrigger).toHaveBeenCalledTimes(1);
-    });
+    for (const [idx, body] of [
+      "First message",
+      "Second message",
+      "Third message",
+    ].entries()) {
+      fireEvent.change(textarea, { target: { value: body } });
+      fireEvent.click(sendBtn);
+      await waitFor(() => {
+        expect(sendTrigger).toHaveBeenCalledTimes(idx + 1);
+      });
+      expect(sendTrigger).toHaveBeenLastCalledWith({
+        bookingId: "booking-own-1",
+        body,
+      });
+    }
 
-    // 2nd message fails client-side without calling backend API
-    fireEvent.change(textarea, { target: { value: "Second message" } });
-    fireEvent.click(sendBtn);
-
-    expect(screen.getByText("Message Failed")).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Unable to send your message. Something went wrong. Please try again later.",
-      ),
-    ).toBeInTheDocument();
-    expect(sendTrigger).toHaveBeenCalledTimes(1);
-
-    // 3rd attempt also fails client-side without calling backend API
-    fireEvent.change(textarea, { target: { value: "Third message" } });
-    fireEvent.click(sendBtn);
-    expect(screen.getByText("Message Failed")).toBeInTheDocument();
-    expect(sendTrigger).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("blocks sending immediately when booking already has a persisted customer message (e.g. after reload)", () => {
-    const sendTrigger = vi.fn().mockReturnValue({ unwrap: mockSendUnwrap });
+  it("displays genuine backend API error feedback when sendBookingMessage fails", async () => {
+    const failingUnwrap = vi.fn().mockRejectedValue({
+      data: { message: "Rate limit exceeded. Please try again shortly." },
+    });
+    const sendTrigger = vi.fn().mockReturnValue({ unwrap: failingUnwrap });
     vi.mocked(messagesApi.useSendBookingMessageMutation).mockReturnValue([
       sendTrigger,
       { isLoading: false },
     ] as any);
 
-    // sampleMessagesResponse already contains 1 CUSTOMER message
     render(<CustomerMessagesInbox />);
     fireEvent.click(screen.getByText("DTP1010"));
 
     const textarea = screen.getByLabelText("Message body");
-    fireEvent.change(textarea, { target: { value: "Follow-up after reload" } });
+    fireEvent.change(textarea, { target: { value: "Checking pickup" } });
     fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
 
-    expect(screen.getByText("Message Failed")).toBeInTheDocument();
-    expect(sendTrigger).not.toHaveBeenCalled();
-  });
-
-  it("activates second-message failure simulation in production as well", async () => {
-    const prevNodeEnv = process.env.NODE_ENV;
-    vi.stubEnv("NODE_ENV", "production");
-
-    try {
-      const sendTrigger = vi.fn().mockReturnValue({ unwrap: mockSendUnwrap });
-      vi.mocked(messagesApi.useSendBookingMessageMutation).mockReturnValue([
-        sendTrigger,
-        { isLoading: false },
-      ] as any);
-      vi.mocked(messagesApi.useGetBookingMessagesQuery).mockReturnValue({
-        data: {
-          ...sampleMessagesResponse,
-          data: {
-            ...sampleMessagesResponse.data,
-            messages: [],
-          },
-        },
-        isLoading: false,
-        isError: false,
-        error: undefined,
-        refetch: vi.fn(),
-      } as any);
-
-      render(<CustomerMessagesInbox />);
-      fireEvent.click(screen.getByText("DTP1010"));
-
-      const textarea = screen.getByLabelText("Message body");
-      const sendBtn = screen.getByRole("button", { name: /^Send$/i });
-
-      fireEvent.change(textarea, { target: { value: "First prod message" } });
-      fireEvent.click(sendBtn);
-      await waitFor(() => expect(sendTrigger).toHaveBeenCalledTimes(1));
-
-      fireEvent.change(textarea, { target: { value: "Second prod message" } });
-      fireEvent.click(sendBtn);
-      expect(screen.getByText("Message Failed")).toBeInTheDocument();
+    await waitFor(() => {
       expect(
-        screen.getByText(
-          "Unable to send your message. Something went wrong. Please try again later.",
-        ),
+        screen.getByText("Rate limit exceeded. Please try again shortly."),
       ).toBeInTheDocument();
-      expect(sendTrigger).toHaveBeenCalledTimes(1);
-    } finally {
-      vi.unstubAllEnvs();
-      if (prevNodeEnv !== undefined) {
-        vi.stubEnv("NODE_ENV", prevNodeEnv);
-      }
-    }
+    });
   });
 });
