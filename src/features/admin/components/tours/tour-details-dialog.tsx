@@ -103,15 +103,33 @@ export function TourDetailsDialog({
     (detail as { packages?: Array<{ id?: string; name: string; boatSize?: string | null; durationMinutes?: number; maxCapacity?: number; sellingPrice: number; netPrice?: number | null; currency?: string; isActive?: boolean }> } | undefined)?.packages ?? []
   ).filter((p) => p.isActive !== false);
   const pricingNetPrice = (currentRecord.pricingSummary as { netPrice?: number | null } | null | undefined)?.netPrice ?? null;
-  const packagesWithNetCost = servicePackages.filter((p) => p.netPrice != null && Number.isFinite(Number(p.netPrice)));
+  const rawPricingNetPriceChild = (currentRecord.pricingSummary as { netPriceChild?: number | null } | null | undefined)?.netPriceChild ?? null;
+  const hasStandardChildSellingPrice =
+    Number((metadata as { tourPackagePricing?: { childPrice?: number } }).tourPackagePricing?.childPrice ?? 0) > 0 ||
+    (Array.isArray(metadata.pricingTiers) &&
+      metadata.pricingTiers.some(
+        (t: { tierName?: string; price?: number }) =>
+          /child/i.test(String(t?.tierName || "")) && Number(t?.price ?? 0) > 0
+      ));
+  const pricingNetPriceChild = hasStandardChildSellingPrice ? rawPricingNetPriceChild : null;
+  const packagesWithNetCost = servicePackages.filter(
+    (p) =>
+      (p.netPrice != null && Number.isFinite(Number(p.netPrice))) ||
+      ((p as { netPriceChild?: number | null }).netPriceChild != null &&
+        Number.isFinite(Number((p as { netPriceChild?: number | null }).netPriceChild)))
+  );
   const catamaranPrograms = Array.isArray((metadata as { catamaranConfig?: { programs?: unknown[] } }).catamaranConfig?.programs)
     ? ((metadata as { catamaranConfig?: { programs?: Array<{ id?: string; name: string; recommendedSellingPrice?: number | null; netSellingPrice?: number | null; additionalGuestPrice?: number | null; additionalGuestNetPrice?: number | null }> } }).catamaranConfig?.programs ?? []).filter(
         (p) => p.netSellingPrice != null || p.additionalGuestNetPrice != null
       )
     : [];
   const sireyPrograms = Array.isArray((metadata as { sireyElephantsConfig?: { programs?: unknown[] } }).sireyElephantsConfig?.programs)
-    ? ((metadata as { sireyElephantsConfig?: { programs?: Array<{ id?: string; name: string; adultPrice?: number; childPrice?: number; netPriceAdult?: number | null; netPriceChild?: number | null }> } }).sireyElephantsConfig?.programs ?? []).filter(
-        (p) => p.netPriceAdult != null || p.netPriceChild != null
+    ? ((metadata as { sireyElephantsConfig?: { programs?: Array<{ id?: string; name: string; adultPrice?: number; childPrice?: number; adultSellingPrice?: number; childSellingPrice?: number; netPriceAdult?: number | null; netPriceChild?: number | null; adultNetPrice?: number | null; childNetPrice?: number | null }> } }).sireyElephantsConfig?.programs ?? []).filter(
+        (p) =>
+          p.netPriceAdult != null ||
+          p.netPriceChild != null ||
+          p.adultNetPrice != null ||
+          p.childNetPrice != null
       )
     : [];
   const atvPricing = metadata.atvPricingConfig;
@@ -269,6 +287,7 @@ export function TourDetailsDialog({
         {/* Admin Internal Net Cost & Gross Margin Summary */}
         {(packagesWithNetCost.length > 0 ||
           pricingNetPrice !== null ||
+          pricingNetPriceChild !== null ||
           catamaranPrograms.length > 0 ||
           sireyPrograms.length > 0) && (
           <div
@@ -320,27 +339,40 @@ export function TourDetailsDialog({
               <div className="divide-y divide-amber-200/70">
                 {sireyPrograms.map((prog, idx) => {
                   const curr = currentRecord.pricingSummary?.currency || "THB";
+                  const adultNet = prog.netPriceAdult ?? prog.adultNetPrice ?? null;
+                  const childNet = prog.netPriceChild ?? prog.childNetPrice ?? null;
+                  const adultSell = prog.adultPrice ?? prog.adultSellingPrice ?? null;
+                  const childSell = prog.childPrice ?? prog.childSellingPrice ?? null;
                   const adultMargin =
-                    prog.adultPrice != null && prog.netPriceAdult != null
-                      ? Math.round((Number(prog.adultPrice) - Number(prog.netPriceAdult)) * 100) / 100
+                    adultSell != null && adultNet != null
+                      ? Math.round((Number(adultSell) - Number(adultNet)) * 100) / 100
+                      : null;
+                  const childMargin =
+                    childSell != null && childNet != null
+                      ? Math.round((Number(childSell) - Number(childNet)) * 100) / 100
                       : null;
                   return (
                     <div key={prog.id || idx} className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-xs">
                       <span className="font-semibold text-[#18282A]">{prog.name}</span>
                       <div className="flex flex-wrap items-center gap-3 text-right">
-                        {prog.netPriceAdult != null && (
+                        {adultNet != null && (
                           <span className="text-amber-900">
-                            Adult Net: <strong>{curr} {Number(prog.netPriceAdult).toLocaleString()}</strong>
+                            Adult Net: <strong>{curr} {Number(adultNet).toLocaleString()}</strong>
                           </span>
                         )}
-                        {prog.netPriceChild != null && (
+                        {childNet != null && (
                           <span className="text-amber-900">
-                            Child Net: <strong>{curr} {Number(prog.netPriceChild).toLocaleString()}</strong>
+                            Child Net: <strong>{curr} {Number(childNet).toLocaleString()}</strong>
                           </span>
                         )}
                         {adultMargin != null && (
                           <span className="text-emerald-700 font-semibold">
-                            Adult Margin: {curr} {adultMargin.toLocaleString()}
+                            Adult Profit: {curr} {adultMargin.toLocaleString()}
+                          </span>
+                        )}
+                        {childMargin != null && (
+                          <span className="text-emerald-700 font-semibold">
+                            Child Profit: {curr} {childMargin.toLocaleString()}
                           </span>
                         )}
                       </div>
@@ -352,8 +384,9 @@ export function TourDetailsDialog({
               <div className="divide-y divide-amber-200/70">
                 {packagesWithNetCost.map((pkg, idx) => {
                   const sell = Number(pkg.sellingPrice);
-                  const net = Number(pkg.netPrice);
-                  const margin = Math.round((sell - net) * 100) / 100;
+                  const net = pkg.netPrice != null ? Number(pkg.netPrice) : null;
+                  const netChild = (pkg as { netPriceChild?: number | null }).netPriceChild ?? null;
+                  const margin = net != null ? Math.round((sell - net) * 100) / 100 : null;
                   const curr = pkg.currency || currentRecord.pricingSummary?.currency || "THB";
                   return (
                     <div
@@ -361,43 +394,63 @@ export function TourDetailsDialog({
                       className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-xs"
                     >
                       <span className="font-semibold text-[#18282A]">{pkg.name}</span>
-                      <div className="flex items-center gap-3 text-right">
+                      <div className="flex flex-wrap items-center gap-3 text-right">
                         <span className="text-[#556972]">
                           Selling: <strong className="text-[#18282A]">{curr} {sell.toLocaleString()}</strong>
                         </span>
-                        <span className="text-amber-900">
-                          Net Cost: <strong>{curr} {net.toLocaleString()}</strong>
-                        </span>
-                        <span className="text-emerald-700 font-semibold">
-                          Gross Profit: {curr} {margin.toLocaleString()}
-                        </span>
+                        {net != null && (
+                          <span className="text-amber-900">
+                            Adult Net: <strong>{curr} {net.toLocaleString()}</strong>
+                          </span>
+                        )}
+                        {netChild != null && (
+                          <span className="text-amber-900">
+                            Child Net: <strong>{curr} {Number(netChild).toLocaleString()}</strong>
+                          </span>
+                        )}
+                        {margin != null && (
+                          <span className="text-emerald-700 font-semibold">
+                            Gross Profit: {curr} {margin.toLocaleString()}
+                          </span>
+                        )}
                       </div>
                     </div>
                   );
                 })}
               </div>
             ) : (
-              pricingNetPrice !== null && (
+              (pricingNetPrice !== null || pricingNetPriceChild !== null) && (
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="font-semibold text-[#18282A]">Standard Per-Person Rate</span>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     <span className="text-[#556972]">
-                      Selling:{" "}
+                      Adult Selling:{" "}
                       <strong className="text-[#18282A]">
                         {currentRecord.pricingSummary?.currency || "THB"}{" "}
                         {Number(currentRecord.pricingSummary?.basePrice ?? 0).toLocaleString()}
                       </strong>
                     </span>
-                    <span className="text-amber-900">
-                      Net Cost:{" "}
-                      <strong>
-                        {currentRecord.pricingSummary?.currency || "THB"}{" "}
-                        {Number(pricingNetPrice).toLocaleString()}
-                      </strong>
-                    </span>
-                    {currentRecord.pricingSummary?.basePrice != null && (
+                    {pricingNetPrice !== null && (
+                      <span className="text-amber-900">
+                        Adult Net:{" "}
+                        <strong>
+                          {currentRecord.pricingSummary?.currency || "THB"}{" "}
+                          {Number(pricingNetPrice).toLocaleString()}
+                        </strong>
+                      </span>
+                    )}
+                    {pricingNetPriceChild !== null && (
+                      <span className="text-amber-900">
+                        Child Net:{" "}
+                        <strong>
+                          {currentRecord.pricingSummary?.currency || "THB"}{" "}
+                          {Number(pricingNetPriceChild).toLocaleString()}
+                        </strong>
+                      </span>
+                    )}
+                    {pricingNetPrice !== null && currentRecord.pricingSummary?.basePrice != null && (
                       <span className="text-emerald-700 font-semibold">
-                        Gross Profit:{" "}
+                        Adult Profit:{" "}
                         {currentRecord.pricingSummary?.currency || "THB"}{" "}
                         {(
                           Math.round(

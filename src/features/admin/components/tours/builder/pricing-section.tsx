@@ -129,13 +129,13 @@ export function PricingSection({
           {isAdmin && (
             <div>
               <label className="block text-xs font-semibold text-[#18282A] mb-1">
-                Net Cost ({currency}){" "}
+                Adult Net Cost ({currency}){" "}
                 <span className="text-[10px] font-medium text-amber-600">(Admin Internal)</span>
               </label>
               <Input
                 type="number"
                 min={0}
-                placeholder="Optional operator net cost"
+                placeholder="Optional adult operator net cost"
                 data-testid="input-tour-package-net-price"
                 value={pricing.netPrice ?? ""}
                 onChange={(e) =>
@@ -144,6 +144,43 @@ export function PricingSection({
                   })
                 }
               />
+              {pricing.netPrice != null && (
+                <p className="mt-1 text-[11px] font-medium text-emerald-700">
+                  Adult Gross Profit: {currency}{" "}
+                  {Math.round((tp.adultPrice - pricing.netPrice) * 100) / 100}
+                </p>
+              )}
+            </div>
+          )}
+          {isAdmin && Number(tp.childPrice) > 0 && (
+            <div>
+              <label className="block text-xs font-semibold text-[#18282A] mb-1">
+                Child Net Cost ({currency}){" "}
+                <span className="text-[10px] font-medium text-amber-600">(Admin Internal)</span>
+              </label>
+              <Input
+                type="number"
+                min={0}
+                placeholder="Optional child operator net cost"
+                data-testid="input-tour-package-net-price-child"
+                value={pricing.netPriceChild ?? ""}
+                onChange={(e) =>
+                  onChangePricing({
+                    netPriceChild:
+                      e.target.value === "" ? null : Math.max(0, Number(e.target.value) || 0),
+                  })
+                }
+              />
+              {pricing.netPriceChild != null ? (
+                <p className="mt-1 text-[11px] font-medium text-emerald-700">
+                  Child Gross Profit: {currency}{" "}
+                  {Math.round((tp.childPrice - pricing.netPriceChild) * 100) / 100}
+                </p>
+              ) : tp.childPrice > 0 ? (
+                <p className="mt-1 text-[11px] font-medium text-amber-600">
+                  Missing Child Net Cost (bookings with children will have no net snapshot)
+                </p>
+              ) : null}
             </div>
           )}
           <div>
@@ -439,54 +476,58 @@ export function PricingSection({
                     }
                   />
                 </div>
-                <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-[#74818A]">
-                    Adult Net ({currency}, Internal)
-                  </label>
-                  <Input
-                    type="number"
-                    min={0}
-                    value={prog.adultNetPrice ?? ""}
-                    onChange={(e) =>
-                      onChangeSireyConfig({
-                        ...sirey,
-                        programs: programs.map((p, i) =>
-                          i === idx
-                            ? {
-                                ...p,
-                                adultNetPrice:
-                                  e.target.value === "" ? null : Math.max(0, Number(e.target.value)),
-                              }
-                            : p
-                        ),
-                      })
-                    }
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-[#74818A]">
-                    Child Net ({currency}, Internal)
-                  </label>
-                  <Input
-                    type="number"
-                    min={0}
-                    value={prog.childNetPrice ?? ""}
-                    onChange={(e) =>
-                      onChangeSireyConfig({
-                        ...sirey,
-                        programs: programs.map((p, i) =>
-                          i === idx
-                            ? {
-                                ...p,
-                                childNetPrice:
-                                  e.target.value === "" ? null : Math.max(0, Number(e.target.value)),
-                              }
-                            : p
-                        ),
-                      })
-                    }
-                  />
-                </div>
+                {isAdmin && (
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-[#74818A]">
+                      Adult Net ({currency}, Internal)
+                    </label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={prog.adultNetPrice ?? ""}
+                      onChange={(e) =>
+                        onChangeSireyConfig({
+                          ...sirey,
+                          programs: programs.map((p, i) =>
+                            i === idx
+                              ? {
+                                  ...p,
+                                  adultNetPrice:
+                                    e.target.value === "" ? null : Math.max(0, Number(e.target.value)),
+                                }
+                              : p
+                          ),
+                        })
+                      }
+                    />
+                  </div>
+                )}
+                {isAdmin && (
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-[#74818A]">
+                      Child Net ({currency}, Internal)
+                    </label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={prog.childNetPrice ?? ""}
+                      onChange={(e) =>
+                        onChangeSireyConfig({
+                          ...sirey,
+                          programs: programs.map((p, i) =>
+                            i === idx
+                              ? {
+                                  ...p,
+                                  childNetPrice:
+                                    e.target.value === "" ? null : Math.max(0, Number(e.target.value)),
+                                }
+                              : p
+                          ),
+                        })
+                      }
+                    />
+                  </div>
+                )}
               </div>
             </div>
           ))}

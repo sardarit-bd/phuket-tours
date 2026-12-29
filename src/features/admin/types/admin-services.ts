@@ -346,6 +346,7 @@ export interface AdminServicePackage {
   maxCapacity: number;
   sellingPrice: number;
   netPrice: number;
+  netPriceChild?: number | null;
   currency: string;
   isActive: boolean;
   sortOrder: number;
@@ -363,6 +364,7 @@ export interface CreateAdminServicePackageInput {
   maxCapacity: number;
   sellingPrice: number;
   netPrice: number;
+  netPriceChild?: number | null;
   currency?: string;
   isActive?: boolean;
   sortOrder?: number;
@@ -379,6 +381,7 @@ export interface UpdateAdminServicePackageInput {
   maxCapacity?: number;
   sellingPrice?: number;
   netPrice?: number;
+  netPriceChild?: number | null;
   currency?: string;
   isActive?: boolean;
   sortOrder?: number;

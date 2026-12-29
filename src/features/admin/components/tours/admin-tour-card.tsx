@@ -213,12 +213,23 @@ export function AdminTourCard({
               ) : netCostSummary.items.length === 1 ? (
                 <div className="space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[#74818A]">Net Cost</span>
+                    <span className="text-[#74818A]">
+                      {netCostSummary.items[0].childNetCost != null ? "Adult Net Cost" : "Net Cost"}
+                    </span>
                     <span className="font-semibold text-amber-800">
                       {netCostSummary.currency}{" "}
                       {netCostSummary.items[0].netCost.toLocaleString()}
                     </span>
                   </div>
+                  {netCostSummary.items[0].childNetCost != null && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#74818A]">Child Net Cost</span>
+                      <span className="font-semibold text-amber-800">
+                        {netCostSummary.currency}{" "}
+                        {netCostSummary.items[0].childNetCost.toLocaleString()}
+                      </span>
+                    </div>
+                  )}
                   {netCostSummary.items[0].grossProfit != null && (
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[#74818A]">Gross Profit</span>
@@ -228,7 +239,7 @@ export function AdminTourCard({
                       </span>
                     </div>
                   )}
-                  {netCostSummary.items[0].extraNote && (
+                  {netCostSummary.items[0].extraNote && netCostSummary.items[0].childNetCost == null && (
                     <div className="text-[10px] text-[#74818A]">
                       {netCostSummary.items[0].extraNote}
                     </div>

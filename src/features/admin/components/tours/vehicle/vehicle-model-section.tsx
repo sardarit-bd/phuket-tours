@@ -21,6 +21,7 @@ export interface VehicleModelItem {
   durationMinutes: number;
   sellingPrice: number;
   netPrice: number;
+  netPriceChild?: number | null;
   pricingMode: VehiclePricingMode;
   riderPrice: number;
   passengerPrice: number;
@@ -66,6 +67,7 @@ export function VehicleModelSection({
       durationMinutes: 60,
       sellingPrice: editorType === "ATV" ? 1800 : 1900,
       netPrice: editorType === "ATV" ? 1200 : 1400,
+      netPriceChild: null,
       pricingMode: editorType === "ATV" ? "RIDER_PASSENGER_CHILD" : "PER_VEHICLE",
       riderPrice: editorType === "ATV" ? 1800 : 1900,
       passengerPrice: editorType === "ATV" ? 1300 : 0,
@@ -288,6 +290,28 @@ export function VehicleModelSection({
                   )}
                   {(item.pricingMode === "RIDER_PASSENGER_CHILD" || item.pricingMode === "ADULT_CHILD") && (
                     <>
+                      {isAdmin && (
+                        <div className="min-w-0">
+                          <label className="text-[11px] font-semibold text-[#18282A] block mb-1">
+                            Child Net Cost ({currency}){" "}
+                            <span className="text-[10px] font-medium text-amber-600">(Admin Only)</span>
+                          </label>
+                          <Input
+                            type="number"
+                            min={0}
+                            data-testid="input-vehicle-net-price-child"
+                            placeholder="Optional child net cost"
+                            value={item.netPriceChild ?? ""}
+                            onChange={(e) =>
+                              handleUpdate(item.id, {
+                                netPriceChild:
+                                  e.target.value === "" ? null : Math.max(0, Number(e.target.value) || 0),
+                              })
+                            }
+                            className="w-full"
+                          />
+                        </div>
+                      )}
                       <div className="min-w-0">
                         <label className="text-[11px] font-semibold text-[#18282A] block mb-1">
                           Child Price ({currency})

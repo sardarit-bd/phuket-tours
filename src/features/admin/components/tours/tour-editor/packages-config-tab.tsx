@@ -196,6 +196,7 @@ export function PackagesConfigTab({
     maxCapacity: number;
     sellingPrice: number;
     netPrice: number;
+    netPriceChild: number | null;
     currency: string;
     isActive: boolean;
     sortOrder: number;
@@ -208,6 +209,7 @@ export function PackagesConfigTab({
     maxCapacity: 2,
     sellingPrice: 3500,
     netPrice: 2800,
+    netPriceChild: null,
     currency: "THB",
     isActive: true,
     sortOrder: 0,
@@ -285,6 +287,7 @@ export function PackagesConfigTab({
       maxCapacity: 2,
       sellingPrice: 3500,
       netPrice: 2800,
+      netPriceChild: null,
       currency: "THB",
       isActive: true,
       sortOrder: (packagesData?.data?.length || 0),
@@ -304,6 +307,7 @@ export function PackagesConfigTab({
       maxCapacity: pkg.maxCapacity,
       sellingPrice: pkg.sellingPrice,
       netPrice: pkg.netPrice,
+      netPriceChild: pkg.netPriceChild ?? null,
       currency: pkg.currency,
       isActive: pkg.isActive,
       sortOrder: pkg.sortOrder,
@@ -336,7 +340,11 @@ export function PackagesConfigTab({
       setPackageFormError("Maximum capacity cannot be less than minimum passengers.");
       return;
     }
-    if (packageFormData.sellingPrice < 0 || packageFormData.netPrice < 0) {
+    if (
+      packageFormData.sellingPrice < 0 ||
+      packageFormData.netPrice < 0 ||
+      (packageFormData.netPriceChild != null && packageFormData.netPriceChild < 0)
+    ) {
       setPackageFormError("Prices cannot be negative.");
       return;
     }
@@ -354,6 +362,7 @@ export function PackagesConfigTab({
           maxCapacity: packageFormData.maxCapacity,
           sellingPrice: packageFormData.sellingPrice,
           netPrice: packageFormData.netPrice,
+          netPriceChild: packageFormData.netPriceChild,
           currency: packageFormData.currency,
           isActive: packageFormData.isActive,
           sortOrder: packageFormData.sortOrder,
@@ -369,6 +378,7 @@ export function PackagesConfigTab({
           maxCapacity: packageFormData.maxCapacity,
           sellingPrice: packageFormData.sellingPrice,
           netPrice: packageFormData.netPrice,
+          netPriceChild: packageFormData.netPriceChild,
           currency: packageFormData.currency,
           isActive: packageFormData.isActive,
           sortOrder: packageFormData.sortOrder,
@@ -1359,7 +1369,7 @@ export function PackagesConfigTab({
 
               <div className="space-y-1">
                 <label className="font-semibold text-amber-900 flex items-center gap-1">
-                  <span>Net Price / Cost (THB) *</span>
+                  <span>Adult Net Price / Cost (THB) *</span>
                   <span className="text-[10px] bg-amber-100 text-amber-800 px-1 rounded font-normal">
                     Admin Only
                   </span>
@@ -1374,8 +1384,35 @@ export function PackagesConfigTab({
                   className="w-full rounded-xl border border-amber-300 bg-amber-50/30 px-3 py-2 text-xs focus:border-amber-600 focus:outline-none"
                   required
                 />
-                <p className="text-[10px] text-amber-700">Operator cost (strictly private)</p>
+                <p className="text-[10px] text-amber-700">Operator adult cost (strictly private)</p>
               </div>
+
+              {pricingType === "PER_PERSON" && (
+                <div className="space-y-1">
+                  <label className="font-semibold text-amber-900 flex items-center gap-1">
+                    <span>Child Net Price / Cost (THB)</span>
+                    <span className="text-[10px] bg-amber-100 text-amber-800 px-1 rounded font-normal">
+                      Admin Only
+                    </span>
+                  </label>
+                  <input
+                    type="number"
+                    data-testid="input-package-net-price-child"
+                    value={packageFormData.netPriceChild ?? ""}
+                    onChange={(e) =>
+                      setPackageFormData((p) => ({
+                        ...p,
+                        netPriceChild:
+                          e.target.value === "" ? null : Math.max(0, Number(e.target.value) || 0),
+                      }))
+                    }
+                    min={0}
+                    placeholder="Optional child operator cost"
+                    className="w-full rounded-xl border border-amber-300 bg-amber-50/30 px-3 py-2 text-xs focus:border-amber-600 focus:outline-none"
+                  />
+                  <p className="text-[10px] text-amber-700">Operator child cost (strictly private)</p>
+                </div>
+              )}
 
               <div className="space-y-1 sm:col-span-2">
                 <label className="font-semibold text-[#18282A]">Optional Description</label>
