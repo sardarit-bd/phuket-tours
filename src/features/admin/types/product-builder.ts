@@ -288,6 +288,7 @@ export interface BuilderOptionItem {
   maxWeightKg?: number | null;
   sellingPrice: number;
   netPrice?: number | null;
+  netPriceChild?: number | null;
   currency: string;
   isActive: boolean;
   sortOrder: number;
@@ -298,6 +299,7 @@ export interface BuilderPricingData {
   basePrice: number;
   discountedPrice?: number | null;
   netPrice?: number | null;
+  netPriceChild?: number | null;
   taxRate: number;
 }
 

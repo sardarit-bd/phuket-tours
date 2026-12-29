@@ -198,6 +198,11 @@ function hydrateDraftFromRevision(
       ...(Number.isFinite(rawWeight) && rawWeight > 0 ? { maxWeightKg: rawWeight } : { maxWeightKg: null }),
       sellingPrice: Number(p.sellingPrice) || 0,
       netPrice: p.netPrice !== undefined && p.netPrice !== null ? Number(p.netPrice) : null,
+      netPriceChild:
+        (p as { netPriceChild?: number | null }).netPriceChild !== undefined &&
+        (p as { netPriceChild?: number | null }).netPriceChild !== null
+          ? Number((p as { netPriceChild?: number | null }).netPriceChild)
+          : null,
       currency: p.currency || "THB",
       isActive: p.isActive ?? true,
       sortOrder: p.sortOrder ?? idx,
@@ -257,6 +262,11 @@ function hydrateDraftFromRevision(
       netPrice:
         raw.pricing?.netPrice !== undefined && raw.pricing?.netPrice !== null
           ? Number(raw.pricing.netPrice)
+          : null,
+      netPriceChild:
+        (raw.pricing as { netPriceChild?: number | null } | undefined)?.netPriceChild !== undefined &&
+        (raw.pricing as { netPriceChild?: number | null } | undefined)?.netPriceChild !== null
+          ? Number((raw.pricing as { netPriceChild?: number | null }).netPriceChild)
           : null,
       taxRate: Number(raw.pricing?.taxRate) || 0,
     },

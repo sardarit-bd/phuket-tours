@@ -253,6 +253,7 @@ export function CreateVehicleTourView({ editorType, editId }: CreateVehicleTourV
             durationMinutes: p.durationMinutes ?? 60,
             sellingPrice: Number(p.sellingPrice ?? 0),
             netPrice: Number(p.netPrice ?? 0),
+            netPriceChild: p.netPriceChild != null ? Number(p.netPriceChild) : null,
             pricingMode: cfg.pricingMode || "PER_VEHICLE",
             riderPrice: Number(cfg.riderPrice ?? p.sellingPrice ?? 0),
             passengerPrice: Number(cfg.passengerPrice ?? 0),
@@ -394,6 +395,10 @@ export function CreateVehicleTourView({ editorType, editId }: CreateVehicleTourV
         maxCapacity: m.maxCapacity,
         sellingPrice: m.sellingPrice,
         netPrice: m.netPrice || undefined,
+        netPriceChild:
+          m.pricingMode === "ADULT_CHILD" || m.pricingMode === "RIDER_PASSENGER_CHILD"
+            ? (m.netPriceChild ?? null)
+            : null,
         currency: pricing.currency || "THB",
         isActive: m.isActive,
         sortOrder: idx,
