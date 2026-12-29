@@ -8,16 +8,15 @@ import {
   ArrowRight,
   ChevronDown,
   ExternalLink,
-  Hotel,
   LayoutDashboard,
   LogOut,
   Menu,
-  Plane,
-  Car,
   User,
   X,
 } from "lucide-react";
-import { mainNav, travelServicesNav } from "@/config/navigation";
+import { mainNav, travelServicesNav, type TravelServiceItem } from "@/config/navigation";
+import { useGetPublicTravelServicesQuery } from "@/features/travel-services/api/travel-services-api";
+import { getTravelServiceIcon } from "@/features/travel-services/lib/travel-service-icons";
 import { Button } from "@/components/ui/button";
 import { Container } from "./container";
 import { cn } from "@/lib/utils";
@@ -74,6 +73,39 @@ export function Header() {
   const user = useAppSelector(selectCurrentUser);
   const isAuthenticated = useAppSelector(selectIsAuthenticated);
   const [logout, { isLoading: isLoggingOut }] = useLogoutMutation();
+  const {
+    data: travelServicesResponse,
+    isLoading: isTravelServicesLoading,
+    isError: isTravelServicesError,
+    isSuccess: isTravelServicesSuccess,
+  } = useGetPublicTravelServicesQuery();
+
+  const resolvedTravelServices = React.useMemo<TravelServiceItem[]>(() => {
+    if (
+      isTravelServicesLoading ||
+      isTravelServicesError ||
+      !isTravelServicesSuccess
+    ) {
+      return travelServicesNav;
+    }
+    const items = travelServicesResponse?.data;
+    if (!Array.isArray(items)) {
+      return travelServicesNav;
+    }
+    return items.map((service) => ({
+      id: service.id,
+      title: service.title,
+      provider: service.provider,
+      href: service.href,
+      description: service.description,
+      icon: service.icon,
+    }));
+  }, [
+    isTravelServicesLoading,
+    isTravelServicesError,
+    isTravelServicesSuccess,
+    travelServicesResponse,
+  ]);
 
   const handleLogout = async () => {
     try {
@@ -270,42 +302,50 @@ export function Header() {
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  {travelServicesNav.map((service) => {
-                    const isHotels = service.category === "hotels-flights";
-                    const IconComponent = isHotels ? Hotel : Car;
+                  {resolvedTravelServices.length === 0 ? (
+                    <div className="px-3 py-4 text-center text-xs text-[#74818A]">
+                      No travel services available.
+                    </div>
+                  ) : (
+                    resolvedTravelServices.map((service) => {
+                      const IconComponent = getTravelServiceIcon(
+                        service.icon ??
+                          (service.category === "hotels-flights" ? "hotel" : "car")
+                      );
 
-                    return (
-                      <a
-                        key={service.provider}
-                        href={service.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        role="menuitem"
-                        onClick={() => setTravelServicesDropdownOpen(false)}
-                        className="group flex items-start gap-3 rounded-xl p-2.5 transition-all hover:bg-[#FAFEFF] hover:border hover:border-primary/20 border border-transparent"
-                      >
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-white mt-0.5">
-                          <IconComponent className="h-4 w-4" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-semibold text-[#18282A] group-hover:text-primary transition-colors">
-                              {service.title}
-                            </span>
-                            <span className="inline-flex items-center rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-[#74818A] group-hover:bg-primary/10 group-hover:text-primary transition-colors">
-                              {service.provider}
-                            </span>
-                            <ExternalLink className="ml-auto h-3 w-3 text-[#74818A] opacity-60 group-hover:opacity-100 group-hover:text-primary transition-all" />
+                      return (
+                        <a
+                          key={service.id ?? service.provider}
+                          href={service.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          role="menuitem"
+                          onClick={() => setTravelServicesDropdownOpen(false)}
+                          className="group flex items-start gap-3 rounded-xl p-2.5 transition-all hover:bg-[#FAFEFF] hover:border hover:border-primary/20 border border-transparent"
+                        >
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-white mt-0.5">
+                            <IconComponent className="h-4 w-4" />
                           </div>
-                          {service.description && (
-                            <p className="text-[11px] text-[#74818A] line-clamp-1 mt-0.5">
-                              {service.description}
-                            </p>
-                          )}
-                        </div>
-                      </a>
-                    );
-                  })}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-xs font-semibold text-[#18282A] group-hover:text-primary transition-colors">
+                                {service.title}
+                              </span>
+                              <span className="inline-flex items-center rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-[#74818A] group-hover:bg-primary/10 group-hover:text-primary transition-colors">
+                                {service.provider}
+                              </span>
+                              <ExternalLink className="ml-auto h-3 w-3 text-[#74818A] opacity-60 group-hover:opacity-100 group-hover:text-primary transition-all" />
+                            </div>
+                            {service.description && (
+                              <p className="text-[11px] text-[#74818A] line-clamp-1 mt-0.5">
+                                {service.description}
+                              </p>
+                            )}
+                          </div>
+                        </a>
+                      );
+                    })
+                  )}
                 </div>
               </div>
             </div>
@@ -507,41 +547,49 @@ export function Header() {
 
               {mobileTravelServicesOpen && (
                 <div className="bg-[#FAFEFF] px-3 py-2 space-y-1.5 border-t border-[#E5EAED]">
-                  {travelServicesNav.map((service) => {
-                    const isHotels = service.category === "hotels-flights";
-                    const IconComponent = isHotels ? Hotel : Car;
+                  {resolvedTravelServices.length === 0 ? (
+                    <div className="px-2 py-3 text-center text-xs text-[#74818A]">
+                      No travel services available.
+                    </div>
+                  ) : (
+                    resolvedTravelServices.map((service) => {
+                      const IconComponent = getTravelServiceIcon(
+                        service.icon ??
+                          (service.category === "hotels-flights" ? "hotel" : "car")
+                      );
 
-                    return (
-                      <a
-                        key={service.provider}
-                        href={service.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-white transition-colors border border-transparent hover:border-[#E5EAED]"
-                      >
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                          <IconComponent className="h-4 w-4" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-sm font-semibold text-[#18282A]">
-                              {service.title}
-                            </span>
-                            <span className="text-[10px] text-[#74818A] bg-slate-100 px-1.5 py-0.5 rounded-full">
-                              {service.provider}
-                            </span>
+                      return (
+                        <a
+                          key={service.id ?? service.provider}
+                          href={service.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => setMobileMenuOpen(false)}
+                          className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-white transition-colors border border-transparent hover:border-[#E5EAED]"
+                        >
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                            <IconComponent className="h-4 w-4" />
                           </div>
-                          {service.description && (
-                            <p className="text-xs text-[#74818A] truncate">
-                              {service.description}
-                            </p>
-                          )}
-                        </div>
-                        <ExternalLink className="h-3.5 w-3.5 text-[#74818A] shrink-0" />
-                      </a>
-                    );
-                  })}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-sm font-semibold text-[#18282A]">
+                                {service.title}
+                              </span>
+                              <span className="text-[10px] text-[#74818A] bg-slate-100 px-1.5 py-0.5 rounded-full">
+                                {service.provider}
+                              </span>
+                            </div>
+                            {service.description && (
+                              <p className="text-xs text-[#74818A] truncate">
+                                {service.description}
+                              </p>
+                            )}
+                          </div>
+                          <ExternalLink className="h-3.5 w-3.5 text-[#74818A] shrink-0" />
+                        </a>
+                      );
+                    })
+                  )}
                 </div>
               )}
             </div>

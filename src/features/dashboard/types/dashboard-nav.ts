@@ -302,6 +302,13 @@ export const adminNavConfig: DashboardNavConfig = {
       group: "CONTENT & SUPPORT",
       adminOnly: true,
     },
+    {
+      title: "Travel Services",
+      href: "/dashboard/admin/travel-services",
+      icon: Globe,
+      group: "CONTENT & SUPPORT",
+      adminOnly: true,
+    },
 
     // SYSTEM
     {

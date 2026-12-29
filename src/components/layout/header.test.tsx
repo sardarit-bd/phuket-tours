@@ -18,6 +18,12 @@ vi.mock("next/navigation", () => ({
   usePathname: () => currentMockPathname,
 }));
 
+const mockUseGetPublicTravelServicesQuery = vi.fn();
+
+vi.mock("@/features/travel-services/api/travel-services-api", () => ({
+  useGetPublicTravelServicesQuery: () => mockUseGetPublicTravelServicesQuery(),
+}));
+
 describe("Header / Navbar component", () => {
   let store: AppStore;
 
@@ -36,9 +42,15 @@ describe("Header / Navbar component", () => {
   };
 
   beforeEach(() => {
+    vi.restoreAllMocks();
     mockPush.mockClear();
     currentMockPathname = "/";
-    vi.restoreAllMocks();
+    mockUseGetPublicTravelServicesQuery.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      isError: false,
+      isSuccess: false,
+    });
   });
 
   it("renders the official PhuketTours logo with correct attributes", () => {
@@ -175,6 +187,113 @@ describe("Header / Navbar component", () => {
       expect(transferLink).toHaveAttribute("href", "https://qblc-travel.12go.asia/en");
       expect(transferLink).toHaveAttribute("target", "_blank");
       expect(transferLink).toHaveAttribute("rel", "noopener noreferrer");
+    });
+
+    it("falls back to default services when the Travel Services API returns an error", () => {
+      mockUseGetPublicTravelServicesQuery.mockReturnValue({
+        data: undefined,
+        isLoading: false,
+        isError: true,
+        isSuccess: false,
+      });
+
+      renderWithStore(<Header />);
+
+      const desktopTrigger = screen.getAllByRole("button", {
+        name: /travel services/i,
+      })[0];
+      fireEvent.click(desktopTrigger);
+
+      expect(screen.getByRole("menuitem", { name: /hotels & flights/i })).toBeInTheDocument();
+      expect(screen.getByRole("menuitem", { name: /ferries & transfers/i })).toBeInTheDocument();
+    });
+
+    it("renders dynamic API travel services instead of defaults on desktop and mobile", () => {
+      mockUseGetPublicTravelServicesQuery.mockReturnValue({
+        data: {
+          success: true,
+          data: [
+            {
+              id: "ts-custom-1",
+              title: "Travel Insurance",
+              provider: "SafetyWing",
+              description: "Global travel medical coverage",
+              href: "https://safetywing.com/example",
+              icon: "shield",
+              displayOrder: 1,
+              isActive: true,
+              createdAt: "2026-01-01T00:00:00.000Z",
+              updatedAt: "2026-01-01T00:00:00.000Z",
+            },
+          ],
+        },
+        isLoading: false,
+        isError: false,
+        isSuccess: true,
+      });
+
+      renderWithStore(<Header />);
+
+      // Desktop dropdown
+      const desktopTrigger = screen.getAllByRole("button", {
+        name: /travel services/i,
+      })[0];
+      fireEvent.click(desktopTrigger);
+
+      const customLink = screen.getByRole("menuitem", { name: /travel insurance/i });
+      expect(customLink).toHaveAttribute("href", "https://safetywing.com/example");
+      expect(customLink).toHaveAttribute("target", "_blank");
+      expect(customLink).toHaveAttribute("rel", "noopener noreferrer");
+      expect(screen.queryByRole("menuitem", { name: /hotels & flights/i })).not.toBeInTheDocument();
+
+      // Mobile accordion
+      const mobileToggle = screen.getByRole("button", {
+        name: /toggle navigation menu/i,
+      });
+      fireEvent.click(mobileToggle);
+      const mobileServicesBtn = screen.getByRole("button", {
+        name: /travel services partners menu/i,
+      });
+      fireEvent.click(mobileServicesBtn);
+
+      const mobileLinks = screen.getAllByText("Travel Insurance");
+      expect(mobileLinks.length).toBeGreaterThanOrEqual(2);
+    });
+
+    it("renders empty state and does not restore defaults when API succeeds with an empty array", () => {
+      mockUseGetPublicTravelServicesQuery.mockReturnValue({
+        data: {
+          success: true,
+          data: [],
+        },
+        isLoading: false,
+        isError: false,
+        isSuccess: true,
+      });
+
+      renderWithStore(<Header />);
+
+      // Desktop dropdown
+      const desktopTrigger = screen.getAllByRole("button", {
+        name: /travel services/i,
+      })[0];
+      fireEvent.click(desktopTrigger);
+
+      expect(screen.getByText(/no travel services available/i)).toBeInTheDocument();
+      expect(screen.queryByRole("menuitem", { name: /hotels & flights/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole("menuitem", { name: /ferries & transfers/i })).not.toBeInTheDocument();
+
+      // Mobile accordion
+      const mobileToggle = screen.getByRole("button", {
+        name: /toggle navigation menu/i,
+      });
+      fireEvent.click(mobileToggle);
+      const mobileServicesBtn = screen.getByRole("button", {
+        name: /travel services partners menu/i,
+      });
+      fireEvent.click(mobileServicesBtn);
+
+      expect(screen.getAllByText(/no travel services available/i).length).toBeGreaterThanOrEqual(2);
     });
   });
 
