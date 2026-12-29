@@ -229,6 +229,7 @@ export const baseApi = createApi({
     "Blog",
     "Message",
     "MessageUnreadCount",
+    "TravelService",
   ],
   endpoints: () => ({}),
 });

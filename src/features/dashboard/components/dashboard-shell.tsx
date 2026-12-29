@@ -18,6 +18,7 @@ import { DashboardGuard } from "@/features/auth/components/dashboard-guard";
 import { useAppSelector } from "@/store/hooks";
 import { selectCurrentUser } from "@/features/auth/slices/auth-slice";
 import { DashboardEventsListener } from "@/lib/sse/use-dashboard-events";
+import { useMessageSocket } from "@/features/messages/hooks/use-message-socket";
 
 interface DashboardShellProps {
   children: React.ReactNode;
@@ -57,6 +58,16 @@ export function DashboardShell({
     setPrevPathname(pathname);
     setIsMobileNavOpen(false);
   }
+
+  // Keep Admin unread message count synchronized in real time via Socket.IO
+  // on all Admin Dashboard routes outside /dashboard/admin/messages (where
+  // AdminMessagesInbox manages its own active-room socket connection).
+  const isAdminOutsideMessagesPage =
+    activeConfig.role === "admin" && !pathname.startsWith("/dashboard/admin/messages");
+  useMessageSocket({
+    enabled: isAdminOutsideMessagesPage,
+    mode: "user",
+  });
 
   return (
     <DashboardGuard>

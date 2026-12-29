@@ -16,6 +16,7 @@ import { selectCurrentUser } from "@/features/auth/slices/auth-slice";
 import { getInitials } from "@/features/auth/utils/avatar";
 import { usePermissions } from "@/features/admin/hooks/use-permissions";
 import { CustomerAffiliatePromoCard } from "@/features/affiliate/components/customer-affiliate-promo-card";
+import { useGetUnreadMessageCountQuery } from "@/features/messages/api/messages-api";
 
 interface DashboardSidebarProps {
   config: DashboardNavConfig;
@@ -46,6 +47,19 @@ export function DashboardSidebar({
   const isViewStaff = config.role === "staff";
   const isViewAgent = config.role === "agent";
   const isViewAffiliate = config.role === "affiliate";
+
+  const { data: unreadCountResponse } = useGetUnreadMessageCountQuery(undefined, {
+    skip: !isViewAdmin,
+  });
+  const adminUnreadMessages = isViewAdmin
+    ? (unreadCountResponse?.data?.unreadMessages ?? 0)
+    : 0;
+  const formattedAdminUnreadBadge =
+    adminUnreadMessages > 99
+      ? "99+"
+      : adminUnreadMessages > 0
+      ? String(adminUnreadMessages)
+      : null;
   const homeHref = isViewAdmin
     ? "/dashboard/admin"
     : isViewStaff
@@ -310,10 +324,22 @@ export function DashboardSidebar({
                     />
                     <span className="truncate">{item.title}</span>
                   </div>
-                  {item.badge && (
-                    <span className="rounded-full bg-[#3297A3]/15 px-2 py-0.5 text-[10px] font-semibold text-[#3297A3]">
-                      {item.badge}
+                  {isViewAdmin &&
+                  item.href === "/dashboard/admin/messages" &&
+                  formattedAdminUnreadBadge ? (
+                    <span
+                      data-testid="admin-messages-unread-badge"
+                      aria-label={`${adminUnreadMessages} unread messages`}
+                      className="ml-auto inline-flex min-w-[20px] shrink-0 items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white tabular-nums"
+                    >
+                      {formattedAdminUnreadBadge}
                     </span>
+                  ) : (
+                    item.badge && (
+                      <span className="rounded-full bg-[#3297A3]/15 px-2 py-0.5 text-[10px] font-semibold text-[#3297A3]">
+                        {item.badge}
+                      </span>
+                    )
                   )}
                 </Link>
               </li>
