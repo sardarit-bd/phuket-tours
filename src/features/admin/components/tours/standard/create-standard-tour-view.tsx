@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useIsAdminRole } from "@/features/auth/hooks/use-is-admin";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import {
@@ -173,6 +174,7 @@ export function CreateStandardTourView({
   tourId,
   isEditMode = false,
 }: CreateStandardTourViewProps = {}) {
+  const isAdmin = useIsAdminRole();
   const router = useRouter();
   const pathname = usePathname();
   const isStaff = pathname?.startsWith("/dashboard/staff") ?? false;
@@ -258,6 +260,7 @@ export function CreateStandardTourView({
               childPriceMap[String(idx)] ??
               0,
             netPrice: pkg.netPrice != null ? Number(pkg.netPrice) : null,
+            netPriceChild: pkg.netPriceChild != null ? Number(pkg.netPriceChild) : null,
             isActive: pkg.isActive ?? true,
           }))
         );
@@ -268,6 +271,9 @@ export function CreateStandardTourView({
         currency: tour.pricingSummary?.currency || "THB",
         basePrice: tour.pricingSummary?.basePrice || prev.basePrice,
         discountedPrice: tour.pricingSummary?.discountedPrice ?? null,
+        netPrice: (tour.pricingSummary as { netPrice?: number | null } | undefined)?.netPrice ?? null,
+        netPriceChild:
+          (tour.pricingSummary as { netPriceChild?: number | null } | undefined)?.netPriceChild ?? null,
         taxRate: tour.pricingSummary?.taxRate ?? 7,
         highlights: meta.highlights || prev.highlights,
         included: meta.included || prev.included,
@@ -420,6 +426,8 @@ export function CreateStandardTourView({
           currency: pricing.currency || "THB",
           basePrice: pricing.basePrice,
           discountedPrice: pricing.discountedPrice ?? null,
+          netPrice: (pricing as { netPrice?: number | null }).netPrice ?? undefined,
+          netPriceChild: (pricing as { netPriceChild?: number | null }).netPriceChild ?? undefined,
           taxRate: pricing.taxRate ?? 0,
         },
         availability: availability.specificDates.map((d) => ({
@@ -436,6 +444,7 @@ export function CreateStandardTourView({
           maxCapacity: 30,
           sellingPrice: pkg.priceAdult,
           netPrice: (pkg as { netPrice?: number | null }).netPrice ?? undefined,
+          netPriceChild: (pkg as { netPriceChild?: number | null }).netPriceChild ?? undefined,
           currency: pricing.currency || "THB",
           isActive: true,
           sortOrder: idx,
@@ -668,6 +677,50 @@ export function CreateStandardTourView({
                             className="h-8 text-xs bg-white"
                           />
                         </div>
+                        {isAdmin && (
+                          <div>
+                            <label className="text-[11px] font-semibold text-amber-800 block mb-1">
+                              Adult Net Cost ({pricing.currency || "THB"}){" "}
+                              <span className="text-[10px] font-normal text-amber-600">(Admin Only)</span>
+                            </label>
+                            <Input
+                              type="number"
+                              min={0}
+                              placeholder="Optional adult net cost"
+                              data-testid="input-standard-pkg-net-price"
+                              value={(pkg as { netPrice?: number | null }).netPrice ?? ""}
+                              onChange={(e) => {
+                                const val = e.target.value === "" ? null : Math.max(0, Number(e.target.value) || 0);
+                                setPackages((prev) =>
+                                  prev.map((item) => (item.id === pkg.id ? { ...item, netPrice: val } : item))
+                                );
+                              }}
+                              className="h-8 text-xs bg-amber-50/40 border-amber-200"
+                            />
+                          </div>
+                        )}
+                        {isAdmin && Number(pkg.priceChild) > 0 && (
+                          <div>
+                            <label className="text-[11px] font-semibold text-amber-800 block mb-1">
+                              Child Net Cost ({pricing.currency || "THB"}){" "}
+                              <span className="text-[10px] font-normal text-amber-600">(Admin Only)</span>
+                            </label>
+                            <Input
+                              type="number"
+                              min={0}
+                              placeholder="Optional child net cost"
+                              data-testid="input-standard-pkg-net-price-child"
+                              value={(pkg as { netPriceChild?: number | null }).netPriceChild ?? ""}
+                              onChange={(e) => {
+                                const val = e.target.value === "" ? null : Math.max(0, Number(e.target.value) || 0);
+                                setPackages((prev) =>
+                                  prev.map((item) => (item.id === pkg.id ? { ...item, netPriceChild: val } : item))
+                                );
+                              }}
+                              className="h-8 text-xs bg-amber-50/40 border-amber-200"
+                            />
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}
