@@ -45,13 +45,26 @@ if pgrep -f "next build" >/dev/null 2>&1; then
   exit 1
 fi
 if [ -d .next ]; then
-  ls -ld .next .next/server/route-cache 2>/dev/null || true
-  if [ ! -w .next ] || [ -n "$(find .next ! -user "$DEPLOY_USER" -print -quit 2>/dev/null || true)" ]; then
-    echo "==> Fixing .next ownership for ${DEPLOY_USER}:${DEPLOY_GROUP}"
-    if ! chown -R "${DEPLOY_USER}:${DEPLOY_GROUP}" .next 2>/dev/null; then
-      sudo -n chown -R "${DEPLOY_USER}:${DEPLOY_GROUP}" .next
+  ls -ld . .next .next/server .next/server/route-cache 2>/dev/null || true
+  NON_OWNED="$(find .next ! -user "$DEPLOY_USER" -print -quit 2>/dev/null || true)"
+  if [ ! -w .next ] || [ -n "$NON_OWNED" ]; then
+    echo "==> Detected non-${DEPLOY_USER}-owned artifact inside .next: ${NON_OWNED:-.next}"
+    STAMP="$(date +%Y%m%d%H%M%S)"
+    if [ -w . ]; then
+      BACKUP_DIR=".next-stale-backup-${STAMP}"
+      echo "==> Moving stale .next to ${BACKUP_DIR} (passwordless, no deletion of root-owned files)"
+      mv .next "$BACKUP_DIR"
+      mkdir -p .next/server/route-cache
+    elif [ -d .next/server/route-cache ] && [ -w .next/server ]; then
+      BACKUP_DIR=".next/server/route-cache.stale-${STAMP}"
+      echo "==> Renaming stale .next/server/route-cache to ${BACKUP_DIR}"
+      mv .next/server/route-cache "$BACKUP_DIR"
+      mkdir -p .next/server/route-cache
+    else
+      echo "ERROR: Cannot recover ${NON_OWNED:-.next} without root privileges (parent directory not writable by ${DEPLOY_USER})."
+      echo "Administrator action required: sudo chown -R ${DEPLOY_USER}:${DEPLOY_GROUP} ${APP_DIR}/.next"
+      exit 1
     fi
-    chmod -R u+rwX .next
   fi
 fi
 
