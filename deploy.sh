@@ -47,14 +47,13 @@ fi
 if [ -d .next ]; then
   ls -ld . .next .next/server .next/server/route-cache 2>/dev/null || true
   NON_OWNED="$(find .next ! -user "$DEPLOY_USER" -print -quit 2>/dev/null || true)"
+  STAMP="$(date +%Y%m%d%H%M%S)"
   if [ ! -w .next ] || [ -n "$NON_OWNED" ]; then
     echo "==> Detected non-${DEPLOY_USER}-owned artifact inside .next: ${NON_OWNED:-.next}"
-    STAMP="$(date +%Y%m%d%H%M%S)"
     if [ -w . ]; then
       BACKUP_DIR=".next-stale-backup-${STAMP}"
       echo "==> Moving stale .next to ${BACKUP_DIR} (passwordless, no deletion of root-owned files)"
       mv .next "$BACKUP_DIR"
-      mkdir -p .next/server/route-cache
     elif [ -d .next/server/route-cache ] && [ -w .next/server ]; then
       BACKUP_DIR=".next/server/route-cache.stale-${STAMP}"
       echo "==> Renaming stale .next/server/route-cache to ${BACKUP_DIR}"
@@ -65,6 +64,11 @@ if [ -d .next ]; then
       echo "Administrator action required: sudo chown -R ${DEPLOY_USER}:${DEPLOY_GROUP} ${APP_DIR}/.next"
       exit 1
     fi
+  elif [ -w . ]; then
+    # Move previous deploy-owned .next aside before building so stale HTML/CSS hashes cannot mix with the new build.
+    PREV_DIR=".next-prev-${STAMP}"
+    echo "==> Moving previous .next to ${PREV_DIR} for a clean production build"
+    mv .next "$PREV_DIR"
   fi
 fi
 
@@ -72,9 +76,16 @@ export NEXT_PUBLIC_APP_URL="$RESOLVED_PUBLIC_URL"
 echo "==> Building application with NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL"
 npm run build
 
-echo "==> Restarting staging"
+echo "==> Verifying compiled CSS artifacts exist in .next/static/css"
+if ! ls .next/static/css/*.css >/dev/null 2>&1; then
+  echo "ERROR: No compiled CSS files found in .next/static/css after build."
+  exit 1
+fi
+
+echo "==> Restarting staging cleanly against new .next build"
 if pm2 describe "$APP_NAME" >/dev/null 2>&1; then
-  pm2 restart "$APP_NAME"
+  pm2 stop "$APP_NAME" || true
+  pm2 restart "$APP_NAME" --update-env
 else
   pm2 start node_modules/next/dist/bin/next \
     --name "$APP_NAME" \
@@ -83,14 +94,44 @@ fi
 
 pm2 save
 
-echo "==> Checking staging health"
+# Clean up previous deploy-owned .next-prev-* directories after restart
+for old_dir in .next-prev-*; do
+  if [ -d "$old_dir" ] && [ -z "$(find "$old_dir" ! -user "$DEPLOY_USER" -print -quit 2>/dev/null || true)" ]; then
+    rm -rf "$old_dir"
+  fi
+done
+
+echo "==> Checking staging health and static CSS/JS assets"
+HEALTH_OK=0
 for attempt in {1..10}; do
   if curl --fail --silent "http://127.0.0.1:${PORT}/" >/dev/null; then
-    echo "Deployment successful: HTTP 200"
-    exit 0
+    HEALTH_OK=1
+    break
   fi
   sleep 2
 done
 
-echo "ERROR: Staging health check failed"
-exit 1
+if [ "$HEALTH_OK" -ne 1 ]; then
+  echo "ERROR: Staging health check failed (HTTP error on /)"
+  exit 1
+fi
+
+for route in "/" "/dashboard/admin"; do
+  HTML="$(curl --fail --silent "http://127.0.0.1:${PORT}${route}")"
+  ASSETS="$(echo "$HTML" | grep -oE '/_next/static/(css|chunks)/[^"'\'' ]+' | sort -u || true)"
+  if [ -z "$ASSETS" ]; then
+    echo "ERROR: No /_next/static assets found in ${route} HTML"
+    exit 1
+  fi
+  while IFS= read -r asset; do
+    [ -z "$asset" ] && continue
+    STATUS="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${PORT}${asset}")"
+    if [ "$STATUS" != "200" ]; then
+      echo "ERROR: Static asset ${asset} referenced by ${route} returned HTTP ${STATUS}"
+      exit 1
+    fi
+  done <<< "$ASSETS"
+done
+
+echo "Deployment successful: HTTP 200 on HTML and all referenced CSS/JS assets"
+exit 0
