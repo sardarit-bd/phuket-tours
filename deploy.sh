@@ -36,6 +36,25 @@ if echo "$RESOLVED_PUBLIC_URL" | grep -Eq '^https?://([0-9]{1,3}\.){3}[0-9]{1,3}
   exit 1
 fi
 
+echo "==> Inspecting deployment user and .next ownership"
+DEPLOY_USER="$(id -un)"
+DEPLOY_GROUP="$(id -gn)"
+echo "Deploy user: ${DEPLOY_USER}:${DEPLOY_GROUP}"
+if pgrep -f "next build" >/dev/null 2>&1; then
+  echo "ERROR: Another Next.js build process is already running; aborting to avoid cache corruption."
+  exit 1
+fi
+if [ -d .next ]; then
+  ls -ld .next .next/server/route-cache 2>/dev/null || true
+  if [ ! -w .next ] || [ -n "$(find .next ! -user "$DEPLOY_USER" -print -quit 2>/dev/null || true)" ]; then
+    echo "==> Fixing .next ownership for ${DEPLOY_USER}:${DEPLOY_GROUP}"
+    if ! chown -R "${DEPLOY_USER}:${DEPLOY_GROUP}" .next 2>/dev/null; then
+      sudo -n chown -R "${DEPLOY_USER}:${DEPLOY_GROUP}" .next
+    fi
+    chmod -R u+rwX .next
+  fi
+fi
+
 export NEXT_PUBLIC_APP_URL="$RESOLVED_PUBLIC_URL"
 echo "==> Building application with NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL"
 npm run build
