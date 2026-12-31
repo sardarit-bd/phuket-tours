@@ -85,6 +85,60 @@ fi
 echo "==> Restarting staging cleanly against new .next build"
 if pm2 describe "$APP_NAME" >/dev/null 2>&1; then
   pm2 stop "$APP_NAME" || true
+fi
+
+echo "==> Inspecting port ${PORT} after stopping ${APP_NAME}"
+ss -tlnp "sport = :${PORT}" 2>/dev/null || netstat -tlnp 2>/dev/null | grep ":${PORT} " || true
+STALE_PIDS="$(ss -tlnp "sport = :${PORT}" 2>/dev/null | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -u || true)"
+if [ -z "$STALE_PIDS" ] && command -v lsof >/dev/null 2>&1; then
+  STALE_PIDS="$(lsof -tiTCP:${PORT} -sTCP:LISTEN 2>/dev/null | sort -u || true)"
+fi
+
+if [ -n "$STALE_PIDS" ]; then
+  echo "==> Port ${PORT} is still occupied after stopping ${APP_NAME}. Inspecting PID(s): ${STALE_PIDS}"
+  for pid in $STALE_PIDS; do
+    PROC_USER="$(ps -o user= -p "$pid" 2>/dev/null | xargs || echo "unknown")"
+    PROC_CMD="$(ps -o args= -p "$pid" 2>/dev/null || echo "unknown")"
+    echo "    PID=${pid} USER=${PROC_USER} CMD=${PROC_CMD}"
+    if ! echo "$PROC_CMD" | grep -qE '(next-server|next/dist/bin/next|phuket-tours)'; then
+      echo "ERROR: Port ${PORT} is held by an unrelated process (PID=${pid}, USER=${PROC_USER}). Refusing to kill."
+      exit 1
+    fi
+    if [ "$PROC_USER" = "$DEPLOY_USER" ]; then
+      echo "==> Stopping stale ${DEPLOY_USER}-owned Next.js process PID=${pid}"
+      kill "$pid" 2>/dev/null || true
+      sleep 2
+      if kill -0 "$pid" 2>/dev/null; then
+        kill -9 "$pid" 2>/dev/null || true
+        sleep 1
+      fi
+    elif sudo -n true 2>/dev/null; then
+      echo "==> Stopping stale ${PROC_USER}-owned Next.js process PID=${pid} via passwordless sudo"
+      sudo -n pm2 delete "$APP_NAME" 2>/dev/null || true
+      sudo -n kill "$pid" 2>/dev/null || true
+      sleep 2
+      if sudo -n kill -0 "$pid" 2>/dev/null; then
+        sudo -n kill -9 "$pid" 2>/dev/null || true
+        sleep 1
+      fi
+    else
+      echo "ERROR: Port ${PORT} is held by stale ${PROC_USER}-owned Next.js process (PID=${pid}), and sudo requires a password."
+      echo "Administrator action required on VPS:"
+      echo "  sudo pm2 delete ${APP_NAME} 2>/dev/null || true"
+      echo "  sudo kill ${pid}"
+      echo "  sudo -u ${DEPLOY_USER} bash -lc 'cd ${APP_DIR} && NEXT_PUBLIC_APP_URL=\"${NEXT_PUBLIC_APP_URL}\" bash ./deploy.sh'"
+      exit 1
+    fi
+  done
+  REMAINING="$(ss -tlnp "sport = :${PORT}" 2>/dev/null | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -u || true)"
+  if [ -n "$REMAINING" ]; then
+    echo "ERROR: Port ${PORT} is still occupied by PID(s): ${REMAINING}"
+    exit 1
+  fi
+  echo "==> Confirmed port ${PORT} is now free"
+fi
+
+if pm2 describe "$APP_NAME" >/dev/null 2>&1; then
   pm2 restart "$APP_NAME" --update-env
 else
   pm2 start node_modules/next/dist/bin/next \
@@ -93,6 +147,7 @@ else
 fi
 
 pm2 save
+pm2 list
 
 # Clean up previous deploy-owned .next-prev-* directories after restart
 for old_dir in .next-prev-*; do
@@ -113,12 +168,13 @@ done
 
 if [ "$HEALTH_OK" -ne 1 ]; then
   echo "ERROR: Staging health check failed (HTTP error on /)"
+  pm2 logs "$APP_NAME" --lines 30 --nostream || true
   exit 1
 fi
 
 for route in "/" "/dashboard/admin"; do
   HTML="$(curl --fail --silent "http://127.0.0.1:${PORT}${route}")"
-  ASSETS="$(echo "$HTML" | grep -oE '/_next/static/(css|chunks)/[^"'\'' ]+' | sort -u || true)"
+  ASSETS="$(echo "$HTML" | grep -oE '/_next/static/(css|chunks)/[^"'\'' \\]+' | sort -u || true)"
   if [ -z "$ASSETS" ]; then
     echo "ERROR: No /_next/static assets found in ${route} HTML"
     exit 1
@@ -128,6 +184,7 @@ for route in "/" "/dashboard/admin"; do
     STATUS="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${PORT}${asset}")"
     if [ "$STATUS" != "200" ]; then
       echo "ERROR: Static asset ${asset} referenced by ${route} returned HTTP ${STATUS}"
+      pm2 logs "$APP_NAME" --lines 20 --nostream || true
       exit 1
     fi
   done <<< "$ASSETS"
